@@ -1,13 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
-  createContext, getModule, isModuleInstalled, openModule, installedApps, installedModules, onRegistryChanged, setNavigate,
+  addModuleToApp, appModuleIds, createContext, getModule, installModule, isAppInstalled, isModuleInstalled, openModule, installedApps, installedModules, onRegistryChanged, setNavigate,
 } from "./core/registry";
 import { getMoods, runMood } from "./shared/moods";
 import { applySettings, getSettings, navApps, onSettingsChanged } from "./core/settings";
 import { applyTheme, currentTheme } from "./core/themes";
 import type { Cleanup } from "./core/types";
 import { esc } from "./core/ui";
+import { load, save } from "./core/storage";
 import { icon } from "./core/icons";
 import { attachSearch } from "./shared/search";
 import "@fontsource-variable/sora";
@@ -39,8 +40,29 @@ const HOME_DEFAULTS: Omit<WidgetItem, "id">[] = [
   { module: "spotify-player", x: 6, y: 0, w: 3, h: 5 },
   { module: "notes", x: 9, y: 0, w: 3, h: 2 },
   { module: "explorer", x: 0, y: 2, w: 6, h: 3 },
-  { module: "system", x: 9, y: 2, w: 3, h: 3 },
+  { module: "audio-mixer", x: 9, y: 2, w: 3, h: 3 },
 ];
+
+/**
+ * Mises à jour pour ceux qui avaient déjà l'app : on installe les nouveaux
+ * modules (une seule fois) et on place le mixeur audio sur leur Accueil.
+ */
+function migrate() {
+  if (!load<boolean>("migrations.v080", false)) {
+    installModule("audio-mixer");
+    installModule("notes");
+    installModule("file-search");
+    if (isAppInstalled("fichiers") && !appModuleIds("fichiers").includes("file-search")) addModuleToApp("fichiers", "file-search");
+    const layout = load<WidgetItem[] | null>("board.home.layout", null);
+    if (layout && !layout.some((w) => w.module === "audio-mixer")) {
+      const bottom = layout.reduce((m, w) => Math.max(m, w.y + w.h), 0);
+      layout.push({ id: `w${Date.now().toString(36)}`, module: "audio-mixer", x: 0, y: bottom, w: 4, h: 3 });
+      save("board.home.layout", layout);
+    }
+    save("migrations.v080", true);
+  }
+}
+migrate();
 
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. */
 function renderDesk(el: HTMLElement): Cleanup {

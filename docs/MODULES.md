@@ -89,9 +89,11 @@ Un module ne peut appeler une commande native que s'il déclare la permission co
 | `fs.clean` | `scan_junk`, `clean_junk` |
 | `fs.scan` | `disk_scan` |
 | `fs.recent` | `user_folders`, `recent_files` |
+| `fs.search` | `finder_search`, `finder_status`, `finder_reindex`, `reveal_path` |
+| `audio` | `audio_mixer`, `audio_set` |
 | `fs.images` | `list_images` |
 | `fs.dialog` | `read_text_file`, `write_text_file` |
-| `apps.launch` | `launch_path`, `open_url` |
+| `apps.launch` | `launch_path`, `open_url`, `open_this_pc` |
 | `apps.run` | `project_run`, `project_open_editor` |
 | `overlay` | `overlay_show`, `overlay_hide` |
 | `clipboard` | `clipboard_*` |

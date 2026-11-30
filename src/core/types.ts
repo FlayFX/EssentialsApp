@@ -88,7 +88,9 @@ export type Permission =
   | "oauth"
   | "system.optimize"
   | "devices"
-  | "media";
+  | "media"
+  | "fs.search"
+  | "audio";
 
 export interface ModuleContext {
   moduleId: string;

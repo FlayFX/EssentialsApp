@@ -1,7 +1,9 @@
+mod audio;
 mod cleaner;
 mod clipboard;
 mod disk;
 mod files;
+mod finder;
 mod hotkeys;
 mod media;
 mod mood;
@@ -87,9 +89,11 @@ pub fn run() {
         .manage(screenshot::CaptureState::default())
         .manage(hotkeys::HotkeyState::default())
         .manage(media::MediaState::default())
+        .manage(finder::FinderState::default())
         .setup(|app| {
             create_main_window(app.handle())?;
             clipboard::start(app.handle());
+            finder::start(&tauri::Manager::state::<finder::FinderState>(app));
             hotkeys::init(app.handle());
             Ok(())
         })
@@ -175,6 +179,12 @@ pub fn run() {
             tools::open_system_tool,
             tools::launch_path,
             tools::open_this_pc,
+            finder::finder_search,
+            finder::finder_status,
+            finder::finder_reindex,
+            finder::reveal_path,
+            audio::audio_mixer,
+            audio::audio_set,
             tools::open_url,
             web::web_open,
             web::web_bounds,

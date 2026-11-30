@@ -10,6 +10,23 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const now = () => Math.floor(Date.now() / 1000);
 const GB = 1024 ** 3;
 
+const DEMO_FILES = [
+  "C:\\Users\\Demo\\Documents\\Devis client.pdf", "C:\\Users\\Demo\\Documents\\Budget 2026.xlsx", "C:\\Users\\Demo\\Videos\\EssentialsApp\\Clips\\clip_valorant_ace.mp4",
+  "C:\\Users\\Demo\\Pictures\\EssentialsApp\\capture_2111.png", "C:\\Users\\Demo\\Downloads\\facture_ecran.pdf", "C:\\Users\\Demo\\Downloads\\setup_discord.exe",
+  "C:\\Riot Games\\VALORANT\\live\\VALORANT.exe", "C:\\Users\\Demo\\Projets\\essentialsapp", "C:\\Users\\Demo\\Projets\\essentialsapp\\README.md",
+  "C:\\Users\\Demo\\Music\\playlist chill.m3u", "D:\\Jeux\\Steam\\steamapps\\common\\Counter-Strike Global Offensive", "C:\\Users\\Demo\\Documents\\Notes réunion.docx",
+];
+const mix = {
+  device: "Casque (démo)", volume: 0.62, muted: false, peak: 0, per_app: true,
+  apps: [
+    { key: "valorant-win64-shipping.exe", name: "Valorant", volume: 0.8, muted: false, peak: 0 },
+    { key: "discord.exe", name: "Discord", volume: 0.55, muted: false, peak: 0 },
+    { key: "spotify.exe", name: "Spotify", volume: 0.35, muted: false, peak: 0 },
+    { key: "chrome.exe", name: "Chrome", volume: 1, muted: true, peak: 0 },
+    { key: "system", name: "Sons système", volume: 0.5, muted: false, peak: 0 },
+  ],
+};
+
 let clip = [
   { id: 3, text: "https://github.com/FlayFX/EssentialsApp", at: Date.now() - 60_000, pinned: true },
   { id: 2, text: "Réunion jeudi 14 h : point sur la v0.5", at: Date.now() - 600_000, pinned: false },
@@ -51,6 +68,26 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   recent_files: () => ["Devis client.pdf", "Budget 2026.xlsx", "Montage vlog.mp4", "Notes réunion.docx", "Logo final.png", "Sauvegarde.zip"]
     .map((n, i) => ({ name: n.replace(/\.\w+$/, ""), path: `C:\\Users\\Demo\\Documents\\${n}`, modified: now() - i * 5400, size: 1e6 })),
   list_images: () => [],
+  finder_search: (a) => {
+    const q = String(a.query ?? "").toLowerCase().split(/\s+/).filter((w) => w && !w.includes(":"));
+    const hits = DEMO_FILES.filter((p) => q.every((w) => p.toLowerCase().split("\\").pop()!.includes(w)));
+    return {
+      results: hits.slice(0, Number(a.limit ?? 50)).map((p, i) => ({ name: p.split("\\").pop(), path: p, dir: !/\.\w+$/.test(p), size: /\.\w+$/.test(p) ? (i + 1) * 734_003 : null, modified: now() - i * 7200 })),
+      total: hits.length, indexed: 1_284_512, building: false, took_ms: 4,
+    };
+  },
+  finder_status: () => ({ indexed: 1_284_512, building: false, scanned: 1_284_512, built_at: now(), took_ms: 41_000 }),
+  audio_mixer: () => {
+    mix.peak = Math.random() * 0.6;
+    mix.apps.forEach((x) => (x.peak = x.key === "system" ? 0 : Math.random() * 0.8));
+    return mix;
+  },
+  audio_set: (a) => {
+    const t = a.key === "master" ? mix : mix.apps.find((x) => x.key === a.key);
+    if (t && typeof a.volume === "number") t.volume = a.volume;
+    if (t && typeof a.muted === "boolean") t.muted = a.muted;
+    return null;
+  },
   clipboard_history: () => clip,
   clipboard_copy: () => null,
   clipboard_pin: (a) => ((clip = clip.map((c) => (c.id === a.id ? { ...c, pinned: !!a.pinned } : c))), null),
@@ -91,7 +128,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
 };
 
 /** Commandes qui n'ont pas de sens hors du PC. */
-const DESKTOP = /^(ytdlp_download|record_start|record_stop|clips_|clip_save|video_|image_|tool_install|mood_run|hotkey_set|hotkey_clear|wallpaper_import|job_cancel|drivers_|startup_|power_|open_windows_settings|phone_mirror|phone_connect|web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_this_pc|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
+const DESKTOP = /^(ytdlp_download|record_start|record_stop|clips_|clip_save|video_|image_|tool_install|mood_run|hotkey_set|hotkey_clear|wallpaper_import|job_cancel|drivers_|startup_|power_|open_windows_settings|phone_mirror|phone_connect|web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_this_pc|reveal_path|finder_reindex|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
 
 let cb = 1;
 (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {

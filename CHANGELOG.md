@@ -4,6 +4,9 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 
 ## [0.8.0]
 ### Added
+- **Audio mixer** module (like EarTrumpet): master volume and per-app volume with live levels (Windows Core Audio; PulseAudio / PipeWire on Linux; master volume only on macOS). On the Home by default.
+- **Instant file search** (like Everything): a native in-memory index of every file name on the internal drives, rebuilt every 20 minutes; `ext:`, `dossier:` and path filters; new *File search* tab in the Files app.
+- The `Ctrl+K` search now indexes the app itself: pages, apps and their tabs, setups, quick actions, themes, settings, tasks, sticky note lines and clipboard history, then files on the PC. `Ctrl+Enter` shows a file in its folder.
 - New design: floating top bar (default), Sora font, rounded cards, line icons instead of emoji in the navigation.
 - Global search (`Ctrl+K`) in the bar: pages, apps, modules, setups, folders and recent files, keyboard navigation.
 - 2 themes matching the mockup: Sombre (default) and Clair. Themes can now set optional colours for the floating bar, the music player, the sticky note and soft buttons.

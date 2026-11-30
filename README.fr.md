@@ -15,7 +15,8 @@ Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en
 
 ## Interface
 
-- **Barre flottante en haut** avec une recherche globale (`Ctrl+K`) : apps, modules, setups, dossiers et fichiers récents.
+- **Barre flottante en haut** avec une recherche globale (`Ctrl+K`) : tout le contenu de l'app (apps, onglets, setups, actions, réglages, tâches, pense-bête, presse-papiers) et tous les fichiers de tes disques, instantanément, comme Everything.
+- **Mixeur audio** sur l'Accueil, comme EarTrumpet : le volume de chaque app, avec le niveau sonore en direct.
 - **2 thèmes** : Sombre (par défaut) et Clair, plus ceux que tu crées ou importes.
 - **Accueil** prêt à l'emploi : boutons Setup, lecteur Spotify, pense-bête, accès à tes fichiers. Le **Bureau** reste vide tant que tu ne l'as pas rempli.
 
@@ -24,7 +25,7 @@ Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en
 | App | Modules | État |
 |---|---|---|
 | 🛠️ Performance | Moniteur · Nettoyeur · Pilotes (liste, mises à jour, sauvegarde) · Démarrage & énergie · Carte du disque | ✅ |
-| 📁 Fichiers | Mes fichiers (Ce PC, Téléchargements, Documents, récents) · Galerie · Carte du disque | ✅ |
+| 📁 Fichiers | Mes fichiers (Ce PC, Téléchargements, Documents, récents) · Recherche de fichiers instantanée (façon Everything) · Galerie · Carte du disque | ✅ |
 | 🗓️ Agenda | Tâches · Pense-bête · Calendrier · Horloge | ✅ |
 | 🎮 Gaming | Lanceur · Viseur · Compteur FPS (affichage) | ✅ (FPS en jeu : à venir) |
 | ✳️ Claude | Projets Claude · Temps & avancement (Git) · Conversations (Claude Code, claude.ai) · Chat Claude (API) | ✅ |

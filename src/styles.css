@@ -953,3 +953,48 @@ body.nav-float #page { flex: 1; min-height: 0; }
   body.nav-float #nav { flex: 1 1 0; }
   .home-greeting { font-size: 24px; }
 }
+
+/* Recherche : sections et pied */
+.search-section { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); padding: 10px 12px 4px; }
+.search-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--border); margin-top: 6px; padding: 10px 12px 4px; font-size: 12px; color: var(--muted); }
+.search-foot kbd { font-size: 10px; padding: 2px 6px; }
+.search-panel .search-kind { white-space: nowrap; }
+
+/* Mixeur audio */
+.mx { display: flex; flex-direction: column; gap: 6px; }
+.mx-apps { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 6px; }
+.mx-row { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.mx-avatar { width: 34px; height: 34px; border-radius: 10px; background: var(--chip); display: grid; place-items: center; font-weight: 700; font-size: 14px; flex-shrink: 0; color: var(--text); }
+.mx-avatar.master { background: var(--accent); color: var(--accent-text); }
+.mx-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mx-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.mx-name { font-weight: 600; font-size: 13px; }
+.mx-sub { font-size: 11px; color: var(--muted); flex: 1; min-width: 0; }
+.mx-pct { margin-left: auto; font: 500 12px var(--mono); color: var(--muted); }
+.mx-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px; margin: 2px 0; cursor: pointer;
+  background: linear-gradient(to right, var(--accent) var(--v, 50%), var(--chip) var(--v, 50%)); }
+.mx-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text); border: 3px solid var(--surface); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.mx-slider::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--text); border: 3px solid var(--surface); }
+.mx-peak { height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--text) 6%, transparent); overflow: hidden; }
+.mx-peak > div { height: 100%; width: 0; background: var(--ok); transition: width 0.12s linear; }
+.mx-mute { width: 40px; height: 40px; border-radius: 12px; border: none; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
+.mx-mute:hover { background: var(--chip); color: var(--text); }
+.mx-row.muted .mx-mute { color: var(--danger); }
+.mx-row.muted .mx-slider { filter: grayscale(1); opacity: 0.5; }
+.mx-empty { margin: 6px 0 0; }
+.mx-more { align-self: flex-start; }
+.mx-full { max-width: 720px; }
+
+/* Recherche de fichiers (façon Everything) */
+.fs { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.fs-input { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 14px; background: var(--chip); color: var(--muted); }
+.fs.full .fs-input { height: 54px; font-size: 16px; }
+.fs-input:focus-within { outline: 2px solid var(--accent); }
+.fs-input input { all: unset; flex: 1; min-width: 0; color: var(--text); font: 500 15px var(--font); }
+.fs-results { flex: 1; min-height: 0; overflow: auto; }
+.fs-table td { white-space: nowrap; }
+.fs-table tr { cursor: default; }
+.fs-table tbody tr:hover td { background: var(--chip); }
+.fs-name { font-weight: 600; max-width: 380px; overflow: hidden; text-overflow: ellipsis; }
+.fs-dir { max-width: 420px; }
+.file-row .fs-dir { max-width: 45%; }

@@ -29,7 +29,8 @@ It is built from three simple pieces:
 | **Module** | A container: a full view and/or a small, medium and large format | Inside apps, and on the Home and the Desk |
 | **Theme** | Colours, corners, font and wallpaper, as a JSON file | Themes page |
 
-- **Floating top bar** with a global search (`Ctrl+K`): apps, modules, setups, folders and recent files.
+- **Floating top bar** with a global search (`Ctrl+K`): everything in the app (apps, tabs, setups, actions, settings, tasks, notes, clipboard) plus every file on your drives, instantly, like Everything.
+- **Audio mixer** on the Home, like EarTrumpet: the volume of each app, with live levels.
 - **2 themes**: Sombre (default) and Clair, plus any theme you create or import.
 - **Customize everything**: floating bar, or a bar on the left, right, top or bottom; choose and order the apps it shows; interface size, spacing, font, accent, corners, module transparency and blur, your own wallpapers, start page, export / import of all settings.
 - **Home** and **Desk** are free-form grids: drag, stretch, and save up to 5 layouts each. The Desk uses a finer grid and stays empty until you fill it.
@@ -42,7 +43,7 @@ It is built from three simple pieces:
 | App | Modules | Status |
 |---|---|---|
 | 🛠️ Performance | Monitor · Cleaner · Drivers (list, updates, backup) · Startup & power · Disk map | ✅ |
-| 📁 Files | My files (This PC, Downloads, Documents, recent files) · Gallery · Disk map | ✅ |
+| 📁 Files | My files (This PC, Downloads, Documents, recent files) · Instant file search (like Everything) · Gallery · Disk map | ✅ |
 | 🗓️ Agenda | Tasks · Sticky note · Calendar · Clock | ✅ |
 | 🎮 Gaming | Launcher · Crosshair overlay · FPS counter overlay | ✅ (in-game FPS: planned) |
 | ✳️ Claude | Launch projects · Time & progress (Git) · Claude Code conversations · Chat (Claude API) | ✅ |
