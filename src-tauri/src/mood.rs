@@ -294,6 +294,14 @@ mod win {
         }
     }
 
+    pub fn is_maximized(hwnd: HWND) -> bool {
+        unsafe { IsZoomed(hwnd) != 0 }
+    }
+
+    pub fn alive(hwnd: HWND) -> bool {
+        unsafe { IsWindow(hwnd) != 0 && IsWindowVisible(hwnd) != 0 }
+    }
+
     pub fn minimize(hwnd: HWND) {
         unsafe {
             ShowWindow(hwnd, SW_MINIMIZE);
@@ -314,7 +322,6 @@ mod win {
         pid == std::process::id()
     }
 
-    #[allow(dead_code)]
     pub fn rect(hwnd: HWND) -> RECT {
         let mut r = RECT {
             left: 0,
@@ -382,17 +389,56 @@ fn place_process(
         let area = work_area(app, monitor).ok_or("Écran introuvable")?;
         let target = process.to_lowercase();
         let deadline = Instant::now() + Duration::from_secs(wait.clamp(1, 180));
+        // Fenêtre principale de l'app : la plus grande, hors écrans de
+        // chargement (« Discord Updater », splash…).
+        let best = |target: &str| -> Option<(usize, Vec<usize>)> {
+            let found: Vec<_> = win::windows().into_iter().filter(|w| w.process.to_lowercase() == target).collect();
+            let all = found.iter().map(|w| w.hwnd as usize).collect::<Vec<_>>();
+            let area = |w: &win::Win| {
+                let r = win::rect(w.hwnd);
+                ((r.right - r.left).max(0) as i64) * ((r.bottom - r.top).max(0) as i64)
+            };
+            let main = found
+                .iter()
+                .filter(|w| {
+                    let t = w.title.to_lowercase();
+                    !(t.contains("updater") || t.contains("splash") || t.contains("loading") || t.contains("chargement"))
+                })
+                .max_by_key(|w| area(w))
+                .or_else(|| found.iter().max_by_key(|w| area(w)))?;
+            Some((main.hwnd as usize, all))
+        };
+        let (x, y, ww, hh, max) = zone(area, placement);
         loop {
-            let found: Vec<_> = win::windows()
-                .into_iter()
-                .filter(|w| w.process.to_lowercase() == target)
-                .collect();
-            if let Some(w) = found.first() {
+            if let Some((hwnd, all)) = best(&target) {
                 // Laisse à l'app le temps de finir d'afficher sa fenêtre.
-                std::thread::sleep(Duration::from_millis(700));
-                let (x, y, ww, hh, max) = zone(area, placement);
-                win::place(w.hwnd, x, y, ww, hh, max);
-                keep.extend(found.iter().map(|w| w.hwnd as usize));
+                std::thread::sleep(Duration::from_millis(900));
+                let (hwnd, all) = best(&target).unwrap_or((hwnd, all));
+                win::place(hwnd as _, x, y, ww, hh, max);
+                keep.extend(all);
+                // Certaines apps (Discord, navigateurs…) se ré-agrandissent ou
+                // ouvrent leur vraie fenêtre juste après : on surveille 15 s en
+                // arrière-plan et on replace si besoin, sans bloquer la suite.
+                let target2 = target.clone();
+                std::thread::spawn(move || {
+                    let until = Instant::now() + Duration::from_secs(15);
+                    let mut last = hwnd;
+                    let mut stable = 0;
+                    while Instant::now() < until && stable < 6 {
+                        std::thread::sleep(Duration::from_millis(600));
+                        let Some((cur, _)) = best(&target2) else { continue };
+                        let r = win::rect(cur as _);
+                        let off = (r.left - x).abs() > 40 || (r.top - y).abs() > 40 || ((r.right - r.left) - ww).abs() > 60 || ((r.bottom - r.top) - hh).abs() > 60;
+                        let wrong = if max { !win::is_maximized(cur as _) } else { win::is_maximized(cur as _) || off };
+                        if cur != last || wrong || !win::alive(last as _) {
+                            win::place(cur as _, x, y, ww, hh, max);
+                            last = cur;
+                            stable = 0;
+                        } else {
+                            stable += 1;
+                        }
+                    }
+                });
                 return Ok(true);
             }
             if Instant::now() > deadline {
