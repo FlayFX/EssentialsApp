@@ -1135,3 +1135,23 @@ body.nav-float #page { flex: 1; min-height: 0; }
 .viewer-nav:hover { background: rgba(255, 255, 255, 0.2); }
 .viewer-nav.prev { left: 12px; }
 .viewer-nav.next { right: 12px; }
+
+/* Setups : choisir une app, un jeu ou Spotify */
+.quick-steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 8px; }
+.pick-spotify { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 16px; margin-bottom: 12px; border-radius: 14px; cursor: pointer; font-size: 22px;
+  background: color-mix(in srgb, #1db954 16%, var(--chip)); border: 1px solid color-mix(in srgb, #1db954 40%, transparent); }
+.pick-spotify b { display: block; font-size: 15px; }
+.pick-spotify .sub { display: block; font-size: 12px; }
+.pick-spotify:hover, .pick-spotify:focus-visible { background: color-mix(in srgb, #1db954 26%, var(--chip)); }
+.pick-tabs { flex-wrap: wrap; margin-bottom: 10px; }
+.pick-list { min-height: 200px; }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pick-tile { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 10px; border-radius: 14px; background: var(--chip); cursor: pointer; min-width: 0; font-size: 13px; }
+.pick-tile:hover, .pick-tile:focus-visible { background: color-mix(in srgb, var(--accent) 16%, var(--chip)); outline: none; }
+.pick-tile img, .pick-noimg { width: 100%; aspect-ratio: 460 / 215; object-fit: cover; border-radius: 10px; background: var(--border); display: grid; place-items: center; font-size: 26px; }
+.pick-tile > span { padding: 0 4px; }
+.pick-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border-radius: 12px; cursor: pointer; font-size: 13px; }
+.pick-row:hover, .pick-row:focus-visible { background: var(--chip); }
+.pick-row b, .pick-row .sub { display: block; }
+.pick-letter { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--chip); font-weight: 700; flex-shrink: 0; }
+.mood-card .row { flex-wrap: wrap; row-gap: 6px; }

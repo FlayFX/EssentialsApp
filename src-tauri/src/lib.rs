@@ -6,6 +6,7 @@ mod fileops;
 mod files;
 mod finder;
 mod hotkeys;
+mod launchers;
 mod media;
 mod mood;
 mod oauth;
@@ -192,6 +193,9 @@ pub fn run() {
             fileops::file_properties,
             fileops::clipboard_set_files,
             fileops::clipboard_get_files,
+            launchers::games_list,
+            launchers::apps_recent,
+            launchers::apps_installed,
             finder::finder_search,
             finder::finder_status,
             finder::finder_reindex,

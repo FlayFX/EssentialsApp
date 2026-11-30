@@ -110,6 +110,9 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   hotkey_clear: "media",
   mood_monitors: "apps.run",
   mood_windows: "apps.run",
+  games_list: "apps.run",
+  apps_recent: "apps.run",
+  apps_installed: "apps.run",
   mood_run: "apps.run",
 };
 

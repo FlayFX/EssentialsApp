@@ -75,6 +75,7 @@ fn percent_decode(s: &str) -> String {
 
 /// Cible d'un raccourci Windows (.lnk), d'après le format [MS-SHLLINK] :
 /// en-tête, liste d'identifiants (ignorée), puis LinkInfo avec le chemin local.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn lnk_target(bytes: &[u8]) -> Option<PathBuf> {
     let u32_at = |o: usize| bytes.get(o..o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
     let u16_at = |o: usize| bytes.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));

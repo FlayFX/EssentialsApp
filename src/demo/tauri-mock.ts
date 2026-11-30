@@ -74,6 +74,13 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   recent_files: () => ["Devis client.pdf", "Budget 2026.xlsx", "Montage vlog.mp4", "Notes réunion.docx", "Logo final.png", "Sauvegarde.zip"]
     .map((n, i) => ({ name: n, path: `C:\\Users\\Demo\\Documents\\${n}`, modified: now() - i * 5400, size: 1e6, dir: false })),
   list_images: () => [],
+  games_list: () => [
+    { name: "Counter-Strike 2", path: "steam://rungameid/730", args: "", process: "cs2.exe", source: "Steam", image: "", last_used: 0 },
+    { name: "Rocket League", path: "com.epicgames.launcher://apps/rl", args: "", process: "RocketLeague.exe", source: "Epic", image: "", last_used: 0 },
+    { name: "VALORANT", path: "C:\\Riot Games\\Riot Client\\RiotClientServices.exe", args: "--launch-product=valorant --launch-patchline=live", process: "VALORANT-Win64-Shipping.exe", source: "Riot", image: "", last_used: 0 },
+  ],
+  apps_recent: () => ["Discord", "Spotify", "Google Chrome", "Visual Studio Code", "OBS Studio"].map((n, i) => ({ name: n, path: `C:\\Apps\\${n}.lnk`, args: "", process: `${n.split(" ")[0]}.exe`, source: "Récent", image: "", last_used: now() - i * 7200 })),
+  apps_installed: () => ["7-Zip", "Discord", "Google Chrome", "OBS Studio", "Spotify", "Steam", "VibranceGUI", "Visual Studio Code"].map((n) => ({ name: n, path: `C:\\Apps\\${n}.lnk`, args: "", process: `${n.split(" ")[0]}.exe`, source: "Menu Démarrer", image: "", last_used: 0 })),
   dir_list: (a) => DEMO_FILES.filter((p) => p.toLowerCase().startsWith(String(a.path).toLowerCase() + "\\") && !p.slice(String(a.path).length + 1).includes("\\"))
     .map((p, i) => ({ name: p.split("\\").pop(), path: p, dir: !/\.\w+$/.test(p), size: 1_200_000 + i * 50_000, modified: now() - i * 3600 })),
   clipboard_get_files: () => ({ paths: [], cut: false }),

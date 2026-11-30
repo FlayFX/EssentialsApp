@@ -15,6 +15,7 @@ import {
   type StepKind, stepTitle, templates, zoneRect,
 } from "../../shared/moods";
 import { api } from "../../shared/spotify";
+import { icon } from "../../core/icons";
 
 const ICONS = ["✨", "💼", "🎯", "🎮", "🛋️", "🎧", "📚", "🎬", "🌙", "☀️", "🔥", "🧠", "🏋️", "🍿", "💬", "🚀"];
 const COLORS = ["#4f8cff", "#8b5cf6", "#ec4899", "#ff4655", "#f59e0b", "#10b981", "#06b6d4", "#64748b"];
@@ -42,6 +43,95 @@ function monitorMap(monitors: Monitor[], steps: MoodStep[], color: string): stri
   }).join("")}</div>`;
 }
 
+interface Launchable { name: string; path: string; args: string; process: string; source: string; image: string; last_used: number }
+type Picked = { kind: "app"; item: Launchable } | { kind: "spotify"; uri: string; name: string };
+
+/** Liste des playlists Spotify du compte ; renvoie celle choisie. */
+async function choosePlaylist(): Promise<{ uri: string; name: string } | null> {
+  const res = await api<{ items: { name: string; uri: string; images: { url: string }[] | null }[] }>("/me/playlists?limit=50").catch(() => null);
+  const list = res?.items ?? [];
+  return new Promise((resolve) => {
+    const { el: body, close } = modal("Quelle playlist ?", list.length
+      ? `<div class="pick-grid">${list.map((p, j) => `<button class="pick-tile" data-p="${j}">${p.images?.[0] ? `<img src="${esc(p.images[0].url)}" alt="" />` : `<span class="pick-noimg">🎵</span>`}<span class="ellipsis">${esc(p.name)}</span></button>`).join("")}</div>`
+      : `<p class="muted">Connecte Spotify (app Spotify → En écoute) pour voir tes playlists, ou colle le lien d'une playlist dans l'étape.</p>`);
+    let done = false;
+    body.querySelectorAll<HTMLElement>("[data-p]").forEach((r) => {
+      r.onclick = () => {
+        done = true;
+        close();
+        resolve({ uri: list[Number(r.dataset.p)].uri, name: list[Number(r.dataset.p)].name });
+      };
+    });
+    const obs = new MutationObserver(() => !body.isConnected && (obs.disconnect(), !done && resolve(null)));
+    obs.observe(document.body, { childList: true });
+  });
+}
+
+/** Choisir une app ou un jeu (Jeux / Récentes / Toutes), ou Spotify + une playlist. */
+async function pickLaunchable(ctx: ModuleContext, start: "games" | "recent" | "all" = "games"): Promise<Picked | null> {
+  const [games, recent, all] = await Promise.all([
+    ctx.invoke<Launchable[]>("games_list").catch(() => [] as Launchable[]),
+    ctx.invoke<Launchable[]>("apps_recent").catch(() => [] as Launchable[]),
+    ctx.invoke<Launchable[]>("apps_installed").catch(() => [] as Launchable[]),
+  ]);
+  const lists = { games, recent, all };
+  let tab = start;
+  let q = "";
+  return new Promise((resolve) => {
+    const { el: body, close } = modal("Choisir une app ou un jeu", `
+      <button class="pick-spotify" data-spotify>🎵<span class="grow"><b>Spotify + une playlist</b><span class="sub">Ouvre Spotify et lance la musique en même temps que le reste</span></span>›</button>
+      <div class="tabs pick-tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="games">🎮 Jeux (${games.length})</button>
+        <button class="tab" role="tab" data-tab="recent">🕘 Récentes (${recent.length})</button>
+        <button class="tab" role="tab" data-tab="all">▦ Toutes les apps (${all.length})</button>
+      </div>
+      <label class="picker-search">${icon("search", 16)}<span class="sr-only">Rechercher</span><input type="search" placeholder="Rechercher…" autocomplete="off" /></label>
+      <div class="pick-list"></div>`);
+    let done = false;
+    const finish = (v: Picked | null) => {
+      done = true;
+      close();
+      resolve(v);
+    };
+    const draw = () => {
+      body.querySelectorAll<HTMLElement>("[data-tab]").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+      const items = lists[tab].filter((x) => !q || x.name.toLowerCase().includes(q));
+      const box = body.querySelector<HTMLElement>(".pick-list")!;
+      box.innerHTML = !items.length
+        ? `<p class="muted">${tab === "games" ? "Aucun jeu trouvé (Steam, Epic, Riot, Xbox, GOG et Ubisoft sont détectés). Regarde dans Récentes ou Toutes les apps." : "Rien ici pour l'instant."}</p>`
+        : tab === "games"
+          ? `<div class="pick-grid">${items.map((g, j) => `<button class="pick-tile" data-j="${j}">${g.image ? `<img src="${esc(g.image)}" alt="" loading="lazy" onerror="this.remove()" />` : `<span class="pick-noimg">🎮</span>`}<span class="ellipsis"><b>${esc(g.name)}</b></span><span class="sub">${esc(g.source)}</span></button>`).join("")}</div>`
+          : items.map((a, j) => `<button class="pick-row" data-j="${j}"><span class="pick-letter">${esc(a.name.slice(0, 1).toUpperCase())}</span><span class="grow ellipsis"><b>${esc(a.name)}</b><span class="sub ellipsis">${esc(a.process || a.path)}</span></span>${a.last_used ? `<span class="sub">${new Date(a.last_used * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span>` : ""}</button>`).join("");
+      box.querySelectorAll<HTMLElement>("[data-j]").forEach((b) => (b.onclick = () => finish({ kind: "app", item: items[Number(b.dataset.j)] })));
+    };
+    body.querySelectorAll<HTMLElement>("[data-tab]").forEach((t) => (t.onclick = () => ((tab = t.dataset.tab as typeof tab), draw())));
+    const input = body.querySelector<HTMLInputElement>(".picker-search input")!;
+    input.oninput = () => ((q = input.value.trim().toLowerCase()), draw());
+    input.focus();
+    body.querySelector<HTMLElement>("[data-spotify]")!.onclick = async () => {
+      done = true;
+      close();
+      const pl = await choosePlaylist();
+      resolve(pl ? { kind: "spotify", ...pl } : null);
+    };
+    const obs = new MutationObserver(() => !body.isConnected && (obs.disconnect(), !done && resolve(null)));
+    obs.observe(document.body, { childList: true });
+    draw();
+  });
+}
+
+/** Applique un choix à une étape (lancement d'app, ou Spotify + playlist). */
+function applyPick(s: MoodStep, p: Picked, primary: number) {
+  if (p.kind === "spotify") {
+    Object.assign(s, { kind: "spotify", uri: p.uri, label: p.name, volume: s.volume ?? null });
+    return;
+  }
+  Object.assign(s, {
+    kind: "launch", label: p.item.name, path: p.item.path, args: p.item.args, process: p.item.process,
+    monitor: s.monitor ?? primary, placement: s.placement || (p.item.source === "Steam" || p.item.source === "Epic" || p.item.source === "Riot" ? "none" : "maximize"),
+  });
+}
+
 function stepFields(s: MoodStep, i: number, monitors: Monitor[]): string {
   const monSel = `<select class="input small" data-f="monitor" data-i="${i}">${monitors.map((m) => `<option value="${m.index}" ${(s.monitor ?? 0) === m.index ? "selected" : ""}>Écran ${m.index + 1}${m.primary ? " (principal)" : ""}</option>`).join("") || `<option value="0">Écran 1</option>`}</select>`;
   const placeSel = `<select class="input small" data-f="placement" data-i="${i}">${PLACEMENTS.map(([v, l]) => `<option value="${v}" ${(s.placement || "none") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
@@ -49,7 +139,8 @@ function stepFields(s: MoodStep, i: number, monitors: Monitor[]): string {
     `<input class="input small ${wide ? "grow" : ""}" data-f="${f}" data-i="${i}" value="${esc(String(s[f] ?? ""))}" placeholder="${esc(ph)}" />`;
   switch (s.kind) {
     case "launch":
-      return `<div class="row">${input("path", "Programme, raccourci .lnk, steam://rungameid/…")}<button class="chip" data-browse="${i}">Parcourir</button></div>
+      return `<div class="row"><button class="btn small" data-pickapp="${i}">🎮 Choisir une app ou un jeu…</button>${s.label ? `<b class="ellipsis">${esc(s.label)}</b>` : ""}</div>
+        <div class="row">${input("path", "…ou un programme, raccourci .lnk, steam://rungameid/…")}<button class="chip" data-browse="${i}">Parcourir</button></div>
         <div class="row">${input("args", "Arguments (facultatif)")}${input("process", "Processus de la fenêtre (ex. Discord.exe)")}<button class="chip" data-pickwin="${i}">Choisir…</button></div>
         <div class="row">${monSel}${placeSel}${input("label", "Nom affiché (facultatif)")}</div>`;
     case "url":
@@ -74,7 +165,8 @@ function stepFields(s: MoodStep, i: number, monitors: Monitor[]): string {
     case "audio_output":
       return `<div class="row"><select class="input small grow" data-f="name" data-i="${i}" data-outputs><option value="${esc(s.name ?? "")}">${esc(s.name || "Choisir une sortie…")}</option></select></div>`;
     case "spotify":
-      return `<div class="row">${input("uri", "Lien de la playlist (Partager → Copier le lien)")}<button class="chip" data-pickpl="${i}">Mes playlists…</button></div>
+      return `<div class="row"><button class="btn small" data-pickpl="${i}">🎵 Choisir la playlist…</button>${s.label ? `<b class="ellipsis">${esc(s.label)}</b>` : ""}</div>
+        <div class="row">${input("uri", "…ou colle le lien de la playlist (Partager → Copier le lien)")}</div>
         <div class="row">${input("label", "Nom affiché (facultatif)")}<label class="check">Volume <input class="input small" type="number" min="0" max="100" data-f="volume" data-i="${i}" value="${s.volume ?? ""}" placeholder="—" style="width:70px" /> %</label></div>
         <p class="sub">Spotify est ouvert s'il ne l'est pas, puis la lecture démarre (compte Spotify connecté dans l'app).</p>`;
     default:
@@ -110,7 +202,7 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
           <div class="field"><span>Raccourci clavier</span><div class="row"><b>${esc(prettyKey(mood.hotkey))}</b>
             <button class="chip" id="hotkey">${mood.hotkey ? "Changer" : "Ajouter"}</button>${mood.hotkey ? `<button class="chip" id="nokey">Retirer</button>` : ""}</div></div>
           <label class="check"><input type="checkbox" id="startup" ${mood.onStartup ? "checked" : ""} /> Lancer au démarrage d'EssentialsApp</label>
-          ${isNew ? "" : `<button class="btn danger small mt" id="delete">Supprimer ce setup</button>`}
+          ${isNew ? "" : `<div class="row mt"><button class="btn secondary small" id="dup">⧉ Dupliquer</button><button class="btn danger small" id="delete">Supprimer ce setup</button></div>`}
         </section>
         <section class="panel">
           <h2>Ce qui s'ouvre où</h2>
@@ -129,6 +221,11 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
             <button class="icon-btn" data-del="${i}">×</button></div>
           ${stepFields(s, i, monitors)}
         </div>`).join("") || `<p class="muted">Aucune étape. Ajoute-en ci-dessous.</p>`}</div>
+        <div class="quick-steps">
+          <button class="btn" data-quick="games">🎮 Ajouter un jeu</button>
+          <button class="btn secondary" data-quick="recent">🚀 Ajouter une app</button>
+          <button class="btn secondary" data-addspotify>🎵 Ajouter Spotify + playlist</button>
+        </div>
         <div class="add-steps">${(Object.keys(STEP_INFO) as StepKind[]).map((k) => `<button class="chip" data-add="${k}">${STEP_INFO[k][0]} ${STEP_INFO[k][1]}</button>`).join("")}</div>
         <p class="sub mt">Astuce : pour trouver le nom de processus d'une app, ouvre-la puis clique sur « Choisir… ». Les chemins peuvent utiliser %LOCALAPPDATA%, %APPDATA%, %ProgramFiles%.</p>
       </section>`;
@@ -151,6 +248,19 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
       ctx.invoke("hotkey_clear", { action: `mood:${mood.id}` });
       mood.hotkey = undefined;
       save();
+      draw();
+    });
+    $("#dup")?.addEventListener("click", () => {
+      const { id: _id, hotkey: _hk, onStartup: _st, lastRun: _lr, ...rest } = structuredClone(mood);
+      const copy = newMood({ ...rest, name: `${mood.name} (copie)` });
+      setMoods([...getMoods(), copy]);
+      ctx.toast(`« ${copy.name} » créé`);
+      back();
+    });
+    el.querySelector<HTMLElement>("[data-addspotify]")?.addEventListener("click", async () => {
+      const pl = await choosePlaylist();
+      if (!pl) return;
+      mood.steps.push({ kind: "spotify", uri: pl.uri, label: pl.name, volume: null });
       draw();
     });
     $("#delete")?.addEventListener("click", () => {
@@ -191,20 +301,31 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
     });
     el.querySelectorAll<HTMLElement>("[data-pickpl]").forEach((b) => {
       b.onclick = async () => {
-        const res = await api<{ items: { name: string; uri: string }[] }>("/me/playlists?limit=50").catch(() => null);
-        const list = res?.items ?? [];
-        const { el: body, close } = modal("Mes playlists Spotify", list.length
-          ? list.map((p, j) => `<div class="picker-row" data-p="${j}" style="cursor:pointer"><b>${esc(p.name)}</b></div>`).join("")
-          : `<p class="muted">Connecte Spotify (app Spotify → En écoute) pour choisir une playlist, ou colle son lien.</p>`);
-        body.querySelectorAll<HTMLElement>("[data-p]").forEach((r) => {
-          r.onclick = () => {
-            const st = mood.steps[Number(b.dataset.pickpl)];
-            st.uri = list[Number(r.dataset.p)].uri;
-            if (!st.label) st.label = list[Number(r.dataset.p)].name;
-            close();
-            draw();
-          };
-        });
+        const pl = await choosePlaylist();
+        if (!pl) return;
+        const st = mood.steps[Number(b.dataset.pickpl)];
+        st.uri = pl.uri;
+        st.label = pl.name;
+        draw();
+      };
+    });
+    el.querySelectorAll<HTMLElement>("[data-pickapp]").forEach((b) => {
+      b.onclick = async () => {
+        const picked = await pickLaunchable(ctx);
+        if (!picked) return;
+        applyPick(mood.steps[Number(b.dataset.pickapp)], picked, monitors.find((m) => m.primary)?.index ?? 0);
+        draw();
+      };
+    });
+    el.querySelectorAll<HTMLElement>("[data-quick]").forEach((b) => {
+      b.onclick = async () => {
+        const primary = monitors.find((m) => m.primary)?.index ?? 0;
+        const picked = await pickLaunchable(ctx, b.dataset.quick as "games" | "recent" | "all");
+        if (!picked) return;
+        const st: MoodStep = { kind: "launch", monitor: primary };
+        applyPick(st, picked, primary);
+        mood.steps.push(st);
+        draw();
       };
     });
     el.querySelectorAll<HTMLSelectElement>("[data-power]").forEach((sel) => {
@@ -278,7 +399,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
           <div class="mood-head"><span class="mood-icon">${esc(m.icon)}</span><div class="grow"><h3>${esc(m.name)}</h3>
             <span class="sub">${m.steps.length} étapes${m.hotkey ? ` · ${esc(prettyKey(m.hotkey))}` : ""}${m.onStartup ? " · au démarrage" : ""}</span></div></div>
           <div class="mood-steps-mini">${m.steps.slice(0, 6).map((s) => `<span>${STEP_INFO[s.kind][0]} ${esc(stepTitle(s))}</span>`).join("")}</div>
-          <div class="row"><button class="btn small mood-run" data-run="${m.id}">▶ Lancer</button><span class="grow"></span><button class="chip" data-edit="${m.id}">✎ Modifier</button></div>
+          <div class="row"><button class="btn small mood-run" data-run="${m.id}">▶ Lancer</button><span class="grow"></span><button class="chip" data-dup="${m.id}" title="Faire une copie de ce setup">⧉ Dupliquer</button><button class="chip" data-edit="${m.id}">✎ Modifier</button></div>
         </article>`).join("")}</div>` : `<section class="panel"><p>Aucun setup pour l'instant. Pars d'un modèle :</p></section>`) +
       `<h2 class="mt">Modèles</h2><div class="mood-grid">${templates().map((t, i) => `<article class="mood-card template" style="--mood:${t.color}">
         <div class="mood-head"><span class="mood-icon">${t.icon}</span><div class="grow"><h3>${esc(t.name)}</h3><span class="sub">${t.steps.length} étapes · à adapter</span></div></div>
@@ -287,6 +408,16 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     el.querySelector<HTMLElement>("#new")!.onclick = () => edit(newMood());
     el.querySelectorAll<HTMLElement>("[data-run]").forEach((b) => (b.onclick = () => runMood(getMoods().find((m) => m.id === b.dataset.run)!)));
     el.querySelectorAll<HTMLElement>("[data-edit]").forEach((b) => (b.onclick = () => edit(structuredClone(getMoods().find((m) => m.id === b.dataset.edit)!))));
+    el.querySelectorAll<HTMLElement>("[data-dup]").forEach((b) => {
+      b.onclick = () => {
+        const src = getMoods().find((m) => m.id === b.dataset.dup)!;
+        const { id: _id, hotkey: _hk, onStartup: _st, lastRun: _lr, ...rest } = structuredClone(src);
+        const copy = newMood({ ...rest, name: `${src.name} (copie)` });
+        setMoods([...getMoods(), copy]);
+        ctx.toast(`« ${copy.name} » créé`);
+        list();
+      };
+    });
     el.querySelectorAll<HTMLElement>("[data-tpl]").forEach((b) => (b.onclick = () => edit(newMood(templates()[Number(b.dataset.tpl)]))));
   };
   const edit = async (m: Mood) => {
@@ -305,7 +436,7 @@ const module: EssentialsModule = {
   author: "EssentialsApp",
   apps: ["mood-auto"],
   category: "productivité",
-  permissions: ["apps.run", "media", "system.optimize"],
+  permissions: ["apps.run", "media", "system.optimize", "audio"],
   full,
 };
 
