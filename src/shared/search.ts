@@ -20,6 +20,7 @@ import { updateSettings } from "../core/settings";
 import { esc, fmtBytes, toast } from "../core/ui";
 import { getMoods, runMood } from "./moods";
 import { getTasks } from "./tasks";
+import { checkForUpdates } from "./updater";
 
 interface Item {
   kind: string;
@@ -55,6 +56,7 @@ function actions(navigate: (r: string) => void): Item[] {
     a("Garder un clip (dernières secondes)", "clip replay enregistrement", "recorder", () => invoke("clip_save").catch(fail), "Le replay doit être actif"),
     a("Ouvrir Ce PC", "explorateur disque c: ordinateur", "pc", () => invoke("open_this_pc").catch(fail)),
     a("Nouveau setup", "mood scénario créer setup", "mood-auto", () => openModule("moods")),
+    a("Vérifier les mises à jour", "update version nouvelle mise à jour", "downloader", () => checkForUpdates(true)),
     a("Réindexer les fichiers", "everything index recherche fichiers", "search", () => invoke("finder_reindex").then(() => toast("Indexation relancée")).catch(fail)),
   ];
 }

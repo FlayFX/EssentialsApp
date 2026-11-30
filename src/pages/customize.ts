@@ -4,6 +4,8 @@
  * d'écran, page de démarrage, sauvegarde des réglages. Tout s'applique en direct.
  */
 
+import { getVersion } from "@tauri-apps/api/app";
+import { checkForUpdates } from "../shared/updater";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { installedApps } from "../core/registry";
@@ -136,9 +138,17 @@ export function renderCustomize(page: HTMLElement): Cleanup {
             ["home", "Accueil"], ["desk", "Bureau"], ...apps.map((a) => [`app:${a.id}`, `${a.icon} ${a.name}`] as [string, string]),
           ] })}
         </section>
+
+        <section class="panel"><h2>Mises à jour</h2>
+          ${field(s, { path: "autoUpdate", label: "Installer les nouvelles versions automatiquement", type: "check" })}
+          <p class="sub">L'app vérifie au démarrage puis toutes les 6 heures. Version actuelle : <b id="app-version">…</b></p>
+          <button class="btn secondary small" id="check-update">Vérifier maintenant</button>
+        </section>
       </div>`;
 
     bind(s, ordered.map((a) => a.id));
+    page.querySelector<HTMLElement>("#check-update")!.onclick = () => checkForUpdates(true);
+    getVersion().then((v) => (page.querySelector("#app-version")!.textContent = v)).catch(() => (page.querySelector("#app-version")!.textContent = "démo"));
   }
 
   function bind(s: UiSettings, order: string[]) {

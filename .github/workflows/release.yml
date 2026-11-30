@@ -1,0 +1,82 @@
+name: Release
+
+# Publie une version : pousser un tag "v*" (ex : v0.9.0) compile l'app,
+# signe les mises à jour et crée la release GitHub avec :
+#   - EssentialsApp_x.y.z_x64-setup.exe (Windows, installateur unique)
+#   - .dmg (macOS), .AppImage et .deb (Linux)
+#   - latest.json, lu par l'app pour se mettre à jour toute seule.
+#
+# Secrets à créer dans Settings > Secrets and variables > Actions :
+#   TAURI_SIGNING_PRIVATE_KEY           la clé privée de signature
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  son mot de passe
+# La clé publique correspondante est dans src-tauri/tauri.conf.json.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: "--bundles nsis"
+          - platform: macos-latest
+            args: "--target universal-apple-darwin"
+          - platform: ubuntu-24.04
+            args: "--bundles appimage,deb"
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier la clé de signature
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::Le secret TAURI_SIGNING_PRIVATE_KEY manque : les mises à jour automatiques ne peuvent pas être signées."
+            exit 1
+          fi
+
+      - name: Dépendances Linux
+        if: matrix.platform == 'ubuntu-24.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libpipewire-0.3-dev libgbm-dev libegl-dev libclang-dev libxcb1-dev libxrandr-dev libdbus-1-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          args: ${{ matrix.args }}
+          tagName: ${{ github.ref_name }}
+          releaseName: "EssentialsApp ${{ github.ref_name }}"
+          releaseBody: "Télécharge **EssentialsApp_*_x64-setup.exe** pour Windows. Les versions suivantes s'installent toutes seules."
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

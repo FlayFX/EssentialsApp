@@ -58,6 +58,8 @@ export interface UiSettings {
   animations: boolean;
   /** Page ouverte au lancement : "home", "desk" ou "app:<id>". */
   startPage: string;
+  /** Installer les nouvelles versions automatiquement. */
+  autoUpdate: boolean;
 }
 
 export const DEFAULT_SETTINGS: UiSettings = {
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: UiSettings = {
   home: { greeting: true, title: "" },
   animations: true,
   startPage: "home",
+  autoUpdate: true,
 };
 
 const KEY = "settings.ui";

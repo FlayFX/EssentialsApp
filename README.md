@@ -64,8 +64,10 @@ Standalone module: 📋 **Clipboard history** (like Windows + V, shortcut `Ctrl+
 
 ## Download
 
-Every push to `main` builds installers for the three systems with GitHub Actions:
-**Actions** tab → latest **Build** run → **Artifacts** (`.exe` / `.msi`, `.dmg`, `.deb` / `.AppImage`).
+Get the latest version from **[Releases](https://github.com/FlayFX/EssentialsApp/releases/latest)**: `EssentialsApp_x.y.z_x64-setup.exe` on Windows, `.dmg` on macOS, `.AppImage` / `.deb` on Linux.
+**The app updates itself**: it checks at startup and every 6 hours, downloads the new version, checks its signature and restarts (can be turned off in *Customize → Updates*).
+
+Test builds of every push to `main` are in the **Actions** tab → latest **Build** run → **Artifacts**.
 
 Tagged versions (`v1.2.3`) also create a draft **Release**.
 

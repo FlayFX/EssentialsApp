@@ -52,8 +52,10 @@ Le lecteur utilise l'API Web Spotify (connexion PKCE, sans secret). Il faut un *
 
 ## Télécharger
 
-Chaque push sur `main` compile l'app pour les 3 systèmes via GitHub Actions.
-Pour récupérer les installateurs : onglet **Actions** → dernier run **Build** → section **Artifacts** (`.exe` / `.msi`, `.dmg`, `.deb` / `.AppImage`).
+Télécharge la dernière version dans **[Releases](https://github.com/FlayFX/EssentialsApp/releases/latest)** : `EssentialsApp_x.y.z_x64-setup.exe` sur Windows, `.dmg` sur macOS, `.AppImage` / `.deb` sur Linux.
+**L'app se met à jour toute seule** : elle vérifie au démarrage puis toutes les 6 heures, télécharge la nouvelle version, vérifie sa signature et redémarre (désactivable dans *Personnaliser → Mises à jour*).
+
+Les builds de test de chaque push sur `main` sont dans l'onglet **Actions** → dernier run **Build** → **Artifacts**.
 
 Pour publier une version, pousse un tag `vX.Y.Z` : une release est créée en brouillon.
 

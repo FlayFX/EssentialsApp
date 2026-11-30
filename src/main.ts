@@ -11,6 +11,7 @@ import { esc } from "./core/ui";
 import { load, save } from "./core/storage";
 import { icon } from "./core/icons";
 import { attachSearch } from "./shared/search";
+import { startAutoUpdate } from "./shared/updater";
 import "@fontsource-variable/sora";
 import "@fontsource/jetbrains-mono/500.css";
 import { renderApp } from "./pages/app";
@@ -162,6 +163,7 @@ async function navigate(to: string) {
 
 setNavigate(navigate);
 attachSearch(document.getElementById("search") as HTMLInputElement, navigate);
+startAutoUpdate();
 onRegistryChanged(drawNav);
 document.getElementById("collapse")!.onclick = () => document.body.classList.toggle("nav-collapsed");
 

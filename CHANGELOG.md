@@ -2,6 +2,12 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.0]
+### Added
+- **Automatic updates**: the app checks GitHub Releases at startup and every 6 hours, downloads the signed update, installs it and restarts. Can be turned off in Customize → Updates, with a "Check now" button (also in the Ctrl+K search).
+- Windows: a single per-user setup `.exe` (NSIS, no administrator rights needed, so updates install silently).
+- Release workflow: pushing a `v*` tag builds, signs and publishes the release with `latest.json`.
+
 ## [0.8.0]
 ### Added
 - **Audio mixer** module (like EarTrumpet): master volume and per-app volume with live levels (Windows Core Audio; PulseAudio / PipeWire on Linux; master volume only on macOS). On the Home by default.
