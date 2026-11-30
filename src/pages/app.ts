@@ -1,7 +1,7 @@
 /**
- * Page d'une app : sous-onglets « Vue d'ensemble » (grille de widgets de ses
- * modules) + un onglet par module ayant une vue complète. L'utilisateur peut
- * ajouter ou retirer des modules de l'app.
+ * Page d'une app : un onglet par module (vue complète). L'utilisateur peut
+ * ajouter ou retirer des modules de l'app. Les modules se placent librement
+ * uniquement sur l'Accueil et le Bureau.
  */
 
 import {
@@ -9,24 +9,6 @@ import {
 } from "../core/registry";
 import type { Cleanup } from "../core/types";
 import { esc, modal } from "../core/ui";
-import { renderBoard, SIZE_PRESETS, type WidgetItem } from "./board";
-
-/** Disposition par défaut de la vue d'ensemble : widgets des modules, en lignes. */
-function defaultLayout(moduleIds: string[]): Omit<WidgetItem, "id">[] {
-  const out: Omit<WidgetItem, "id">[] = [];
-  let x = 0;
-  let y = 0;
-  for (const id of moduleIds) {
-    const m = getModule(id);
-    if (!m?.widgets) continue;
-    const size = m.widgets.medium ? "medium" : m.widgets.small ? "small" : "large";
-    const { w, h } = SIZE_PRESETS[size];
-    if (x + w > 12) ((x = 0), (y += 3));
-    out.push({ module: id, x, y, w, h });
-    x += w;
-  }
-  return out;
-}
 
 export function renderApp(page: HTMLElement, appId: string, tab?: string): Cleanup {
   const app = getApp(appId);
@@ -36,15 +18,13 @@ export function renderApp(page: HTMLElement, appId: string, tab?: string): Clean
   }
   const ids = appModuleIds(appId);
   const withFull = ids.map((id) => getModule(id)!).filter((m) => m.full);
-  const hasWidgets = ids.some((id) => getModule(id)?.widgets);
-  const current = tab ?? app.defaultTab ?? "overview";
-  const active = current === "overview" && hasWidgets ? "overview" : withFull.find((m) => m.id === current)?.id ?? (hasWidgets ? "overview" : withFull[0]?.id);
+  const current = tab ?? app.defaultTab;
+  const active = withFull.find((m) => m.id === current)?.id ?? withFull[0]?.id;
 
   page.classList.add("app-page");
   page.innerHTML = `
     <div class="app-tabs">
       <span class="app-name">${esc(app.icon)} ${esc(app.name)}</span>
-      ${hasWidgets ? `<button class="tab ${active === "overview" ? "active" : ""}" data-tab="overview">Vue d'ensemble</button>` : ""}
       ${withFull.map((m) => `<button class="tab ${active === m.id ? "active" : ""}" data-tab="${m.id}">${esc(m.icon)} ${esc(m.name)}</button>`).join("")}
       <span class="grow"></span>
       <button class="icon-btn" id="manage" title="Modules de l'app">⚙</button>
@@ -62,13 +42,6 @@ export function renderApp(page: HTMLElement, appId: string, tab?: string): Clean
 
   if (!active) {
     content.innerHTML = `<p class="muted">Cette app n'a aucun module. Clique sur ⚙ pour en ajouter.</p>`;
-  } else if (active === "overview") {
-    cleanup = renderBoard(content, {
-      id: `app.${appId}`,
-      appId,
-      modules: () => appModuleIds(appId).map((id) => getModule(id)!),
-      defaults: defaultLayout(ids),
-    });
   } else {
     const m = getModule(active)!;
     Promise.resolve(m.full!(content, createContext(m, "full", appId)))
@@ -91,7 +64,7 @@ function manage(appId: string) {
   const app = getApp(appId)!;
   const draw = () => {
     const inApp = appModuleIds(appId);
-    const others = installedModules().filter((m) => !inApp.includes(m.id));
+    const others = installedModules().filter((m) => !inApp.includes(m.id) && m.full);
     body.innerHTML = `
       <h3>Dans l'app</h3>
       ${inApp.map((id) => {

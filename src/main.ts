@@ -35,6 +35,22 @@ const HOME_DEFAULTS: Omit<WidgetItem, "id">[] = [
   { module: "clipboard", x: 0, y: 6, w: 6, h: 3 },
 ];
 
+/** Bureau : espace vide façon HUD pour composer ses modules librement. */
+function renderDesk(el: HTMLElement): Cleanup {
+  const title = `<div class="desk-title"><span class="desk-name">Bureau</span><span class="desk-clock" id="desk-clock"></span></div>`;
+  const stop = renderBoard(el, { id: "desk", title, modules: installedModules, defaults: [], scale: 2 });
+  const clock = () => {
+    const c = el.querySelector("#desk-clock");
+    if (c) c.textContent = new Date().toLocaleString("fr-FR", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  };
+  clock();
+  const t = setInterval(clock, 1000);
+  return () => {
+    clearInterval(t);
+    if (typeof stop === "function") stop();
+  };
+}
+
 function greeting(): string {
   const h = new Date().getHours();
   return `<span class="home-greeting">${h < 6 ? "Bonne nuit" : h < 18 ? "Bonjour" : "Bonsoir"}</span>`;
@@ -45,12 +61,12 @@ function drawNav() {
   const btn = (id: string, icon: string, label: string) =>
     `<button data-route="${id}" class="${id === top ? "active" : ""}" title="${esc(label)}">
       <span class="icon">${esc(icon)}</span><span class="label">${esc(label)}</span></button>`;
-  const standalone = installedModules().filter((m) => !m.apps?.length && m.full);
+  // Seules les apps sont dans le menu ; les modules se placent sur l'Accueil et le Bureau.
   nav.innerHTML =
     btn("home", "⌂", "Accueil") +
+    btn("desk", "◈", "Bureau") +
     `<div class="nav-sep">Apps</div>` +
-    installedApps().map((a) => btn(`app:${a.id}`, a.icon, a.name)).join("") +
-    (standalone.length ? `<div class="nav-sep">Modules</div>` + standalone.map((m) => btn(`module:${m.id}`, m.icon, m.name)).join("") : "");
+    installedApps().map((a) => btn(`app:${a.id}`, a.icon, a.name)).join("");
   navBottom.innerHTML = btn("library", "▦", "Bibliothèque") + btn("themes", "◐", "Thèmes");
   document.querySelectorAll<HTMLElement>(".sidebar [data-route]").forEach((b) => (b.onclick = () => navigate(b.dataset.route!)));
 }
@@ -82,6 +98,10 @@ async function navigate(to: string) {
         result = m?.full ? m.full(page, createContext(m, "full")) : undefined;
         break;
       }
+      case "desk":
+        page.classList.add("desk");
+        result = renderDesk(page);
+        break;
       default:
         page.classList.add("home");
         result = renderBoard(page, { id: "home", title: greeting(), modules: installedModules, defaults: HOME_DEFAULTS });

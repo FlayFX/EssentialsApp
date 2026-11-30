@@ -26,6 +26,8 @@ export interface BoardOptions {
   appId?: string;
   /** HTML affiché à gauche de la barre d'outils. */
   title?: string;
+  /** Finesse de la grille : 1 = 12 colonnes de 90 px, 2 = 24 colonnes de 45 px (Bureau). */
+  scale?: 1 | 2;
 }
 
 const SLOT_COUNT = 5;
@@ -40,10 +42,10 @@ const SIZE_ORDER: WidgetSize[] = ["small", "medium", "large"];
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** Choisit la variante adaptée à la place réellement occupée. */
-function variantFor(m: EssentialsModule, w: number, h: number): WidgetSize | null {
+function variantFor(m: EssentialsModule, w: number, h: number, scale = 1): WidgetSize | null {
   const available = SIZE_ORDER.filter((s) => m.widgets?.[s]);
   if (!available.length) return null;
-  const area = w * h;
+  const area = (w * h) / (scale * scale);
   const ideal: WidgetSize = area <= 8 ? "small" : area <= 20 ? "medium" : "large";
   if (available.includes(ideal)) return ideal;
   const idx = SIZE_ORDER.indexOf(ideal);
@@ -59,6 +61,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
   const variants = new Map<string, WidgetSize>();
   const allowed = () => new Set(opts.modules().filter((m) => m.widgets).map((m) => m.id));
 
+  const scale = opts.scale ?? 1;
   host.classList.add("board");
   host.innerHTML = `
     <div class="board-toolbar">
@@ -70,18 +73,18 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
       </div>
     </div>
     <div class="grid-stack"></div>
-    <div class="board-empty">Rien ici pour l'instant. Clique sur « Personnaliser » puis « Ajouter un module ».</div>`;
+    <div class="board-empty">Espace vide. Clique sur « Personnaliser » puis « Ajouter un module » pour composer ton espace.</div>`;
   const $ = (b: string) => host.querySelector<HTMLButtonElement>(`[data-b="${b}"]`)!;
 
   const grid = GridStack.init(
     {
-      column: 12,
-      cellHeight: 90,
+      column: 12 * scale,
+      cellHeight: 90 / scale,
       margin: 7,
       mode: "float",
       staticGrid: true,
       animate: true,
-      columnOpts: { breakpoints: [{ w: 640, c: 1 }, { w: 1000, c: 6 }], layout: "moveScale" },
+      columnOpts: { columnMax: 12 * scale, breakpoints: [{ w: 640, c: 1 }, { w: 860, c: 6 * scale }], layout: "moveScale" },
       resizable: { handles: "se,e,s,sw,w" },
     },
     host.querySelector<HTMLElement>(".grid-stack")!,
@@ -103,7 +106,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
     const id = String(n.id);
     const m = getModule(el.dataset.module!);
     if (!m) return;
-    const variant = variantFor(m, n.w!, n.h!);
+    const variant = variantFor(m, n.w!, n.h!, scale);
     if (!variant || (!force && variants.get(id) === variant)) return;
     variants.set(id, variant);
     cleanups.get(id)?.();
@@ -143,7 +146,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
   function addItem(item: Omit<WidgetItem, "id"> & { id?: string }, auto = false) {
     const el = grid.addWidget({
       id: item.id ?? uid(), x: auto ? undefined : item.x, y: auto ? undefined : item.y,
-      w: item.w, h: item.h, minW: 2, minH: 1, autoPosition: auto,
+      w: item.w, h: item.h, minW: 2 * scale, minH: scale, autoPosition: auto,
     });
     if (!el) return;
     el.dataset.module = item.module;
@@ -198,7 +201,8 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
     );
     el.querySelectorAll<HTMLElement>("[data-m]").forEach((b) => {
       b.onclick = () => {
-        addItem({ module: b.dataset.m!, x: 0, y: 0, ...SIZE_PRESETS[b.dataset.s as WidgetSize] }, true);
+        const size = SIZE_PRESETS[b.dataset.s as WidgetSize];
+        addItem({ module: b.dataset.m!, x: 0, y: 0, w: size.w * scale, h: size.h * scale }, true);
         persist();
         close();
       };

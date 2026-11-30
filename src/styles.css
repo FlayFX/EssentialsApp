@@ -520,3 +520,34 @@ body.cap #bar { position: fixed; display: flex; gap: 6px; align-items: center; f
 .shot-editor-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .shot-editor-tools { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 4px 6px; align-self: flex-start; }
 .hotkey-box { font-size: 22px; font-weight: 700; text-align: center; padding: 18px; border: 2px dashed var(--accent); border-radius: var(--radius); margin: 10px 0; }
+
+/* Bureau : HUD façon Jarvis */
+#page.desk {
+  padding: 18px 20px;
+  background:
+    linear-gradient(color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px) 0 0 / 40px 40px,
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
+    var(--bg);
+}
+.desk-title { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.desk-name { font-size: 22px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent); text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent); }
+.desk-clock { font-family: Consolas, "Courier New", monospace; color: var(--muted); font-size: 13px; text-transform: capitalize; }
+.desk .widget {
+  position: relative;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 18%, transparent), inset 0 0 24px color-mix(in srgb, var(--accent) 6%, transparent);
+  border-radius: 4px;
+}
+.desk .widget::before, .desk .widget::after {
+  content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid var(--accent); pointer-events: none;
+}
+.desk .widget::before { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+.desk .widget::after { bottom: -1px; right: -1px; border-left: none; border-top: none; }
+.desk .widget-title { color: var(--accent); text-transform: uppercase; letter-spacing: 0.12em; font-size: 11px; }
+.desk .board-empty { color: color-mix(in srgb, var(--accent) 70%, var(--muted)); letter-spacing: 0.05em; padding-top: 120px; }
+
+/* Démo web */
+body:has(.demo-banner) .sidebar, body:has(.demo-banner) #page { padding-bottom: 40px; }
+.demo-banner { position: fixed; bottom: 0; left: 0; right: 0; z-index: 300; background: var(--warn); color: #000; font-size: 12px; font-weight: 600; text-align: center; padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px)); }

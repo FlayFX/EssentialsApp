@@ -43,12 +43,18 @@ const changed = () => listeners.forEach((l) => l());
 const APPS_KEY = "apps.installed";
 const MODULES_KEY = "modules.installed";
 
+/** Premier lancement : n'initialise que ce qui manque, sans écraser l'existant. */
 function defaults() {
-  const apps = ALL_APPS.filter((a) => a.default && isSupported(a));
-  const mods = new Set<string>(ALL_MODULES.filter((m) => m.default && isSupported(m)).map((m) => m.id));
-  apps.forEach((a) => a.modules.forEach((id) => mods.add(id)));
-  save(APPS_KEY, apps.map((a) => a.id));
-  save(MODULES_KEY, [...mods]);
+  let appIds = load<string[] | null>(APPS_KEY, null);
+  if (appIds === null) {
+    appIds = ALL_APPS.filter((a) => a.default && isSupported(a)).map((a) => a.id);
+    save(APPS_KEY, appIds);
+  }
+  if (load<string[] | null>(MODULES_KEY, null) === null) {
+    const mods = new Set<string>(ALL_MODULES.filter((m) => m.default && isSupported(m)).map((m) => m.id));
+    appIds.forEach((id) => getApp(id)?.modules.forEach((m) => mods.add(m)));
+    save(MODULES_KEY, [...mods]);
+  }
 }
 
 export function installedAppIds(): string[] {
