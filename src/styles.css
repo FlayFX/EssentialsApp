@@ -1334,3 +1334,8 @@ body.glass:not(.has-wall-desk) #page.desk {
     linear-gradient(color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px) 0 0 / 40px 40px,
     linear-gradient(90deg, color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px) 0 0 / 40px 40px;
 }
+
+/* Logo de l'app (vectoriel, blanc sur la barre sombre, couleur du texte de la barre sinon). */
+.brand-dot, body.nav-float .brand-dot { width: 24px; height: 24px; border-radius: 0; background: none; display: grid; place-items: center; color: var(--bar-text, var(--text)); }
+body.nav-float .brand-dot { width: 22px; height: 22px; }
+.brand-logo { width: 100%; height: 100%; display: block; }
