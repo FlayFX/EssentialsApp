@@ -68,6 +68,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   screenshot_dir: () => "C:\\Users\\Demo\\Pictures\\Screenshots\\EssentialsApp",
   screenshot_windows: () => [],
   screenshot_get_hotkey: () => "PrintScreen",
+  phone_status: () => ({ adb: true, scrcpy: true, devices: [{ id: "R58M12345", state: "device", model: "Galaxy S24", battery: 76, charging: false, storage_used: 92 * GB, storage_total: 256 * GB }] }),
   "plugin:dialog|open": () => null,
   "plugin:dialog|save": () => null,
   "plugin:event|listen": () => Math.floor(Math.random() * 1e6),
@@ -77,7 +78,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
 };
 
 /** Commandes qui n'ont pas de sens hors du PC. */
-const DESKTOP = /^(web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
+const DESKTOP = /^(drivers_|startup_|power_|open_windows_settings|phone_mirror|phone_connect|web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
 
 let cb = 1;
 (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {

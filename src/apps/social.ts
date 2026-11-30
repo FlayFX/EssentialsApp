@@ -10,7 +10,6 @@ const app: AppDefinition = {
   category: "web",
   default: false,
   modules: ["social-x", "social-youtube", "social-tiktok", "social-instagram", "social-facebook", "social-snapchat"],
-  defaultTab: "overview",
 };
 
 export default app;

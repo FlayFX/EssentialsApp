@@ -10,7 +10,6 @@ const app: AppDefinition = {
   category: "jeu",
   default: false,
   modules: ["launcher", "crosshair", "game-stats"],
-  defaultTab: "overview",
 };
 
 export default app;

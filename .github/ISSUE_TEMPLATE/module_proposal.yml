@@ -1,0 +1,36 @@
+name: 🧩 Module or app proposal / Proposer un module ou une app
+description: Plan a new module or app before coding it.
+labels: ["module"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Name / Nom
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What does it do? / À quoi sert-il ?
+    validations:
+      required: true
+  - type: checkboxes
+    id: views
+    attributes:
+      label: Views / Vues
+      options:
+        - label: Full view / Vue complète
+        - label: Small format on the Home / Petit format
+        - label: Medium format / Format moyen
+        - label: Large format / Grand format
+  - type: textarea
+    id: permissions
+    attributes:
+      label: Permissions needed and why / Permissions nécessaires et pourquoi
+      description: See docs/MODULES.md. New native commands need extra review.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contribution
+      options:
+        - label: I want to build it myself / Je veux le coder moi-même

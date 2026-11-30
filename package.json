@@ -1,7 +1,16 @@
 {
   "name": "essentialsapp",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
+  "description": "All-in-one modular desktop toolbox: apps, modules, themes, HUD desk.",
+  "license": "MIT",
+  "author": "FlayFX",
+  "homepage": "https://github.com/FlayFX/EssentialsApp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FlayFX/EssentialsApp.git"
+  },
+  "bugs": "https://github.com/FlayFX/EssentialsApp/issues",
   "type": "module",
   "scripts": {
     "dev": "vite",

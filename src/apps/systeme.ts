@@ -9,8 +9,8 @@ const app: AppDefinition = {
   author: "EssentialsApp",
   category: "système",
   default: true,
-  modules: ["system", "cleaner", "disk"],
-  defaultTab: "overview",
+  modules: ["system", "cleaner", "drivers", "startup-power", "disk"],
+  defaultTab: "system",
 };
 
 export default app;

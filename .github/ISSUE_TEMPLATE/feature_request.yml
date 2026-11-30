@@ -1,0 +1,20 @@
+name: 💡 Feature idea / Idée de fonctionnalité
+description: Suggest an improvement or a new app.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like? / Qu'aimerais-tu ?
+      description: Describe the need first, then your idea of a solution.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / Partie concernée
+      options: ["Home / Desk", "An existing app", "A new app", "Themes", "Library", "Other"]
+  - type: textarea
+    id: extra
+    attributes:
+      label: Examples, mock-ups / Exemples, maquettes

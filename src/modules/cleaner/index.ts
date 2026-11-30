@@ -75,14 +75,6 @@ const module: EssentialsModule = {
         <section class="panel">
           <h2>Outils du système</h2>
           <div class="tool-grid">${tools.map((t) => `<button class="tool" data-tool="${t.id}">${esc(t.label)}</button>`).join("")}</div>
-        </section>
-        <section class="panel soon">
-          <h2>Bientôt <span class="badge">En développement</span></h2>
-          <ul>
-            <li>Pilotes : liste, recherche de mises à jour, sauvegarde</li>
-            <li>Programmes lancés au démarrage</li>
-            <li>Plans d'alimentation et services inutiles</li>
-          </ul>
         </section>`;
       el.querySelector<HTMLElement>("#rescan")!.onclick = draw;
       el.querySelector<HTMLElement>("#clean")!.onclick = async (ev) => {

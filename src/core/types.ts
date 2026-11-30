@@ -65,7 +65,7 @@ export interface EssentialsModule extends Manifest {
 export interface AppDefinition extends Manifest {
   /** Modules ajoutés à l'app quand on l'installe. L'utilisateur peut en ajouter / retirer. */
   modules: string[];
-  /** Sous-onglet ouvert par défaut : "overview" ou l'id d'un module. */
+  /** Onglet ouvert par défaut : l'id d'un module (sinon le premier). */
   defaultTab?: string;
 }
 
@@ -85,7 +85,9 @@ export type Permission =
   | "dev.git"
   | "claude.local"
   | "screenshot"
-  | "oauth";
+  | "oauth"
+  | "system.optimize"
+  | "devices";
 
 export interface ModuleContext {
   moduleId: string;

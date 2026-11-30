@@ -1,0 +1,39 @@
+name: 🐞 Bug report / Signaler un bug
+description: Something does not work as expected.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Que s'est-il passé ?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Étapes pour reproduire
+      placeholder: |
+        1. Open the app "…"
+        2. Click "…"
+        3. See the error
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version / Version de l'app
+      placeholder: "0.5.0 (shown at the bottom of the sidebar)"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: System / Système
+      options: ["Windows 11", "Windows 10", "macOS", "Linux"]
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, logs / Captures, journaux

@@ -10,7 +10,6 @@ const app: AppDefinition = {
   category: "productivité",
   default: true,
   modules: ["tasks", "calendar", "clock"],
-  defaultTab: "overview",
 };
 
 export default app;

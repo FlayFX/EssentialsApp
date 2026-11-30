@@ -3,7 +3,9 @@ mod clipboard;
 mod disk;
 mod files;
 mod oauth;
+mod optimize;
 mod overlay;
+mod phone;
 mod projects;
 mod screenshot;
 mod system;
@@ -97,6 +99,15 @@ pub fn run() {
             files::read_text_file,
             files::write_text_file,
             oauth::oauth_listen,
+            optimize::drivers_list,
+            optimize::drivers_backup,
+            optimize::startup_list,
+            optimize::power_plans,
+            optimize::power_set,
+            optimize::open_windows_settings,
+            phone::phone_status,
+            phone::phone_mirror,
+            phone::phone_connect,
             overlay::overlay_show,
             overlay::overlay_hide,
             projects::project_run,

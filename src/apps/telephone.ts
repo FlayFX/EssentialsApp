@@ -8,7 +8,6 @@ const app: AppDefinition = {
   version: "1.0.0",
   author: "EssentialsApp",
   category: "appareils",
-  status: "preview",
   default: false,
   modules: ["phone"],
   defaultTab: "phone",

@@ -1,73 +1,117 @@
+<div align="center">
+
 # EssentialsApp
 
-Boîte à outils tout-en-un et modulaire pour PC : **Windows** en priorité, puis **macOS** et **Linux**.
+**An all-in-one, modular desktop toolbox — Windows first, then macOS and Linux.**
 
-- **Apps et modules** : une app est un onglet qui regroupe des modules (des conteneurs). Tu installes ce que tu veux depuis la Bibliothèque, et tu ajoutes ou retires les modules d'une app.
-- **Accueil personnalisable** : place n'importe quel module, déplace-les, étire-les, et garde jusqu'à 5 dispositions. La vue d'ensemble de chaque app fonctionne de la même façon.
-- **Thèmes** : 5 thèmes inclus, un éditeur intégré, et l'import / export de fichiers.
-- **Open source** : chacun peut créer et proposer ses apps, ses modules et ses thèmes.
+Install only the apps you need, arrange modules on your own Home and HUD-style Desk, theme everything, and build your own modules.
 
-Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en Rust.
+[![Build](https://github.com/FlayFX/EssentialsApp/actions/workflows/build.yml/badge.svg)](https://github.com/FlayFX/EssentialsApp/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational)
+![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24c8db)
 
-## Apps
+🇫🇷 [Lire en français](README.fr.md)
 
-| App | Modules | État |
+</div>
+
+---
+
+## What is it?
+
+EssentialsApp gathers the small tools you use every day in one light app (a few MB, built with Tauri: a Rust core and a TypeScript interface).
+
+It is built from three simple pieces:
+
+| Piece | What it is | Where you see it |
 |---|---|---|
-| 🛠️ Système & optimisation | Système · Nettoyage & optimisation · Disque | ✅ (pilotes, démarrage : à venir) |
-| 📁 Fichiers | Explorateur · Galerie · Disque | ✅ |
-| 🗓️ Organisation | Tâches · Calendrier · Horloge | ✅ |
-| 🎮 Gaming | Lanceur · Viseur · Infos à l'écran | ✅ (compteur FPS : à venir) |
-| ✳️ Projets Claude | Projets (lancement) · Suivi (temps, avancée, Git) · Conversations (Claude Code, claude.ai) · Chat (API Claude) | ✅ |
-| 🌐 Navigateur multi-vues | Multi-vues web (1 à 9 pages, actualisation groupée ou automatique, sessions) | ✅ |
-| 💬 Discord | Discord (client complet ; sur l'accueil, un salon épinglé) | ✅ |
-| 🌍 Réseaux sociaux | X · YouTube · TikTok · Instagram · Facebook · Snapchat (+ Reddit, Twitch, LinkedIn, Threads, Bluesky, WhatsApp dans la Bibliothèque) | ✅ |
-| 🎧 Spotify | Lecteur Spotify (API : titre en cours, contrôles, appareils) · Bibliothèque Spotify (playlists, recherche) · Spotify Web | ✅ |
-| ◧ Écran partagé | 2 à 4 apps ou pages web côte à côte, séparateurs ajustables | ✅ |
-| 📸 Captures d'écran | **Impr. écran** (touche au choix) : zone ou écran entier façon Lightshot, annotations façon Greenshot (flèche, formes, texte, numéros, floutage, recadrage), copie, enregistrement, lien temporaire | ✅ |
-| 📱 Téléphone | Téléphone (Android) | 🔜 |
+| **App** | A tab that groups modules (e.g. *Spotify*, *Captures*) | The left sidebar |
+| **Module** | A container: a full view and/or a small, medium and large format | Inside apps, and on the Home and the Desk |
+| **Theme** | Colours, corners, font and wallpaper, as a JSON file | Themes page |
 
-Modules autonomes (pour l'accueil) : 📋 **Presse-papiers** (historique comme Windows + V, raccourci **Ctrl+Maj+V**).
+- **Home** and **Desk** are free-form grids: drag, stretch, and save up to 5 layouts each. The Desk is a finer, HUD-style workspace ("Jarvis" mode).
+- The **Library** lets you install and remove apps and modules. Community modules are added after review.
 
-Les modules « site web » (Discord, réseaux sociaux, Spotify Web) affichent le vrai site dans une vue intégrée : en vue complète, dans l'écran partagé ou comme module sur l'accueil (version mobile du site en petit format). La connexion à chaque site est gardée d'une session à l'autre.
+> ℹ️ The interface is currently in **French**. Translations are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Spotify : Client ID
+## Apps included
 
-Le lecteur utilise l'API Web Spotify (connexion PKCE, sans secret). Il faut un **Client ID** créé sur [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) avec la Redirect URI `http://127.0.0.1:43821/callback`. Les mainteneurs peuvent l'inscrire dans `DEFAULT_CLIENT_ID` (`src/shared/spotify.ts`) ; sinon chaque utilisateur le saisit dans l'app. Le contrôle de la lecture demande un compte Premium.
+| App | Modules | Status |
+|---|---|---|
+| 🛠️ System & optimisation | System monitor · Cleaner · Drivers (list, updates, backup) · Startup & power plans · Disk map | ✅ |
+| 📁 Files | Explorer (recent files) · Gallery · Disk map | ✅ |
+| 🗓️ Organisation | Tasks · Calendar · Clock | ✅ |
+| 🎮 Gaming | Launcher · Crosshair overlay · On-screen stats | ✅ (FPS counter: planned) |
+| ✳️ Claude projects | Launch projects · Time & progress (Git) · Claude Code conversations · Chat (Claude API) | ✅ |
+| 🌐 Multi-view browser | 1–9 web pages in a grid, refresh all, sessions | ✅ |
+| 💬 Discord | Full client, a pinned channel on the Home | ✅ |
+| 🌍 Social networks | X · YouTube · TikTok · Instagram · Facebook · Snapchat (+ Reddit, Twitch, LinkedIn, Threads, Bluesky, WhatsApp) | ✅ |
+| 🎧 Spotify | Player (Web API) · Library · Web player | ✅ |
+| ◧ Split screen | 2–4 apps or web pages side by side | ✅ |
+| 📸 Screenshots | Print Screen → region or full screen, annotations, copy, temporary link | ✅ |
+| 📱 Phone | Android screen mirroring and control (scrcpy), battery, storage, USB or Wi-Fi | ✅ |
 
-## Télécharger
+Standalone module: 📋 **Clipboard history** (like Windows + V, shortcut `Ctrl+Shift+V`).
 
-Chaque push sur `main` compile l'app pour les 3 systèmes via GitHub Actions.
-Pour récupérer les installateurs : onglet **Actions** → dernier run **Build** → section **Artifacts** (`.exe` / `.msi`, `.dmg`, `.deb` / `.AppImage`).
+## Download
 
-Pour publier une version, pousse un tag `vX.Y.Z` : une release est créée en brouillon.
+Every push to `main` builds installers for the three systems with GitHub Actions:
+**Actions** tab → latest **Build** run → **Artifacts** (`.exe` / `.msi`, `.dmg`, `.deb` / `.AppImage`).
 
-## Développer
+Tagged versions (`v1.2.3`) also create a draft **Release**.
+
+> The installers are not code-signed yet, so Windows SmartScreen may show a warning ("More info" → "Run anyway").
+
+## Try it in a browser
+
+A web demo with fake data runs the same interface without the native features:
 
 ```bash
 npm install
-npm run tauri dev      # lance l'app en mode développement
-npm run tauri build    # produit l'installateur
+npm run build:demo   # → dist-demo/demo.html, open it in any browser
 ```
 
-## Structure
+## Develop
+
+Requirements: [Node.js](https://nodejs.org) LTS, [Rust](https://rustup.rs) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
+
+```bash
+npm install
+npm run tauri dev      # run the app with hot reload
+npm run typecheck      # check the TypeScript code
+npm run tauri build    # build an installer for your system
+```
+
+## Project structure
 
 ```
 src/
-  core/            Registre des apps et modules, thèmes, permissions, stockage, UI
-  pages/           Grille de modules (accueil / vue d'ensemble), page d'app, Bibliothèque, Thèmes
-  apps/<id>.ts     Une app par fichier (découvertes automatiquement)
-  modules/<id>/    Un dossier par module (découverts automatiquement)
-  shared/          Code partagé entre modules
-  overlay.ts       Fenêtre transparente des outils de jeu
-  clipboard-popup.ts  Petite fenêtre Ctrl+Maj+V
-themes/            Thèmes JSON (découverts automatiquement) + schéma
-src-tauri/src/     Commandes natives en Rust
-docs/              Guides pour créer modules et thèmes
+  core/            Registry of apps & modules, themes, permissions, storage, UI helpers
+  pages/           Module grid (Home / Desk), app page, Library, Themes
+  apps/<id>.ts     One file per app (auto-discovered)
+  modules/<id>/    One folder per module (auto-discovered)
+  shared/          Code shared by several modules
+  demo/            Mocked native core for the web demo
+themes/            JSON themes (auto-discovered) + JSON schema
+src-tauri/src/     Native commands in Rust
+docs/              Guides (architecture, apps, modules, themes)
 ```
 
-## Contribuer
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the big picture.
 
-- Créer une app : [docs/APPS.md](docs/APPS.md)
-- Créer un module : [docs/MODULES.md](docs/MODULES.md)
-- Créer un thème : [docs/THEMES.md](docs/THEMES.md)
-- Règles générales : [CONTRIBUTING.md](CONTRIBUTING.md)
+## Contribute
+
+- Create a module: [docs/MODULES.md](docs/MODULES.md)
+- Create an app: [docs/APPS.md](docs/APPS.md)
+- Create a theme: [docs/THEMES.md](docs/THEMES.md)
+- General rules: [CONTRIBUTING.md](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+
+Ideas and bugs: open an [issue](https://github.com/FlayFX/EssentialsApp/issues/new/choose).
+
+## Privacy
+
+EssentialsApp has no account, no analytics and no server. Your data (layouts, tasks, clipboard history…) stays on your computer. Network access only happens when you use a feature that needs it (web modules, Spotify, Claude chat, temporary image links), and each module declares its permissions in the Library.
+
+## License
+
+[MIT](LICENSE) © FlayFX and contributors.

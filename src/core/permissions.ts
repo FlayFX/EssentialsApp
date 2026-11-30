@@ -58,6 +58,15 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   screenshot_set_hotkey: "screenshot",
   screenshot_get_hotkey: "screenshot",
   oauth_listen: "oauth",
+  drivers_list: "system.optimize",
+  drivers_backup: "system.optimize",
+  startup_list: "system.optimize",
+  power_plans: "system.optimize",
+  power_set: "system.optimize",
+  open_windows_settings: "system.optimize",
+  phone_status: "devices",
+  phone_mirror: "devices",
+  phone_connect: "devices",
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -77,4 +86,6 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "claude.local": "Lire tes conversations Claude Code enregistrées sur ce PC",
   screenshot: "Faire des captures d'écran, les enregistrer dans Images et les envoyer sur un hébergement temporaire si tu le demandes",
   oauth: "Te connecter à un service en ligne (ex. Spotify)",
+  "system.optimize": "Lire les pilotes et programmes au démarrage, changer le plan d'alimentation",
+  devices: "Communiquer avec ton téléphone Android branché (ADB)",
 };
