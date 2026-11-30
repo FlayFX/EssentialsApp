@@ -1,53 +1,60 @@
 # EssentialsApp
 
-Boîte à outils tout-en-un pour PC — **Windows** en priorité, puis **macOS** et **Linux**.
+Boîte à outils tout-en-un et modulaire pour PC : **Windows** en priorité, puis **macOS** et **Linux**.
 
-Construite avec [Tauri 2](https://tauri.app) : interface en HTML/TypeScript, cœur en Rust. L'app est légère (quelques Mo) et rapide.
+- **Modulaire** : installe seulement les modules que tu veux depuis la Bibliothèque intégrée.
+- **Accueil personnalisable** : place les widgets de tes modules, déplace-les, étire-les, et garde jusqu'à 5 dispositions.
+- **Thèmes** : 5 thèmes inclus, un éditeur intégré, et l'import / export de fichiers.
+- **Open source** : chacun peut créer et proposer ses modules et ses thèmes.
 
-## Fonctionnalités
+Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en Rust. L'app est légère et rapide.
 
-| Module | État |
-|---|---|
-| Tableau de bord (CPU, mémoire, disques, système) | ✅ |
-| Nettoyage des fichiers temporaires | ✅ |
-| Lanceur d'applications / jeux / dossiers | ✅ |
-| Utilitaires (raccourcis vers les outils du système) | ✅ |
-| Pilotes (liste, mises à jour, sauvegarde) | 🔜 |
-| Optimisation (démarrage, alimentation, services) | 🔜 |
+## Modules
+
+| Module | Page | Widgets | État |
+|---|---|---|---|
+| 📊 Système | ✅ | S · M · L | ✅ |
+| 🧹 Nettoyage & optimisation | ✅ | S · M | ✅ (pilotes, démarrage : à venir) |
+| 💽 Disque (carte de l'espace occupé) | ✅ | S · M | ✅ |
+| 🚀 Lanceur | ✅ | S · M · L | ✅ |
+| 📁 Explorateur (dossiers, fichiers récents) | ✅ | S · M · L | ✅ |
+| 🎮 Outils de jeu (viseur, infos à l'écran) | ✅ | S | ✅ (compteur FPS : à venir) |
+| ✅ Tâches & calendrier | ✅ | S · M · L | ✅ |
+| 🖼️ Galerie | ✅ | S · M · L | ✅ |
+| 🕒 Horloge | ✅ | S · M | ✅ |
+| ✳️ Projets Claude | – | – | 🔜 |
+| 📱 Téléphone (Android) | – | – | 🔜 |
 
 ## Télécharger
 
 Chaque push sur `main` compile l'app pour les 3 systèmes via GitHub Actions.
-Va dans l'onglet **Actions** → dernier run **Build** → section **Artifacts** :
+Pour récupérer les installateurs : onglet **Actions** → dernier run **Build** → section **Artifacts** (`.exe` / `.msi`, `.dmg`, `.deb` / `.AppImage`).
 
-- `EssentialsApp-windows-latest` → installateur `.exe` / `.msi`
-- `EssentialsApp-macos-latest` → `.dmg`
-- `EssentialsApp-ubuntu-22.04` → `.deb` / `.AppImage`
+Pour publier une version, pousse un tag `vX.Y.Z` : une release est créée en brouillon.
 
-Pour publier une version : créer un tag `vX.Y.Z` (une release en brouillon est créée).
-
-## Développer en local
-
-Prérequis : [Node.js](https://nodejs.org) LTS, [Rust](https://rustup.rs) et les [prérequis Tauri](https://tauri.app/start/prerequisites/).
+## Développer
 
 ```bash
 npm install
-npm run tauri dev     # lance l'app en mode développement
-npm run tauri build   # produit l'installateur
+npm run tauri dev      # lance l'app en mode développement
+npm run tauri build    # produit l'installateur
 ```
 
 ## Structure
 
 ```
-src/              Interface (TypeScript + CSS)
-src-tauri/src/
-  system.rs       Infos système (tableau de bord)
-  cleaner.rs      Analyse et nettoyage des fichiers inutiles
-  tools.rs        Lanceur et outils système
+src/
+  core/            Registre des modules, thèmes, permissions, stockage, UI
+  pages/           Accueil (HUD), Bibliothèque, Thèmes
+  modules/<id>/    Un dossier par module (découverts automatiquement)
+  overlay.ts       Fenêtre transparente des outils de jeu
+themes/            Thèmes JSON (découverts automatiquement) + schéma
+src-tauri/src/     Commandes natives en Rust
+docs/              Guides pour créer modules et thèmes
 ```
 
-## Sécurité
+## Contribuer
 
-- Le nettoyage ne supprime que dans une liste fermée de dossiers définie côté Rust : l'interface ne peut pas envoyer de chemin arbitraire.
-- Seuls les fichiers non modifiés depuis plus de 24 h sont supprimés.
-- Les outils système lançables sont une liste fixe par OS.
+- Créer un module : [docs/MODULES.md](docs/MODULES.md)
+- Créer un thème : [docs/THEMES.md](docs/THEMES.md)
+- Règles générales : [CONTRIBUTING.md](CONTRIBUTING.md)

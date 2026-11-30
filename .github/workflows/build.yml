@@ -52,6 +52,8 @@ jobs:
 
       - run: npm ci
 
+      - run: npm run typecheck
+
       - uses: tauri-apps/tauri-action@v0
         id: tauri
         env:
