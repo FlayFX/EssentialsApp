@@ -197,6 +197,7 @@ pub fn run() {
             launchers::games_list,
             launchers::apps_recent,
             launchers::apps_installed,
+            launchers::game_art,
             devupdate::dev_status,
             devupdate::dev_update,
             devupdate::dev_launcher,

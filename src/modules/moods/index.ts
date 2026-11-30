@@ -210,6 +210,10 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
           <div class="field"><span>Raccourci clavier</span><div class="row"><b>${esc(prettyKey(mood.hotkey))}</b>
             <button class="chip" id="hotkey">${mood.hotkey ? "Changer" : "Ajouter"}</button>${mood.hotkey ? `<button class="chip" id="nokey">Retirer</button>` : ""}</div></div>
           <label class="check"><input type="checkbox" id="startup" ${mood.onStartup ? "checked" : ""} /> Lancer au démarrage d'EssentialsApp</label>
+          <div class="field"><span>Image de la carte (Accueil)</span>
+            <div class="row"><button class="chip" id="img-file">Choisir une image…</button><button class="chip" id="img-auto" ${mood.image ? "" : "disabled"}>Image du jeu (auto)</button></div>
+            <input class="input small" id="img-url" value="${esc(mood.image ?? "")}" placeholder="…ou colle un lien d'image (https://…)" />
+            <span class="sub">${mood.image ? "Image personnalisée." : "Automatique : l'image du jeu du setup est cherchée toute seule."}</span></div>
           ${isNew ? "" : `<div class="row mt"><button class="btn secondary small" id="dup">⧉ Dupliquer</button><button class="btn danger small" id="delete">Supprimer ce setup</button></div>`}
         </section>
         <section class="panel">
@@ -258,6 +262,12 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
       save();
       draw();
     });
+    $("#img-file")?.addEventListener("click", async () => {
+      const p = await open({ title: "Image de la carte", filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }] });
+      if (typeof p === "string") ((mood.image = p), draw());
+    });
+    $("#img-auto")?.addEventListener("click", () => ((mood.image = undefined), draw()));
+    $<HTMLInputElement>("#img-url")?.addEventListener("change", (e) => ((mood.image = (e.target as HTMLInputElement).value.trim() || undefined), draw()));
     $("#dup")?.addEventListener("click", () => {
       const { id: _id, hotkey: _hk, onStartup: _st, lastRun: _lr, ...rest } = structuredClone(mood);
       const copy = newMood({ ...rest, name: `${mood.name} (copie)` });

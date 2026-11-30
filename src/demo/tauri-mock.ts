@@ -147,7 +147,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
 };
 
 /** Commandes qui n'ont pas de sens hors du PC. */
-const DESKTOP = /^(ytdlp_download|record_start|record_stop|clips_|clip_save|video_|image_|tool_install|mood_run|hotkey_set|hotkey_clear|wallpaper_import|job_cancel|drivers_|startup_|power_|open_windows_settings|phone_mirror|phone_connect|web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_this_pc|files_paste|files_trash|file_rename|folder_create|archive_extract|file_properties|clipboard_set_files|plugin:drag|spotify_launch|reveal_path|finder_reindex|dev_launcher|dev_update|audio_set_app_output|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
+const DESKTOP = /^(ytdlp_download|record_start|record_stop|clips_|clip_save|video_|image_|tool_install|mood_run|hotkey_set|hotkey_clear|wallpaper_import|job_cancel|drivers_|startup_|power_|open_windows_settings|phone_mirror|phone_connect|web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_this_pc|files_paste|files_trash|file_rename|folder_create|archive_extract|file_properties|clipboard_set_files|plugin:drag|spotify_launch|reveal_path|finder_reindex|dev_launcher|dev_update|audio_set_app_output|game_art|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
 
 let cb = 1;
 (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {

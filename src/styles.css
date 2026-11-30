@@ -1167,3 +1167,32 @@ body.nav-float #page { flex: 1; min-height: 0; }
 .sidebar nav button.has-update::after { content: ""; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bar); }
 .ctx-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 8px 12px 4px; }
 .sp-out { width: 40px; height: 40px; }
+
+/* Setups en carrousel façon Netflix */
+.nf { position: relative; height: 100%; min-height: 0; display: flex; }
+.nf-track { flex: 1; min-width: 0; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 4px 2px; align-items: stretch; cursor: grab; }
+.nf-track::-webkit-scrollbar { display: none; }
+.nf-card { all: unset; box-sizing: border-box; position: relative; flex: 0 0 auto; height: 100%; min-height: 96px; aspect-ratio: 616 / 353; border-radius: 16px; overflow: hidden; cursor: pointer; scroll-snap-align: start;
+  background: color-mix(in srgb, var(--mood, var(--accent)) 30%, var(--chip)); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.nf.big .nf-card { aspect-ratio: 16 / 9; }
+.nf-card:hover, .nf-card:focus-visible { transform: scale(1.03); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), 0 0 0 2px var(--mood, var(--accent)); z-index: 1; }
+.nf-art, .nf-fallback { position: absolute; inset: 0; display: grid; place-items: center; }
+.nf-fallback { background: linear-gradient(135deg, color-mix(in srgb, var(--mood, var(--accent)) 70%, #000) 0%, color-mix(in srgb, var(--mood, var(--accent)) 25%, #000) 100%); }
+.nf-emoji { font-size: 44px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4)); }
+.nf-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: nf-fade 0.3s ease; }
+@keyframes nf-fade { from { opacity: 0; } to { opacity: 1; } }
+.nf-scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.2) 45%, transparent 70%); }
+.nf-info { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; flex-direction: column; gap: 2px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.nf-name { font-weight: 700; font-size: 16px; line-height: 1.2; }
+.nf.big .nf-name { font-size: 20px; }
+.nf-sub { font-size: 11px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-play { position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.92); color: #111; font-size: 18px; opacity: 0; transform: scale(0.8); transition: 0.18s; }
+.nf-card:hover .nf-play, .nf-card:focus-visible .nf-play { opacity: 1; transform: scale(1); }
+.nf-key { position: absolute; top: 8px; right: 8px; background: rgba(0, 0, 0, 0.55); color: #fff; }
+.nf-new { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: var(--chip); border: 2px dashed var(--border); color: var(--muted); font-weight: 600; aspect-ratio: 1 / 1; }
+.nf-new-plus { font-size: 30px; line-height: 1; }
+.nf-arrow { position: absolute; top: 50%; z-index: 3; transform: translateY(-50%); width: 36px; height: 56px; border: none; border-radius: 12px; background: color-mix(in srgb, #000 60%, transparent); color: #fff; font-size: 26px; cursor: pointer; }
+.nf-arrow.prev { left: -4px; }
+.nf-arrow.next { right: -4px; }
+.nf-arrow:hover { background: color-mix(in srgb, #000 80%, transparent); }
+.nf.single .nf-card { width: 100%; height: 100%; aspect-ratio: auto; }

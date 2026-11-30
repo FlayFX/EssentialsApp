@@ -543,3 +543,46 @@ mod tests {
         assert_eq!(xml_attr(m, "Application", "Id").as_deref(), Some("Game"));
     }
 }
+
+#[derive(Serialize)]
+pub struct GameArt {
+    appid: u64,
+    name: String,
+    /// Bannière 616×353 (cartes), puis 460×215 en secours.
+    capsule: String,
+    header: String,
+    /// Grande image de fond (1920×620).
+    hero: String,
+}
+
+/// Image d'un jeu d'après son nom, via la recherche de la boutique Steam
+/// (fonctionne aussi pour un jeu installé ailleurs s'il existe sur Steam).
+#[tauri::command]
+pub async fn game_art(term: String) -> Option<GameArt> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let url = format!(
+            "https://store.steampowered.com/api/storesearch/?term={}&l=french&cc=FR",
+            term.trim().replace(' ', "%20").replace('&', "%26").replace('#', "%23")
+        );
+        let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(8)).build().ok()?;
+        let text = client.get(url).send().ok()?.text().ok()?;
+        let j: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let first = j["items"].as_array()?.first()?;
+        let id = first["id"].as_u64()?;
+        Some(art_for(id, first["name"].as_str().unwrap_or("")))
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+fn art_for(id: u64, name: &str) -> GameArt {
+    let base = format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}");
+    GameArt {
+        appid: id,
+        name: name.to_string(),
+        capsule: format!("{base}/capsule_616x353.jpg"),
+        header: format!("{base}/header.jpg"),
+        hero: format!("{base}/library_hero.jpg"),
+    }
+}

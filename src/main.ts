@@ -40,13 +40,13 @@ let route = "home";
 let cleanup: (() => void) | null = null;
 
 const HOME_DEFAULTS: Omit<WidgetItem, "id">[] = [
-  { module: "mood-launcher", x: 0, y: 0, w: 6, h: 2 },
-  { module: "spotify-player", x: 6, y: 0, w: 3, h: 5 },
-  { module: "notes", x: 9, y: 0, w: 3, h: 2 },
-  { module: "explorer", x: 0, y: 2, w: 6, h: 3 },
-  { module: "audio-mixer", x: 9, y: 2, w: 3, h: 3 },
-  { module: "spotify-library", x: 0, y: 5, w: 9, h: 3 },
-  { module: "audio-output", x: 9, y: 5, w: 3, h: 3 },
+  { module: "mood-launcher", x: 0, y: 0, w: 12, h: 3 },
+  { module: "spotify-player", x: 6, y: 3, w: 3, h: 5 },
+  { module: "notes", x: 9, y: 3, w: 3, h: 2 },
+  { module: "explorer", x: 0, y: 3, w: 6, h: 3 },
+  { module: "audio-mixer", x: 9, y: 5, w: 3, h: 3 },
+  { module: "spotify-library", x: 0, y: 8, w: 9, h: 3 },
+  { module: "audio-output", x: 9, y: 8, w: 3, h: 3 },
 ];
 
 /**
@@ -69,6 +69,19 @@ function migrate() {
   }
 }
 migrate();
+
+/** Carrousel des setups : en grand, tout en haut de l'Accueil (une fois). */
+if (!load<boolean>("migrations.netflix", false)) {
+  const layout = load<WidgetItem[] | null>("board.home.layout", null);
+  const setups = layout?.find((w) => w.module === "mood-launcher");
+  if (layout && setups && setups.w < 12) {
+    const { y: oldY, h: oldH } = setups;
+    for (const w of layout) if (w !== setups) w.y += w.y >= oldY ? 3 - oldH : 3;
+    Object.assign(setups, { x: 0, y: 0, w: 12, h: 3 });
+    save("board.home.layout", layout);
+  }
+  save("migrations.netflix", true);
+}
 
 /** v0.9 : les playlists Spotify (récentes, épinglées, recherche) arrivent sur l'Accueil. */
 if (!load<boolean>("migrations.v090", false)) {

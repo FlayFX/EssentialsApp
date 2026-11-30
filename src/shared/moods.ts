@@ -1,6 +1,6 @@
 /** Données et exécution des moods (app Setups), partagées par ses modules et l'app. */
 
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { load, save } from "../core/storage";
 import { toast } from "../core/ui";
@@ -40,6 +40,8 @@ export interface Mood {
   hotkey?: string;
   onStartup?: boolean;
   lastRun?: number;
+  /** Image de la bannière : lien https ou fichier du PC (vide = automatique). */
+  image?: string;
 }
 
 export interface Monitor { index: number; name: string; x: number; y: number; width: number; height: number; primary: boolean }
@@ -213,3 +215,53 @@ export const newMood = (t?: Omit<Mood, "id">): Mood => ({
   id: uid(),
   ...(t ? structuredClone(t) : { name: "Nouveau setup", icon: "✨", color: "#4f8cff", steps: [] }),
 });
+
+
+// ---------- Images des bannières (carrousel de l'Accueil) ----------
+
+/** Apps « outils » : on ne cherche pas d'image de jeu pour elles. */
+const NOT_GAMES = /discord|spotify|chrome|edge|firefox|opera|brave|code|vibrance|obs|steam\.exe|epicgameslauncher|riotclient(?!services)|teams|slack|explorer|notepad|whatsapp|telegram|tracker/i;
+
+interface Art { capsule: string; header: string; hero: string }
+const ART_KEY = "data.setupArt";
+
+/** Le « jeu » d'un setup : première étape de lancement qui n'est pas un outil. */
+function mainGame(m: Mood): MoodStep | undefined {
+  return m.steps.find((s) => s.kind === "launch" && !NOT_GAMES.test(`${s.path ?? ""} ${s.process ?? ""} ${s.label ?? ""}`));
+}
+
+const steamArt = (id: string): Art => {
+  const b = `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}`;
+  return { capsule: `${b}/capsule_616x353.jpg`, header: `${b}/header.jpg`, hero: `${b}/library_hero.jpg` };
+};
+
+/** Nom lisible du jeu pour la recherche (label, sinon nom du processus). */
+function gameName(s: MoodStep): string {
+  const raw = s.label || (s.process ?? "").replace(/\.exe$/i, "") || (s.path ?? "").split(/[\\/]/).pop() || "";
+  return raw.replace(/-Win64-Shipping|\(à choisir\)|ton jeu/gi, "").replace(/[_-]+/g, " ").trim();
+}
+
+/**
+ * Image de la bannière d'un setup : celle choisie à la main, sinon la
+ * jaquette Steam du jeu (lien steam://), sinon une recherche par nom dans
+ * la boutique Steam (mémorisée). Renvoie null : bannière aux couleurs du setup.
+ */
+export async function setupArt(m: Mood): Promise<Art | null> {
+  if (m.image) {
+    const url = /^https?:/i.test(m.image) ? m.image : convertFileSrc(m.image);
+    return { capsule: url, header: url, hero: url };
+  }
+  const game = mainGame(m);
+  if (!game) return null;
+  const steamId = (game.path ?? "").match(/steam:\/\/rungameid\/(\d+)/)?.[1];
+  if (steamId) return steamArt(steamId);
+  const name = gameName(game);
+  if (!name) return null;
+  const cache = load<Record<string, Art | null>>(ART_KEY, {});
+  if (name in cache) return cache[name];
+  const found = await invoke<{ capsule: string; header: string; hero: string } | null>("game_art", { term: name }).catch(() => undefined);
+  if (found === undefined) return null; // hors ligne : on réessaiera plus tard
+  cache[name] = found ? { capsule: found.capsule, header: found.header, hero: found.hero } : null;
+  save(ART_KEY, cache);
+  return cache[name];
+}

@@ -13,6 +13,7 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 - **Audio output** module: switch the computer's sound between headset, speakers or any output in one click (Windows, Linux; macOS with SwitchAudioSource).
 - New setup steps: **app volume** (e.g. Spotify at 10 %, applied as soon as the app plays sound), **audio output**, **Spotify playlist** (with an optional volume).
 - Centered search palette (Ctrl+K) like FX Console, and every shortcut can be changed in Customize → Keyboard shortcuts, including global ones (quick search, clipboard, capture, clip, record).
+- Home: setups in a **Netflix-style carousel** across the top (big cards, arrows, wheel or drag), with each game's artwork found automatically (Steam covers, or a Steam store search by game name) or a picture you choose in the setup editor; coloured banner otherwise.
 - Spotify card: choose **where Spotify plays** — a single output of this PC just for Spotify (headset while the game stays on the speakers; Windows per-app output, PulseAudio on Linux) or another Spotify device (phone, speaker).
 - **Settings** page (gear icon): updates, start with the computer, keyboard shortcuts, file index, accounts, about. Customize now only holds the look.
 - When the app runs from the source code: **Get the latest changes** button (git pull, then npm install if needed; the dev server reloads or rebuilds by itself), a dot on Settings when changes are waiting (checked every 30 min), optional automatic pull, and a Desktop / startup launcher that starts the app without a console window.
