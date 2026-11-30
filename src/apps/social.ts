@@ -3,7 +3,7 @@ import type { AppDefinition } from "../core/types";
 const app: AppDefinition = {
   id: "social",
   name: "Réseaux sociaux",
-  description: "X, YouTube, TikTok, Instagram, Facebook, Snapchat et plus, à placer en widgets sur l'accueil.",
+  description: "X, YouTube, TikTok, Instagram, Facebook, Snapchat et plus, à placer en modules sur l'accueil.",
   icon: "🌍",
   version: "1.0.0",
   author: "EssentialsApp",

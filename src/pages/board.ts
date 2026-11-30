@@ -64,13 +64,13 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
     <div class="board-toolbar">
       <div class="board-title">${opts.title ?? ""}</div>
       <div class="board-actions">
-        <button class="btn secondary edit-only" data-b="add">＋ Ajouter un widget</button>
+        <button class="btn secondary edit-only" data-b="add">＋ Ajouter un module</button>
         <button class="btn secondary" data-b="slots">Dispositions</button>
         <button class="btn" data-b="edit">Personnaliser</button>
       </div>
     </div>
     <div class="grid-stack"></div>
-    <div class="board-empty">Rien ici pour l'instant. Clique sur « Personnaliser » puis « Ajouter un widget ».</div>`;
+    <div class="board-empty">Rien ici pour l'instant. Clique sur « Personnaliser » puis « Ajouter un module ».</div>`;
   const $ = (b: string) => host.querySelector<HTMLButtonElement>(`[data-b="${b}"]`)!;
 
   const grid = GridStack.init(
@@ -185,9 +185,9 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
   $("add").onclick = () => {
     const mods = opts.modules().filter((m) => m.widgets);
     const { el, close } = modal(
-      "Ajouter un widget",
+      "Ajouter un module",
       mods.length === 0
-        ? `<p class="muted">Aucun module installé ne propose de widget. Va dans la Bibliothèque.</p>`
+        ? `<p class="muted">Aucun module installé ne peut être placé ici. Va dans la Bibliothèque.</p>`
         : `<div class="picker">${mods
             .map((m) => `<div class="picker-row">
                 <span class="picker-icon">${esc(m.icon)}</span>

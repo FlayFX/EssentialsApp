@@ -1,276 +1,249 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { isModuleInstalled } from "../../core/registry";
 import type { EssentialsModule, ModuleContext } from "../../core/types";
-import { esc, pageHeader } from "../../core/ui";
+import { esc, modal, pageHeader } from "../../core/ui";
+import { bindToolbar, createAnnotator, type Tool, toolbarHtml } from "../../shared/annotate";
 
-interface Shot { path: string; width: number; height: number }
 interface FileEntry { name: string; path: string; modified: number }
 interface WindowInfo { id: number; title: string; app: string }
-type Tool = "pen" | "rect" | "arrow" | "highlight" | "text" | "crop";
 
-const TOOLS: [Tool, string, string][] = [
-  ["pen", "✏️", "Crayon"], ["highlight", "🖍️", "Surligneur"], ["rect", "▭", "Rectangle"],
-  ["arrow", "➚", "Flèche"], ["text", "T", "Texte"], ["crop", "✂️", "Recadrer"],
-];
+const EDIT_TOOLS: Tool[] = ["arrow", "rect", "ellipse", "line", "pen", "highlight", "text", "counter", "pixelate", "crop"];
+const EXPIRY_KEY = "essentials.module.screenshot.expiry";
 
-async function capture(ctx: ModuleContext, windowId?: number, delayMs = 0): Promise<string | null> {
-  try {
-    const shot = await ctx.invoke<Shot>("screenshot_capture", { windowId, delayMs });
-    ctx.storage.set("last", shot.path);
-    return shot.path;
-  } catch (e) {
-    ctx.toast(`Capture impossible : ${e}`, true);
-    return null;
-  }
+/** « Control+Shift+KeyS » -> « Ctrl + Maj + S ». */
+export function prettyHotkey(accel: string | null): string {
+  if (!accel) return "Aucun";
+  return accel
+    .split("+")
+    .map((p) => {
+      const k = p.trim();
+      const map: Record<string, string> = {
+        control: "Ctrl", ctrl: "Ctrl", shift: "Maj", alt: "Alt", super: "Win", commandorcontrol: "Ctrl",
+        printscreen: "Impr. écran", space: "Espace", escape: "Échap",
+      };
+      return map[k.toLowerCase()] ?? k.replace(/^Key/i, "").replace(/^Digit/i, "").replace(/^Numpad/i, "Pavé ");
+    })
+    .join(" + ");
 }
 
-async function share(ctx: ModuleContext, path: string, toDiscord = false) {
+/** Copie, lien temporaire ou envoi vers Discord d'une image (data URL). */
+async function shareData(ctx: ModuleContext, dataUrl: string, how: "copy" | "link" | "discord") {
   try {
-    await ctx.invoke("screenshot_copy", { path });
-    if (toDiscord && isModuleInstalled("discord")) {
+    if (how === "link") {
+      ctx.toast("Envoi en cours…");
+      const url = await ctx.invoke<string>("screenshot_upload", { dataUrl, expiry: localStorage.getItem(EXPIRY_KEY) ?? "24h" });
+      await navigator.clipboard.writeText(url).catch(() => {});
+      modal("Lien temporaire", `<p>Le lien est copié dans ton presse-papiers. Il expire après ${esc(localStorage.getItem(EXPIRY_KEY) ?? "24h")}.</p>
+        <input class="input search-wide" value="${esc(url)}" readonly onclick="this.select()" />
+        <p class="sub mt">Hébergé anonymement par Litterbox (catbox.moe). Toute personne qui a le lien peut voir l'image.</p>`);
+      return;
+    }
+    await ctx.invoke("screenshot_copy_data", { dataUrl });
+    if (how === "discord" && isModuleInstalled("discord")) {
       ctx.toast("Image copiée : colle-la (Ctrl+V) dans la conversation Discord");
       ctx.openModule("discord");
     } else {
-      ctx.toast("Image copiée : colle-la (Ctrl+V) où tu veux la partager");
+      ctx.toast("Image copiée : colle-la (Ctrl+V) où tu veux");
     }
   } catch (e) {
     ctx.toast(String(e), true);
   }
 }
 
-/** Éditeur sur canvas : annotations, recadrage, annulation. */
-async function editor(box: HTMLElement, ctx: ModuleContext, path: string, onSaved: (p: string) => void) {
+/** Éditeur plein écran d'une capture existante. */
+async function openEditor(root: HTMLElement, ctx: ModuleContext, path: string, back: () => void) {
   const dataUrl = await ctx.invoke<string>("screenshot_read", { path });
   const img = new Image();
   img.src = dataUrl;
   await img.decode();
 
-  let tool: Tool = "arrow";
-  let color = ctx.storage.get("color", "#ff3b30");
-  let size = ctx.storage.get("size", 4);
-  let edited = false;
-  const history: ImageData[] = [];
-
-  box.innerHTML = `
-    <div class="shot-toolbar">
-      ${TOOLS.map(([t, i, l]) => `<button class="chip ${t === tool ? "active" : ""}" data-tool="${t}" title="${l}">${i} ${l}</button>`).join("")}
-      <input type="color" id="color" value="${color}" title="Couleur" />
-      <label class="sub">Taille <input type="range" id="size" min="2" max="20" value="${size}" /></label>
-      <button class="chip" id="undo" title="Annuler">↶ Annuler</button>
-      <span class="grow"></span>
-      <button class="btn secondary small" id="save">💾 Enregistrer</button>
+  root.innerHTML = `<div class="shot-editor">
+    <div class="shot-editor-top">
+      <button class="btn secondary small" id="back">← Toutes les captures</button>
+      <span class="sub ellipsis grow">${esc(path.split(/[\\/]/).pop() ?? "")}</span>
       <button class="btn small" id="copy">📋 Copier</button>
-      ${isModuleInstalled("discord") ? `<button class="btn small" id="discord">💬 Envoyer sur Discord</button>` : ""}
+      <button class="btn small secondary" id="save">💾 Enregistrer une copie</button>
+      <select class="input small" id="exp">${["1h", "12h", "24h", "72h"].map((e) => `<option ${e === (localStorage.getItem(EXPIRY_KEY) ?? "24h") ? "selected" : ""}>${e}</option>`).join("")}</select>
+      <button class="btn small secondary" id="link">🔗 Lien temporaire</button>
+      ${isModuleInstalled("discord") ? `<button class="btn small secondary" id="discord">💬 Discord</button>` : ""}
+      <button class="btn small danger" id="del">🗑</button>
     </div>
+    <div class="shot-editor-tools"></div>
     <div class="shot-stage"><canvas></canvas><div class="crop-box" hidden></div></div>
-    <div class="sub" id="crop-hint" hidden>Trace la zone à garder, puis <button class="chip" id="crop-apply">Appliquer le recadrage</button></div>`;
+    <div id="crop-hint" class="sub" hidden>Trace la zone à garder, puis <button class="chip" id="crop-apply">Appliquer le recadrage</button></div>
+  </div>`;
 
-  const canvas = box.querySelector("canvas")!;
-  const c = canvas.getContext("2d")!;
+  const canvas = root.querySelector("canvas")!;
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
-  c.drawImage(img, 0, 0);
-  const cropBox = box.querySelector<HTMLElement>(".crop-box")!;
-  const cropHint = box.querySelector<HTMLElement>("#crop-hint")!;
-  let crop: { x: number; y: number; w: number; h: number } | null = null;
-
-  const pos = (e: PointerEvent) => {
-    const r = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * canvas.width, y: ((e.clientY - r.top) / r.height) * canvas.height };
-  };
-  const scale = () => canvas.width / canvas.getBoundingClientRect().width;
-  const snapshot = () => {
-    history.push(c.getImageData(0, 0, canvas.width, canvas.height));
-    if (history.length > 30) history.shift();
-  };
-
-  function arrow(x1: number, y1: number, x2: number, y2: number) {
-    const w = size * scale();
-    const a = Math.atan2(y2 - y1, x2 - x1);
-    const head = Math.max(12, w * 4);
-    c.lineWidth = w;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(x1, y1);
-    c.lineTo(x2, y2);
-    c.stroke();
-    c.beginPath();
-    c.moveTo(x2, y2);
-    c.lineTo(x2 - head * Math.cos(a - 0.45), y2 - head * Math.sin(a - 0.45));
-    c.lineTo(x2 - head * Math.cos(a + 0.45), y2 - head * Math.sin(a + 0.45));
-    c.closePath();
-    c.fill();
-  }
-
-  let start: { x: number; y: number } | null = null;
-  let base: ImageData | null = null;
-
-  canvas.onpointerdown = (e) => {
-    canvas.setPointerCapture(e.pointerId);
-    start = pos(e);
-    if (tool === "text") {
-      const text = prompt("Texte à ajouter :");
-      if (text) {
-        snapshot();
-        c.fillStyle = color;
-        c.font = `bold ${Math.round(size * 5 * scale())}px "Segoe UI", sans-serif`;
-        c.fillText(text, start.x, start.y);
-        edited = true;
-      }
-      start = null;
-      return;
-    }
-    if (tool === "crop") return;
-    snapshot();
-    base = c.getImageData(0, 0, canvas.width, canvas.height);
-    c.strokeStyle = c.fillStyle = color;
-    c.lineWidth = size * scale() * (tool === "highlight" ? 4 : 1);
-    c.lineCap = c.lineJoin = "round";
-    c.globalAlpha = tool === "highlight" ? 0.35 : 1;
-    if (tool === "pen" || tool === "highlight") {
-      c.beginPath();
-      c.moveTo(start.x, start.y);
-    }
-  };
-
-  canvas.onpointermove = (e) => {
-    if (!start) return;
-    const p = pos(e);
-    if (tool === "crop") {
-      const r = canvas.getBoundingClientRect();
-      const k = r.width / canvas.width;
-      crop = { x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y) };
-      Object.assign(cropBox.style, { left: `${crop.x * k}px`, top: `${crop.y * k}px`, width: `${crop.w * k}px`, height: `${crop.h * k}px` });
-      cropBox.hidden = false;
-      cropHint.hidden = false;
-      return;
-    }
-    if (tool === "pen" || tool === "highlight") {
-      c.lineTo(p.x, p.y);
-      c.stroke();
-    } else if (base) {
-      c.putImageData(base, 0, 0);
-      if (tool === "rect") c.strokeRect(start.x, start.y, p.x - start.x, p.y - start.y);
-      if (tool === "arrow") arrow(start.x, start.y, p.x, p.y);
-    }
-    edited = true;
-  };
-
-  canvas.onpointerup = () => {
-    start = null;
-    base = null;
-    c.globalAlpha = 1;
-  };
-
-  box.querySelector<HTMLElement>("#crop-apply")!.onclick = () => {
-    if (!crop || crop.w < 5 || crop.h < 5) return;
-    snapshot();
-    const data = c.getImageData(Math.round(crop.x), Math.round(crop.y), Math.round(crop.w), Math.round(crop.h));
-    canvas.width = data.width;
-    canvas.height = data.height;
-    c.putImageData(data, 0, 0);
-    crop = null;
-    cropBox.hidden = cropHint.hidden = true;
-    edited = true;
-  };
-
-  box.querySelectorAll<HTMLElement>("[data-tool]").forEach((b) => {
-    b.onclick = () => {
-      tool = b.dataset.tool as Tool;
-      box.querySelectorAll("[data-tool]").forEach((x) => x.classList.toggle("active", x === b));
-      cropBox.hidden = cropHint.hidden = true;
-    };
+  canvas.getContext("2d")!.drawImage(img, 0, 0);
+  const hint = root.querySelector<HTMLElement>("#crop-hint")!;
+  const ann = createAnnotator(canvas, {
+    cropBox: root.querySelector<HTMLElement>(".crop-box")!,
+    onCropChange: (has) => (hint.hidden = !has),
   });
-  box.querySelector<HTMLInputElement>("#color")!.oninput = (e) => ctx.storage.set("color", (color = (e.target as HTMLInputElement).value));
-  box.querySelector<HTMLInputElement>("#size")!.oninput = (e) => ctx.storage.set("size", (size = Number((e.target as HTMLInputElement).value)));
-  box.querySelector<HTMLElement>("#undo")!.onclick = () => {
-    const prev = history.pop();
-    if (!prev) return;
-    canvas.width = prev.width;
-    canvas.height = prev.height;
-    c.putImageData(prev, 0, 0);
+  const tools = root.querySelector<HTMLElement>(".shot-editor-tools")!;
+  tools.innerHTML = toolbarHtml(EDIT_TOOLS, ann);
+  bindToolbar(tools, ann, (t) => {
+    if (t !== "crop") hint.hidden = true;
+  });
+  root.querySelector<HTMLElement>("#crop-apply")!.onclick = () => ann.applyCrop();
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.ctrlKey && e.key.toLowerCase() === "z") ann.undo();
+  };
+  document.addEventListener("keydown", onKey);
+  const leave = () => {
+    document.removeEventListener("keydown", onKey);
+    ann.destroy();
+    back();
   };
 
-  /** Enregistre si besoin et renvoie le fichier à utiliser. */
-  const current = async (): Promise<string> => {
-    if (!edited) return path;
-    const saved = await ctx.invoke<string>("screenshot_save_edit", { dataUrl: canvas.toDataURL("image/png") });
-    path = saved;
-    edited = false;
-    onSaved(saved);
-    return saved;
+  root.querySelector<HTMLElement>("#back")!.onclick = leave;
+  root.querySelector<HTMLElement>("#copy")!.onclick = () => shareData(ctx, ann.toDataURL(), "copy");
+  root.querySelector<HTMLElement>("#link")!.onclick = () => shareData(ctx, ann.toDataURL(), "link");
+  root.querySelector<HTMLElement>("#discord")?.addEventListener("click", () => shareData(ctx, ann.toDataURL(), "discord"));
+  root.querySelector<HTMLSelectElement>("#exp")!.onchange = (e) => localStorage.setItem(EXPIRY_KEY, (e.target as HTMLSelectElement).value);
+  root.querySelector<HTMLElement>("#save")!.onclick = async () => {
+    await ctx.invoke("screenshot_save_data", { dataUrl: ann.toDataURL() }).catch((e) => ctx.toast(String(e), true));
+    ctx.toast("Copie enregistrée");
   };
-  box.querySelector<HTMLElement>("#save")!.onclick = async () => {
-    await current();
-    ctx.toast("Capture enregistrée");
+  root.querySelector<HTMLElement>("#del")!.onclick = async () => {
+    await ctx.invoke("screenshot_delete", { path }).catch((e) => ctx.toast(String(e), true));
+    leave();
   };
-  box.querySelector<HTMLElement>("#copy")!.onclick = async () => share(ctx, await current());
-  box.querySelector<HTMLElement>("#discord")?.addEventListener("click", async () => share(ctx, await current(), true));
+}
+
+/** Fenêtre « Changer la touche » : enregistre la prochaine touche / combinaison. */
+function hotkeyDialog(ctx: ModuleContext, done: () => void) {
+  const { el, close } = modal("Touche de capture", `
+    <p>Appuie sur la touche ou la combinaison à utiliser (par exemple <b>Impr. écran</b>, <b>F12</b> ou <b>Ctrl + Maj + S</b>).</p>
+    <div class="hotkey-box" id="hk">En attente d'une touche…</div>
+    <p class="sub mt">Sur Windows 11, pour utiliser <b>Impr. écran</b>, désactive d'abord : Paramètres → Accessibilité → Clavier →
+      « Utiliser la touche Impr. écran pour ouvrir la capture d'écran ».</p>
+    <div class="row"><button class="btn secondary" id="reset">Remettre Impr. écran</button><span class="grow"></span><button class="btn" id="ok" disabled>Utiliser cette touche</button></div>`);
+  let accel = "";
+  const box = el.querySelector<HTMLElement>("#hk")!;
+  const ok = el.querySelector<HTMLButtonElement>("#ok")!;
+  const capture = (e: KeyboardEvent) => {
+    if (["Control", "Shift", "Alt", "Meta"].includes(e.key) && e.type === "keydown") return;
+    e.preventDefault();
+    e.stopPropagation();
+    const mods = [e.ctrlKey && "Control", e.shiftKey && "Shift", e.altKey && "Alt", e.metaKey && "Super"].filter(Boolean);
+    accel = [...mods, e.code].join("+");
+    box.textContent = prettyHotkey(accel);
+    ok.disabled = false;
+  };
+  // Impr. écran n'envoie souvent que « keyup » : on écoute les deux.
+  const onUp = (e: KeyboardEvent) => e.code === "PrintScreen" && capture(e);
+  window.addEventListener("keydown", capture, true);
+  window.addEventListener("keyup", onUp, true);
+  const apply = async (a: string) => {
+    try {
+      const set = await ctx.invoke<string>("screenshot_set_hotkey", { accelerator: a });
+      ctx.storage.set("hotkey", set);
+      ctx.toast(`Touche de capture : ${prettyHotkey(set)}`);
+      window.removeEventListener("keydown", capture, true);
+      window.removeEventListener("keyup", onUp, true);
+      close();
+      done();
+    } catch (e) {
+      ctx.toast(String(e), true);
+    }
+  };
+  ok.onclick = () => apply(accel);
+  el.querySelector<HTMLElement>("#reset")!.onclick = () => apply("PrintScreen");
 }
 
 function full(el: HTMLElement, ctx: ModuleContext) {
   let dir = "";
-  const draw = async () => {
+  let view: "grid" | "editor" = "grid";
+
+  const grid = async () => {
+    view = "grid";
     dir = dir || (await ctx.invoke<string>("screenshot_dir"));
-    const windows = await ctx.invoke<WindowInfo[]>("screenshot_windows").catch(() => []);
-    const last = ctx.storage.get<string | null>("last", null);
+    const [hotkey, windows, list] = await Promise.all([
+      ctx.invoke<string | null>("screenshot_get_hotkey"),
+      ctx.invoke<WindowInfo[]>("screenshot_windows").catch(() => []),
+      ctx.invoke<FileEntry[]>("list_images", { dir, limit: 500 }).catch(() => []),
+    ]);
+    if (view !== "grid") return;
     el.innerHTML =
-      pageHeader("Captures d'écran", "Raccourci partout : Ctrl+Maj+S",
-        `<button class="btn" id="screen">📸 Écran entier</button>
-         <select class="input" id="win"><option value="">🪟 Capturer une fenêtre…</option>${windows
-           .map((w) => `<option value="${w.id}">${esc(w.title.slice(0, 60))}${w.app ? ` (${esc(w.app)})` : ""}</option>`).join("")}</select>
-         <select class="input" id="delay"><option value="0">Sans délai</option><option value="3000">Dans 3 s</option><option value="5000">Dans 5 s</option><option value="10000">Dans 10 s</option></select>
-         <button class="btn secondary" id="folder">📁 Dossier</button>`) +
-      `<section class="panel" id="editor">${last ? `<div class="loading">Chargement…</div>` : `<p class="muted">Fais ta première capture avec « Écran entier » ou Ctrl+Maj+S.</p>`}</section>
-      <h2>Captures récentes</h2><div id="gallery" class="gallery"></div>`;
+      pageHeader(
+        "Captures d'écran",
+        `${list.length} capture${list.length > 1 ? "s" : ""} · Touche : <b>${esc(prettyHotkey(hotkey))}</b> <button class="chip" id="hotkey">Changer</button>`,
+        `<button class="btn" id="zone">⬚ Zone</button>
+         <button class="btn secondary" id="screen">🖥 Écran entier</button>
+         <select class="input" id="win"><option value="">🪟 Fenêtre…</option>${windows
+           .map((w) => `<option value="${w.id}">${esc(w.title.slice(0, 50))}</option>`).join("")}</select>
+         <select class="input" id="delay"><option value="0">Sans délai</option><option value="3000">3 s</option><option value="5000">5 s</option><option value="10000">10 s</option></select>
+         <button class="btn secondary" id="folder">📁</button>`,
+      ) +
+      (list.length
+        ? `<div class="shot-grid">${list.map((f) => `<div class="shot-card">
+            <button class="shot-open" data-open="${esc(f.path)}"><img loading="lazy" src="${convertFileSrc(f.path)}" alt="" /></button>
+            <div class="shot-meta"><span class="sub">${new Date(f.modified * 1000).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+              <span class="shot-actions"><button class="icon-btn" data-copy="${esc(f.path)}" title="Copier">📋</button>
+              <button class="icon-btn" data-link="${esc(f.path)}" title="Lien temporaire">🔗</button>
+              <button class="icon-btn" data-del="${esc(f.path)}" title="Supprimer">🗑</button></span></div>
+          </div>`).join("")}</div>`
+        : `<section class="panel"><p>Aucune capture pour l'instant.</p>
+           <p class="muted">Appuie sur <b>${esc(prettyHotkey(hotkey))}</b> n'importe où : l'écran se fige, trace une zone (ou Entrée pour l'écran entier), annote, puis copie, enregistre ou partage.</p></section>`);
 
     const delay = () => Number((el.querySelector("#delay") as HTMLSelectElement).value);
+    el.querySelector<HTMLElement>("#zone")!.onclick = () => ctx.invoke("screenshot_region", { delayMs: delay() }).catch((e) => ctx.toast(String(e), true));
     el.querySelector<HTMLElement>("#screen")!.onclick = async () => {
-      if (await capture(ctx, undefined, delay())) draw();
+      const shot = await ctx.invoke<{ path: string }>("screenshot_capture", { delayMs: delay() }).catch((e) => (ctx.toast(String(e), true), null));
+      if (shot) editor(shot.path);
     };
     el.querySelector<HTMLSelectElement>("#win")!.onchange = async (e) => {
       const id = Number((e.target as HTMLSelectElement).value);
-      if (id && (await capture(ctx, id, delay()))) draw();
+      if (!id) return;
+      const shot = await ctx.invoke<{ path: string }>("screenshot_capture", { windowId: id, delayMs: delay() }).catch((err) => (ctx.toast(String(err), true), null));
+      if (shot) editor(shot.path);
     };
     el.querySelector<HTMLElement>("#folder")!.onclick = () => ctx.invoke("launch_path", { path: dir });
-
-    if (last) {
-      editor(el.querySelector<HTMLElement>("#editor")!, ctx, last, (p) => (ctx.storage.set("last", p), gallery())).catch(() => {
-        el.querySelector("#editor")!.innerHTML = `<p class="muted">La dernière capture est introuvable.</p>`;
-      });
-    }
-    gallery();
-  };
-
-  async function gallery() {
-    const list = await ctx.invoke<FileEntry[]>("list_images", { dir, limit: 60 }).catch(() => []);
-    const g = el.querySelector<HTMLElement>("#gallery");
-    if (!g) return;
-    g.innerHTML = list.length
-      ? list.map((f) => `<div class="shot-thumb"><button class="thumb" data-open="${esc(f.path)}" title="${esc(f.name)}"><img loading="lazy" src="${convertFileSrc(f.path)}" alt="" /></button>
-          <div class="shot-thumb-actions"><button class="icon-btn" data-copy="${esc(f.path)}" title="Copier">📋</button>
-          <button class="icon-btn" data-del="${esc(f.path)}" title="Supprimer">🗑</button></div></div>`).join("")
-      : `<p class="muted">Aucune capture pour l'instant.</p>`;
-    g.querySelectorAll<HTMLElement>("[data-open]").forEach((b) => (b.onclick = () => (ctx.storage.set("last", b.dataset.open), draw())));
-    g.querySelectorAll<HTMLElement>("[data-copy]").forEach((b) => (b.onclick = () => share(ctx, b.dataset.copy!)));
-    g.querySelectorAll<HTMLElement>("[data-del]").forEach((b) => {
+    el.querySelector<HTMLElement>("#hotkey")!.onclick = () => hotkeyDialog(ctx, grid);
+    el.querySelectorAll<HTMLElement>("[data-open]").forEach((b) => (b.onclick = () => editor(b.dataset.open!)));
+    el.querySelectorAll<HTMLElement>("[data-copy]").forEach((b) => {
+      b.onclick = async () => shareData(ctx, await ctx.invoke<string>("screenshot_read", { path: b.dataset.copy }), "copy");
+    });
+    el.querySelectorAll<HTMLElement>("[data-link]").forEach((b) => {
+      b.onclick = async () => shareData(ctx, await ctx.invoke<string>("screenshot_read", { path: b.dataset.link }), "link");
+    });
+    el.querySelectorAll<HTMLElement>("[data-del]").forEach((b) => {
       b.onclick = async () => {
         await ctx.invoke("screenshot_delete", { path: b.dataset.del }).catch((e) => ctx.toast(String(e), true));
-        if (ctx.storage.get("last", "") === b.dataset.del) ctx.storage.set("last", null);
-        gallery();
+        grid();
       };
     });
-  }
+  };
 
-  draw();
+  const editor = (path: string) => {
+    view = "editor";
+    openEditor(el, ctx, path, grid).catch(() => {
+      ctx.toast("Capture introuvable", true);
+      grid();
+    });
+  };
+
+  // Capture ouverte depuis la fenêtre de sélection (« ⤢ Éditer »).
+  const pending = ctx.storage.get<string | null>("open", null);
+  ctx.storage.set("open", null);
+  if (pending) editor(pending);
+  else grid();
+
+  const un = listen("screenshots-changed", () => view === "grid" && grid());
+  return () => void un.then((f) => f());
 }
 
 const module: EssentialsModule = {
   id: "screenshot",
   name: "Captures d'écran",
-  description: "Capture l'écran ou une fenêtre (Ctrl+Maj+S), annote, recadre, copie et partage en un clic.",
+  description: "Appuie sur Impr. écran (ou la touche de ton choix) : zone ou écran entier, annotations, copie, enregistrement et lien de partage temporaire.",
   icon: "📸",
-  version: "1.0.0",
+  version: "2.0.0",
   author: "EssentialsApp",
   apps: ["captures"],
   category: "productivité",
@@ -278,21 +251,26 @@ const module: EssentialsModule = {
   full,
   widgets: {
     small: (el, ctx) => {
-      el.innerHTML = `<button class="web-shortcut" style="--brand:var(--accent)"><span class="web-shortcut-icon">📸</span><span>Capturer</span></button>
-        <div class="sub center">Ctrl+Maj+S</div>`;
-      el.querySelector("button")!.onclick = async () => {
-        if (await capture(ctx)) ctx.openModule("screenshot");
-      };
+      el.innerHTML = `<button class="web-shortcut" style="--brand:var(--accent)"><span class="web-shortcut-icon">📸</span><span>Capturer une zone</span></button>`;
+      el.querySelector("button")!.onclick = () => ctx.invoke("screenshot_region", {}).catch((e) => ctx.toast(String(e), true));
     },
-    medium: (el, ctx) => {
-      const last = ctx.storage.get<string | null>("last", null);
-      el.innerHTML = `<div class="shot-widget">${last ? `<img src="${convertFileSrc(last)}" alt="" />` : `<div class="muted">Aucune capture</div>`}
-        <div class="row"><button class="btn small" id="cap">📸 Capturer</button>${last ? `<button class="chip" id="cp">📋 Copier</button><button class="chip" id="ed">✏️ Modifier</button>` : ""}</div></div>`;
-      el.querySelector<HTMLElement>("#cap")!.onclick = async () => {
-        if (await capture(ctx)) ctx.openModule("screenshot");
+    medium: async (el, ctx) => {
+      const dir = await ctx.invoke<string>("screenshot_dir");
+      const draw = async () => {
+        const list = await ctx.invoke<FileEntry[]>("list_images", { dir, limit: 6 }).catch(() => []);
+        el.innerHTML = `<div class="shot-mini">${list.map((f) => `<button class="shot-open" data-open="${esc(f.path)}"><img src="${convertFileSrc(f.path)}" alt="" /></button>`).join("")}</div>
+          <button class="btn small mt" id="cap">⬚ Capturer une zone</button>`;
+        el.querySelector<HTMLElement>("#cap")!.onclick = () => ctx.invoke("screenshot_region", {}).catch((e) => ctx.toast(String(e), true));
+        el.querySelectorAll<HTMLElement>("[data-open]").forEach((b) => {
+          b.onclick = () => {
+            ctx.storage.set("open", b.dataset.open);
+            ctx.openModule("screenshot");
+          };
+        });
       };
-      el.querySelector<HTMLElement>("#cp")?.addEventListener("click", () => share(ctx, last!));
-      el.querySelector<HTMLElement>("#ed")?.addEventListener("click", () => ctx.openModule("screenshot"));
+      await draw();
+      const un = listen("screenshots-changed", draw);
+      return () => void un.then((f) => f());
     },
   },
 };

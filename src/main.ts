@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
   createContext, getModule, isModuleInstalled, openModule, installedApps, installedModules, onRegistryChanged, setNavigate,
@@ -101,9 +102,18 @@ onRegistryChanged(drawNav);
 document.getElementById("collapse")!.onclick = () => document.body.classList.toggle("nav-collapsed");
 
 // Ctrl+Maj+S : la capture est prise par le backend, on l'ouvre dans l'éditeur.
+// « ⤢ Éditer » depuis la fenêtre de capture : on ouvre l'éditeur de l'app.
 listen<{ path: string }>("screenshot-taken", (e) => {
-  localStorage.setItem("essentials.module.screenshot.last", JSON.stringify(e.payload.path));
+  localStorage.setItem("essentials.module.screenshot.open", JSON.stringify(e.payload.path));
   if (isModuleInstalled("screenshot")) openModule("screenshot");
 });
+
+// La touche de capture choisie par l'utilisateur est réappliquée au démarrage.
+try {
+  const hk = JSON.parse(localStorage.getItem("essentials.module.screenshot.hotkey") ?? "null");
+  if (hk) invoke("screenshot_set_hotkey", { accelerator: hk }).catch(() => {});
+} catch {
+  /* ignore */
+}
 
 navigate("home");

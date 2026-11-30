@@ -51,6 +51,12 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   screenshot_copy: "screenshot",
   screenshot_delete: "screenshot",
   screenshot_read: "screenshot",
+  screenshot_region: "screenshot",
+  screenshot_save_data: "screenshot",
+  screenshot_copy_data: "screenshot",
+  screenshot_upload: "screenshot",
+  screenshot_set_hotkey: "screenshot",
+  screenshot_get_hotkey: "screenshot",
   oauth_listen: "oauth",
 };
 
@@ -69,6 +75,6 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   web: "Afficher des pages web",
   "dev.git": "Lire l'historique Git de tes projets",
   "claude.local": "Lire tes conversations Claude Code enregistrées sur ce PC",
-  screenshot: "Faire des captures d'écran et les enregistrer dans Images",
+  screenshot: "Faire des captures d'écran, les enregistrer dans Images et les envoyer sur un hébergement temporaire si tu le demandes",
   oauth: "Te connecter à un service en ligne (ex. Spotify)",
 };

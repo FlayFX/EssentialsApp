@@ -44,7 +44,7 @@ function moduleCard(m: EssentialsModule): string {
     <div class="lib-top"><span class="lib-icon">${esc(m.icon)}</span>
       <div class="grow"><h3>${esc(m.name)}</h3><div class="sub">Module · ${esc(m.author)} · v${esc(m.version)}</div></div>${badge(m)}</div>
     <p>${esc(m.description)}</p>
-    <div class="sub">${[m.full ? "Vue complète" : "", sizes ? `${sizes} widget${sizes > 1 ? "s" : ""}` : ""].filter(Boolean).join(" + ")}
+    <div class="sub">${[m.full ? "Vue complète" : "", sizes ? `${sizes} format${sizes > 1 ? "s" : ""} pour l'accueil` : ""].filter(Boolean).join(" + ")}
       · ${apps.length ? `Dans : ${apps.map((a) => esc(a!)).join(", ")}` : "Autonome (accueil)"}</div>
     <div class="lib-actions">
       <button class="chip" data-info="module:${m.id}">Détails</button>

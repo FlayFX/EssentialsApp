@@ -40,7 +40,7 @@ function view(def: WebModuleDef, el: HTMLElement, ctx: ModuleContext, compact: b
       <button class="icon-btn" data-a="back" title="Retour">←</button>
       <button class="icon-btn" data-a="reload" title="Actualiser">⟳</button>
       <button class="icon-btn" data-a="home" title="Page d'accueil">⌂</button>
-      <button class="icon-btn" data-a="pin" title="Faire de cette page l'accueil de ce ${compact ? "widget" : "module"}">📌</button>
+      <button class="icon-btn" data-a="pin" title="Faire de cette page l'accueil de ce module">📌</button>
       ${compact ? "" : `<button class="icon-btn" data-a="zoom-" title="Dézoomer">−</button><button class="icon-btn" data-a="zoom+" title="Zoomer">+</button>`}
       <span class="grow"></span>
       <button class="icon-btn" data-a="external" title="Ouvrir dans le navigateur">↗</button>

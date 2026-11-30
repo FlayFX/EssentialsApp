@@ -3,7 +3,7 @@
 Boîte à outils tout-en-un et modulaire pour PC : **Windows** en priorité, puis **macOS** et **Linux**.
 
 - **Apps et modules** : une app est un onglet qui regroupe des modules (des conteneurs). Tu installes ce que tu veux depuis la Bibliothèque, et tu ajoutes ou retires les modules d'une app.
-- **Accueil personnalisable** : place les widgets de n'importe quel module, déplace-les, étire-les, et garde jusqu'à 5 dispositions. La vue d'ensemble de chaque app fonctionne de la même façon.
+- **Accueil personnalisable** : place n'importe quel module, déplace-les, étire-les, et garde jusqu'à 5 dispositions. La vue d'ensemble de chaque app fonctionne de la même façon.
 - **Thèmes** : 5 thèmes inclus, un éditeur intégré, et l'import / export de fichiers.
 - **Open source** : chacun peut créer et proposer ses apps, ses modules et ses thèmes.
 
@@ -19,16 +19,16 @@ Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en
 | 🎮 Gaming | Lanceur · Viseur · Infos à l'écran | ✅ (compteur FPS : à venir) |
 | ✳️ Projets Claude | Projets (lancement) · Suivi (temps, avancée, Git) · Conversations (Claude Code, claude.ai) · Chat (API Claude) | ✅ |
 | 🌐 Navigateur multi-vues | Multi-vues web (1 à 9 pages, actualisation groupée ou automatique, sessions) | ✅ |
-| 💬 Discord | Discord (client complet ; en widget, un salon épinglé) | ✅ |
+| 💬 Discord | Discord (client complet ; sur l'accueil, un salon épinglé) | ✅ |
 | 🌍 Réseaux sociaux | X · YouTube · TikTok · Instagram · Facebook · Snapchat (+ Reddit, Twitch, LinkedIn, Threads, Bluesky, WhatsApp dans la Bibliothèque) | ✅ |
 | 🎧 Spotify | Lecteur Spotify (API : titre en cours, contrôles, appareils) · Bibliothèque Spotify (playlists, recherche) · Spotify Web | ✅ |
 | ◧ Écran partagé | 2 à 4 apps ou pages web côte à côte, séparateurs ajustables | ✅ |
-| 📸 Captures d'écran | Écran / fenêtre, délai, éditeur (flèches, rectangles, texte, recadrage), copie et partage (**Ctrl+Maj+S**) | ✅ |
+| 📸 Captures d'écran | **Impr. écran** (touche au choix) : zone ou écran entier façon Lightshot, annotations façon Greenshot (flèche, formes, texte, numéros, floutage, recadrage), copie, enregistrement, lien temporaire | ✅ |
 | 📱 Téléphone | Téléphone (Android) | 🔜 |
 
 Modules autonomes (pour l'accueil) : 📋 **Presse-papiers** (historique comme Windows + V, raccourci **Ctrl+Maj+V**).
 
-Les modules « site web » (Discord, réseaux sociaux, Spotify Web) affichent le vrai site dans une vue intégrée : en vue complète, dans l'écran partagé ou en widget sur l'accueil (version mobile du site pour les widgets). La connexion à chaque site est gardée d'une session à l'autre.
+Les modules « site web » (Discord, réseaux sociaux, Spotify Web) affichent le vrai site dans une vue intégrée : en vue complète, dans l'écran partagé ou comme module sur l'accueil (version mobile du site en petit format). La connexion à chaque site est gardée d'une session à l'autre.
 
 ### Spotify : Client ID
 
@@ -54,7 +54,7 @@ npm run tauri build    # produit l'installateur
 ```
 src/
   core/            Registre des apps et modules, thèmes, permissions, stockage, UI
-  pages/           Grille de widgets (accueil / vue d'ensemble), page d'app, Bibliothèque, Thèmes
+  pages/           Grille de modules (accueil / vue d'ensemble), page d'app, Bibliothèque, Thèmes
   apps/<id>.ts     Une app par fichier (découvertes automatiquement)
   modules/<id>/    Un dossier par module (découverts automatiquement)
   shared/          Code partagé entre modules

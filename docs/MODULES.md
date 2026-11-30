@@ -1,6 +1,6 @@
 # Créer un module EssentialsApp
 
-Un **module** est un conteneur : il a une vue complète et/ou jusqu'à 3 widgets. Il peut vivre dans une ou plusieurs **apps** (les onglets de la barre latérale, voir [APPS.md](APPS.md)) ou seul, sur l'accueil. Sur l'accueil, l'utilisateur peut placer le widget de n'importe quel module installé.
+Un **module** est un conteneur : il a une vue complète et/ou jusqu'à 3 formats pour l'accueil (petit, moyen, grand ; appelés `widgets` dans le code). Il peut vivre dans une ou plusieurs **apps** (les onglets de la barre latérale, voir [APPS.md](APPS.md)) ou seul, sur l'accueil. Sur l'accueil, l'utilisateur peut placer n'importe quel module installé.
 
 Un module est un dossier `src/modules/<id>/` avec un fichier `index.ts`. Ce fichier exporte par défaut un objet `EssentialsModule`.
 L'app découvre ce dossier automatiquement : il n'y a rien à enregistrer ailleurs. Le module apparaît alors dans la **Bibliothèque**, et chaque utilisateur choisit de l'installer ou non.

@@ -4,7 +4,7 @@ export default webModule({
   id: "discord",
   name: "Discord",
   icon: "💬",
-  description: "Ton Discord complet : conversations, salons, partages. En widget, épingle (📌) un salon pour le suivre depuis l'accueil.",
+  description: "Ton Discord complet : conversations, salons, partages. Sur l'accueil, épingle (📌) un salon pour le suivre depuis l'accueil.",
   url: "https://discord.com/channels/@me",
   apps: ["discord"],
   category: "web",

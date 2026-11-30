@@ -5,7 +5,8 @@
   "windows": [
     "main",
     "overlay",
-    "clipboard-popup"
+    "clipboard-popup",
+    "capture-overlay"
   ],
   "permissions": [
     "core:default",

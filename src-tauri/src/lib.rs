@@ -47,13 +47,11 @@ pub fn run() {
     #[cfg(not(target_os = "macos"))]
     let clip_mods = Modifiers::CONTROL | Modifiers::SHIFT;
     let clip_shortcut = Shortcut::new(Some(clip_mods), Code::KeyV);
-    // Ctrl+Maj+S : capture d'écran rapide.
-    let shot_shortcut = Shortcut::new(Some(clip_mods), Code::KeyS);
 
     tauri::Builder::default()
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_shortcuts([clip_shortcut, shot_shortcut])
+                .with_shortcuts([clip_shortcut])
                 .expect("raccourci invalide")
                 .with_handler(move |app, shortcut, event| {
                     if event.state() != ShortcutState::Pressed {
@@ -61,8 +59,8 @@ pub fn run() {
                     }
                     if shortcut == &clip_shortcut {
                         clipboard::toggle_popup(app);
-                    } else if shortcut == &shot_shortcut {
-                        screenshot::quick_capture(app);
+                    } else if screenshot::is_capture_hotkey(app, shortcut) {
+                        screenshot::hotkey_capture(app);
                     }
                 })
                 .build(),
@@ -71,9 +69,11 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(system::SysState::default())
         .manage(clipboard::ClipState::default())
+        .manage(screenshot::CaptureState::default())
         .setup(|app| {
             create_main_window(app.handle())?;
             clipboard::start(app.handle());
+            screenshot::init_hotkey(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -112,6 +112,14 @@ pub fn run() {
             screenshot::screenshot_copy,
             screenshot::screenshot_delete,
             screenshot::screenshot_read,
+            screenshot::screenshot_region,
+            screenshot::capture_pending_image,
+            screenshot::capture_overlay_close,
+            screenshot::screenshot_save_data,
+            screenshot::screenshot_copy_data,
+            screenshot::screenshot_upload,
+            screenshot::screenshot_set_hotkey,
+            screenshot::screenshot_get_hotkey,
             tools::list_system_tools,
             tools::open_system_tool,
             tools::launch_path,

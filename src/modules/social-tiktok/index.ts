@@ -4,7 +4,7 @@ export default webModule({
   id: "social-tiktok",
   name: "TikTok",
   icon: "🎵",
-  description: "Ton fil TikTok, idéal en widget vertical.",
+  description: "Ton fil TikTok, idéal en module vertical sur l'accueil.",
   url: "https://www.tiktok.com",
   apps: ["social"],
   category: "médias",

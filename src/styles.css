@@ -24,6 +24,7 @@
 :root[data-mode="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; display: flex; height: 100vh; background: var(--bg); overflow: hidden; }
 h1, h2, h3 { margin: 0; }
 code { background: var(--border); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
@@ -473,3 +474,49 @@ textarea.input { resize: vertical; font-family: inherit; }
 .split-divider.v2 { cursor: row-resize; }
 .split-divider:hover, .split.dragging .split-divider { background: var(--accent); }
 .split.dragging { user-select: none; }
+
+/* Annotation (capture et éditeur) */
+.annot-tools { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.annot-btn { min-width: 32px; height: 32px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; padding: 0 6px; }
+.annot-btn:hover { background: var(--border); }
+.annot-btn.active { background: var(--accent); color: var(--accent-text); }
+.annot-btn.danger:hover { background: var(--danger); color: #fff; }
+.annot-btn:disabled { opacity: 0.5; }
+.annot-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+.annot-color { width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer; padding: 0; }
+.annot-color.active { border-color: var(--accent); transform: scale(1.2); }
+.annot-size { width: 80px; accent-color: var(--accent); }
+.annot-select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; }
+.annot-text { position: fixed; z-index: 1000; background: rgba(0, 0, 0, 0.35); border: 1px dashed #fff; outline: none; font-weight: bold; font-family: "Segoe UI", sans-serif; padding: 0 4px; min-width: 120px; }
+
+/* Fenêtre de capture (façon Lightshot) */
+body.cap { display: block; background: #000; cursor: crosshair; user-select: none; overflow: hidden; }
+body.cap #shot { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: fill; opacity: 0; }
+body.cap.ready #shot { opacity: 1; }
+body.cap #shade i { position: fixed; background: rgba(0, 0, 0, 0.5); pointer-events: none; }
+body.cap #sel { position: fixed; outline: 1px dashed #fff; }
+body.cap #sel.locked { outline: 2px solid var(--accent); }
+body.cap #sel canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+body.cap #dim-label { position: absolute; top: -24px; left: 0; background: rgba(0, 0, 0, 0.75); color: #fff; font: 12px monospace; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+body.cap #hint { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; background: rgba(20, 22, 30, 0.92); color: #fff; padding: 10px 16px; border-radius: 10px; font: 14px "Segoe UI", sans-serif; cursor: default; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
+body.cap #bar { position: fixed; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: calc(100vw - 16px); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 5px 8px; cursor: default; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); z-index: 10; }
+.cap-actions { display: flex; gap: 3px; align-items: center; padding-left: 6px; border-left: 1px solid var(--border); }
+.cap-link { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.cap-link input { width: 260px; }
+.cap-toast { position: fixed; bottom: 24px; right: 24px; z-index: 100; }
+
+/* Module Captures : grille + éditeur */
+.shot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.shot-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }
+.shot-card:hover { border-color: var(--accent); }
+.shot-open { display: block; width: 100%; aspect-ratio: 16 / 10; padding: 0; border: none; background: var(--bg); cursor: zoom-in; overflow: hidden; }
+.shot-open img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shot-meta { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; }
+.shot-actions { display: flex; opacity: 0.6; }
+.shot-card:hover .shot-actions { opacity: 1; }
+.shot-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.shot-mini .shot-open { border-radius: 4px; }
+.shot-editor { display: flex; flex-direction: column; gap: 10px; }
+.shot-editor-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.shot-editor-tools { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 4px 6px; align-self: flex-start; }
+.hotkey-box { font-size: 22px; font-weight: 700; text-align: center; padding: 18px; border: 2px dashed var(--accent); border-radius: var(--radius); margin: 10px 0; }
