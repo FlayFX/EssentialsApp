@@ -105,8 +105,19 @@ fn steam_games() -> Vec<Launchable> {
     if let Ok(t) = std::fs::read_to_string(root.join("steamapps").join("libraryfolders.vdf")) {
         libs.extend(vdf_values(&t, "path").into_iter().map(PathBuf::from));
     }
-    libs.sort();
-    libs.dedup();
+    // La même bibliothèque peut être écrite de plusieurs façons
+    // (« c:/program files (x86)/steam » et « C:\\Program Files (x86)\\Steam ») :
+    // on compare les chemins réels pour ne pas lire deux fois les mêmes jeux.
+    let key = |p: &PathBuf| {
+        std::fs::canonicalize(p)
+            .unwrap_or_else(|_| p.clone())
+            .to_string_lossy()
+            .replace('/', "\\")
+            .trim_end_matches('\\')
+            .to_lowercase()
+    };
+    let mut seen = std::collections::HashSet::new();
+    libs.retain(|l| seen.insert(key(l)));
     let mut out = Vec::new();
     for lib in libs {
         let apps = lib.join("steamapps");
@@ -274,6 +285,11 @@ fn ubisoft_games() -> Vec<Launchable> {
 pub async fn games_list() -> Vec<Launchable> {
     tauri::async_runtime::spawn_blocking(|| {
         let mut v = [steam_games(), epic_games(), riot_games(), xbox_games(), gog_games(), ubisoft_games()].concat();
+        // Un jeu peut être vu deux fois (même appli Steam, ou même jeu sur deux
+        // boutiques) : on ne garde que la première occurrence de chaque nom.
+        let norm = |n: &str| n.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+        let mut seen = std::collections::HashSet::new();
+        v.retain(|g| seen.insert(norm(&g.name)) && seen.insert(format!("{}|{}", g.path.to_lowercase(), g.args)));
         v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
         v
     })

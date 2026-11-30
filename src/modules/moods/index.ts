@@ -74,16 +74,24 @@ async function pickLaunchable(ctx: ModuleContext, start: "games" | "recent" | "a
     ctx.invoke<Launchable[]>("apps_recent").catch(() => [] as Launchable[]),
     ctx.invoke<Launchable[]>("apps_installed").catch(() => [] as Launchable[]),
   ]);
-  const lists = { games, recent, all };
+  // Pas de doublons dans les listes (même nom = même app).
+  const uniq = (l: Launchable[]) => {
+    const seen = new Set<string>();
+    return l.filter((x) => {
+      const k = x.name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+      return !seen.has(k) && !!seen.add(k);
+    });
+  };
+  const lists = { games: uniq(games), recent: uniq(recent), all: uniq(all) };
   let tab = start;
   let q = "";
   return new Promise((resolve) => {
     const { el: body, close } = modal("Choisir une app ou un jeu", `
       <button class="pick-spotify" data-spotify>🎵<span class="grow"><b>Spotify + une playlist</b><span class="sub">Ouvre Spotify et lance la musique en même temps que le reste</span></span>›</button>
       <div class="tabs pick-tabs" role="tablist">
-        <button class="tab" role="tab" data-tab="games">🎮 Jeux (${games.length})</button>
-        <button class="tab" role="tab" data-tab="recent">🕘 Récentes (${recent.length})</button>
-        <button class="tab" role="tab" data-tab="all">▦ Toutes les apps (${all.length})</button>
+        <button class="tab" role="tab" data-tab="games">🎮 Jeux (${lists.games.length})</button>
+        <button class="tab" role="tab" data-tab="recent">🕘 Récentes (${lists.recent.length})</button>
+        <button class="tab" role="tab" data-tab="all">▦ Toutes les apps (${lists.all.length})</button>
       </div>
       <label class="picker-search">${icon("search", 16)}<span class="sr-only">Rechercher</span><input type="search" placeholder="Rechercher…" autocomplete="off" /></label>
       <div class="pick-list"></div>`);
