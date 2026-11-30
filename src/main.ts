@@ -22,6 +22,8 @@ import { renderLibrary } from "./pages/library";
 import { renderCustomize } from "./pages/customize";
 import { hasDevUpdate, renderSettings, watchDevUpdates } from "./pages/settings";
 import { renderThemes } from "./pages/themes";
+import { renderAllApps } from "./pages/allapps";
+import { bindDeskTabs, boardId, deskTabs, getDesks, lastDesk, rememberDesk } from "./pages/desks";
 
 applyTheme(currentTheme());
 applySettings();
@@ -100,22 +102,29 @@ if (!load<boolean>("migrations.v090", false)) {
 /** v0.10 : l'app Claude (chat + compte) et la recherche « claude … ». */
 if (!load<boolean>("migrations.v0100", false)) {
   installApp("claude");
+  installApp("social");
+  installModule("social-hub");
+  if (!appModuleIds("social").includes("social-hub")) addModuleToApp("social", "social-hub");
   save("migrations.v0100", true);
 }
 
-/** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. */
-function renderDesk(el: HTMLElement): Cleanup {
-  return renderBoard(el, {
-    id: "desk",
-    title: hello("Bureau"),
+/** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
+function renderDesk(el: HTMLElement, deskId = lastDesk()): Cleanup {
+  const desk = getDesks().find((d) => d.id === deskId) ?? getDesks()[0];
+  rememberDesk(desk.id);
+  const c = renderBoard(el, {
+    id: boardId(desk.id),
+    title: hello(desk.name) + deskTabs(desk.id),
     modules: installedModules,
     defaults: [],
     scale: 2,
     empty: {
-      title: "Ton Bureau est vide",
+      title: `${desk.name} est vide`,
       text: "Place ici les modules que tu veux, où tu veux, à la taille que tu veux. Rien ne s'affiche tant que tu ne l'as pas personnalisé.",
     },
   });
+  bindDeskTabs(el, desk.id, (id) => navigate(`desk:${id}`));
+  return c;
 }
 
 /** En-tête des pages Accueil / Bureau : date + titre. */
@@ -134,7 +143,7 @@ function greeting(): string {
 }
 
 function drawNav() {
-  const top = route.split(":").slice(0, 2).join(":");
+  const top = route.startsWith("desk") ? "desk" : route.split(":").slice(0, 2).join(":");
   const btn = (id: string, ico: string, label: string) =>
     `<button data-route="${id}" class="${id === top ? "active" : ""} ${id === "settings" && hasDevUpdate() ? "has-update" : ""}" title="${esc(label)}" aria-label="${esc(label)}"${id === top ? ' aria-current="page"' : ""}>
       <span class="icon">${ico}</span><span class="label">${esc(label)}</span></button>`;
@@ -144,6 +153,7 @@ function drawNav() {
     (s.nav.showHome ? btn("home", icon("home"), "Accueil") : "") +
     (s.nav.showDesk ? btn("desk", icon("desk"), "Bureau") : "") +
     `<div class="nav-sep">Apps</div>` +
+    btn("apps", icon("allapps"), "Toutes les apps") +
     navApps(installedApps(), s).map((a) => btn(`app:${a.id}`, icon(a.id, 20, esc(a.icon)), a.name)).join("");
   navBottom.innerHTML =
     btn("library", icon("library"), "Bibliothèque") + btn("themes", icon("themes"), "Thèmes") + btn("customize", icon("customize"), "Personnaliser") + btn("settings", icon("settings"), "Paramètres");
@@ -175,6 +185,9 @@ async function navigate(to: string) {
       case "settings":
         result = renderSettings(page);
         break;
+      case "apps":
+        result = renderAllApps(page, navigate);
+        break;
       case "app":
         result = renderApp(page, id, tab);
         break;
@@ -185,7 +198,7 @@ async function navigate(to: string) {
       }
       case "desk":
         page.classList.add("desk");
-        result = renderDesk(page);
+        result = renderDesk(page, id);
         break;
       default:
         page.classList.add("home");

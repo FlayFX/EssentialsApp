@@ -2,6 +2,22 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## [Non publié]
+
+### Ajouté
+- Recherche : « claude ta question » (ou « ? question ») donne une réponse courte de Claude sous la barre, avec un bouton pour la réponse détaillée dans l'app Claude.
+- Connexion du compte Claude (clé API, gardée sur le PC) dans l'app Claude et dans Paramètres → Comptes.
+- Recherche sur le Bureau : le raccourci ouvre la recherche par-dessus les autres fenêtres, mais pas pendant un jeu en plein écran.
+- Moniteur : carte graphique (utilisation, mémoire vidéo, température, consommation, ventilateur, fréquences), températures et ventilateurs (via LibreHardwareMonitor), cœurs, réseau, programmes gourmands.
+- Module « Messages & réseaux » : Discord, WhatsApp, Instagram, TikTok (et Messenger, Telegram, Snapchat, X en option) dans un seul module.
+- Page « Toutes les apps » en grandes cartes, avec un interrupteur pour choisir les apps de la barre du haut.
+- Plusieurs Bureaux, à ajouter, renommer et supprimer.
+- Pense-bête : choix de la couleur.
+- Personnaliser : bouton pour centrer un module, ligne du milieu et aimant pendant le déplacement, « Tout centrer ».
+
+### Modifié
+- Carte Spotify : pochette plus petite, plus de barre de défilement.
+
 ## [0.9.0]
 ### Added
 - **Automatic updates**: the app checks GitHub Releases at startup and every 6 hours, downloads the signed update, installs it and restarts. Can be turned off in Customize → Updates, with a "Check now" button (also in the Ctrl+K search).

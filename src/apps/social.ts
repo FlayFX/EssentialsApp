@@ -3,13 +3,14 @@ import type { AppDefinition } from "../core/types";
 const app: AppDefinition = {
   id: "social",
   name: "Social",
-  description: "X, YouTube, TikTok, Instagram, Facebook, Snapchat et plus, à placer en modules sur l'accueil.",
+  description: "Discord, WhatsApp, Instagram et TikTok réunis dans un module, plus X, YouTube, Facebook, Snapchat… à placer sur l’accueil.",
   icon: "🌍",
-  version: "1.0.0",
+  version: "1.1.0",
+  defaultTab: "social-hub",
   author: "EssentialsApp",
   category: "web",
-  default: false,
-  modules: ["social-x", "social-youtube", "social-tiktok", "social-instagram", "social-facebook", "social-snapchat"],
+  default: true,
+  modules: ["social-hub", "social-x", "social-youtube", "social-tiktok", "social-instagram", "social-facebook", "social-snapchat"],
 };
 
 export default app;
