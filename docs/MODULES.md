@@ -91,7 +91,7 @@ Un module ne peut appeler une commande native que s'il déclare la permission co
 | `fs.recent` | `user_folders`, `recent_files` |
 | `fs.manage` | `dir_list`, `files_paste`, `files_trash`, `file_rename`, `folder_create`, `archive_extract`, `file_properties`, `clipboard_set_files`, `clipboard_get_files` |
 | `fs.search` | `finder_search`, `finder_status`, `finder_reindex`, `reveal_path` |
-| `audio` | `audio_mixer`, `audio_set`, `audio_outputs`, `audio_set_output` |
+| `audio` | `audio_mixer`, `audio_set`, `audio_outputs`, `audio_set_output`, `audio_set_app_output` |
 | `fs.images` | `list_images` |
 | `fs.dialog` | `read_text_file`, `write_text_file` |
 | `apps.launch` | `launch_path`, `open_url`, `open_this_pc`, `spotify_launch` |

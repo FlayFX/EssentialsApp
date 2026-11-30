@@ -227,6 +227,88 @@ mod imp {
         r.map_err(|e| e.to_string())
     }
 
+    // --- Sortie audio d'une seule app (Paramètres Windows > Son > Volume
+    // des applications et préférences de périphérique). Interface interne de
+    // Windows 10 1803+ ; l'identifiant a changé avec Windows 11 (build 21390).
+    #[windows::core::interface("ab3d4648-e242-459f-b02f-541c70306324")]
+    unsafe trait IAudioPolicyConfigFactory: windows::core::IUnknown {}
+    #[windows::core::interface("2a59116d-6c4f-45e0-a74f-707e3fef9258")]
+    unsafe trait IAudioPolicyConfigFactoryDownlevel: windows::core::IUnknown {}
+
+    /// Identifiants (PID) de tous les processus portant ce nom d'exécutable.
+    fn pids_of(exe: &str) -> Vec<u32> {
+        use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
+        let mut out = Vec::new();
+        unsafe {
+            let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+            if snap.is_null() || snap as isize == -1 {
+                return out;
+            }
+            let mut e: PROCESSENTRY32W = std::mem::zeroed();
+            e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+            let mut ok = Process32FirstW(snap, &mut e);
+            while ok != 0 {
+                let len = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+                if String::from_utf16_lossy(&e.szExeFile[..len]).eq_ignore_ascii_case(exe) {
+                    out.push(e.th32ProcessID);
+                }
+                ok = Process32NextW(snap, &mut e);
+            }
+            windows_sys::Win32::Foundation::CloseHandle(snap);
+        }
+        out
+    }
+
+    /// Envoie le son de `exe` vers la sortie `device_id` (None = sortie par défaut).
+    pub fn set_app_output(exe: &str, device_id: Option<&str>) -> Result<usize, String> {
+        use windows::core::HSTRING;
+        use windows::Win32::System::WinRT::RoGetActivationFactory;
+        let exe = if exe.to_lowercase().ends_with(".exe") { exe.to_string() } else { format!("{exe}.exe") };
+        let pids = pids_of(&exe);
+        if pids.is_empty() {
+            return Err(format!("{exe} n'est pas lancé."));
+        }
+        let class = HSTRING::from("Windows.Media.Internal.AudioPolicyConfig");
+        let raw = unsafe {
+            match RoGetActivationFactory::<IAudioPolicyConfigFactory>(&class) {
+                Ok(f) => { let p = f.as_raw(); std::mem::forget(f); p }
+                Err(_) => {
+                    let f = RoGetActivationFactory::<IAudioPolicyConfigFactoryDownlevel>(&class).map_err(|e| format!("Fonction indisponible sur cette version de Windows : {e}"))?;
+                    let p = f.as_raw();
+                    std::mem::forget(f);
+                    p
+                }
+            }
+        };
+        // Format attendu : \\?\SWD#MMDEVAPI#{id}#{e6327cad-dcec-4949-ae8a-991e976a79d2}
+        let target = device_id.map(|id| HSTRING::from(format!("\\\\?\\SWD#MMDEVAPI#{id}#{{e6327cad-dcec-4949-ae8a-991e976a79d2}}"))).unwrap_or_default();
+        // SetPersistedDefaultAudioEndpoint : 26e méthode de la table (6 de IInspectable + 19 avant elle).
+        type SetPersisted = unsafe extern "system" fn(*mut core::ffi::c_void, u32, i32, i32, *mut core::ffi::c_void) -> windows::core::HRESULT;
+        let result = unsafe {
+            let vtbl = *(raw as *const *const usize);
+            let f: SetPersisted = std::mem::transmute(*vtbl.add(25));
+            let h: *mut core::ffi::c_void = std::mem::transmute_copy(&target);
+            let mut err = None;
+            for pid in &pids {
+                for role in [0i32, 1i32] {
+                    // 0 = eRender ; rôles 0 (console) et 1 (multimédia).
+                    let hr = f(raw, *pid, 0, role, h);
+                    if hr.is_err() {
+                        err = Some(hr);
+                    }
+                }
+            }
+            // Libère la fabrique (Release = 3e méthode).
+            let release: unsafe extern "system" fn(*mut core::ffi::c_void) -> u32 = std::mem::transmute(*vtbl.add(2));
+            release(raw);
+            err
+        };
+        match result {
+            Some(hr) => Err(format!("Windows a refusé le changement de sortie ({hr:?}).")),
+            None => Ok(pids.len()),
+        }
+    }
+
     pub fn set(key: &str, volume: Option<f32>, muted: Option<bool>) -> Result<(), String> {
         let r = (|| -> windows::core::Result<()> {
             unsafe {
@@ -364,6 +446,26 @@ mod imp {
             .collect())
     }
 
+    /// Envoie les flux d'une app vers une sortie (None = sortie par défaut).
+    pub fn set_app_output(exe: &str, device_id: Option<&str>) -> Result<usize, String> {
+        let key = exe.to_lowercase().trim_end_matches(".exe").to_string();
+        let sink = match device_id {
+            Some(d) => d.to_string(),
+            None => pactl(&["get-default-sink"])?.trim().to_string(),
+        };
+        let mut n = 0;
+        for (id, k, ..) in inputs()? {
+            if k.trim_end_matches(".exe") == key {
+                pactl(&["move-sink-input", &id.to_string(), &sink])?;
+                n += 1;
+            }
+        }
+        if n == 0 {
+            return Err(format!("{exe} ne joue pas de son pour l'instant."));
+        }
+        Ok(n)
+    }
+
     pub fn set_output(id: &str) -> Result<(), String> {
         pactl(&["set-default-sink", id])?;
         // Les sons déjà en cours passent aussi sur la nouvelle sortie.
@@ -413,6 +515,10 @@ mod imp {
             .collect())
     }
 
+    pub fn set_app_output(_exe: &str, _device_id: Option<&str>) -> Result<usize, String> {
+        Err("macOS ne permet pas de choisir la sortie d'une seule app.".into())
+    }
+
     pub fn set_output(id: &str) -> Result<(), String> {
         Command::new("SwitchAudioSource").args(["-t", "output", "-s", id]).output().map(|_| ()).map_err(|e| e.to_string())
     }
@@ -446,6 +552,15 @@ pub async fn audio_outputs() -> Result<Vec<Output>, String> {
 #[tauri::command]
 pub async fn audio_set_output(id: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || imp::set_output(&id)).await.map_err(|e| e.to_string())?
+}
+
+/// Sortie audio d'une seule app (ex. Spotify dans le casque, le jeu dans
+/// les enceintes). `device_id` vide = revenir à la sortie par défaut.
+#[tauri::command]
+pub async fn audio_set_app_output(process: String, device_id: Option<String>) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || imp::set_app_output(&process, device_id.as_deref().filter(|d| !d.is_empty())))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Pour les setups : règle le volume d'une app dès qu'elle fait du son

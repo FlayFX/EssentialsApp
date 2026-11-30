@@ -127,15 +127,16 @@ export function openViewer(items: FileItem[], start: number, ctx: ModuleContext)
 
 // ---------- Menu clic droit ----------
 
-type MenuEntry = [label: string, run: () => void, key?: string] | "-";
+/** Entrée de menu : [texte, action, raccourci], « - » (séparateur) ou « #Titre » (section). */
+export type MenuEntry = [label: string, run: () => void, key?: string] | "-" | `#${string}`;
 
-function showMenu(x: number, y: number, entries: MenuEntry[]) {
+export function showMenu(x: number, y: number, entries: MenuEntry[]) {
   document.querySelector(".ctx-menu")?.remove();
   const m = document.createElement("div");
   m.className = "ctx-menu";
   m.setAttribute("role", "menu");
   m.innerHTML = entries
-    .map((e, i) => (e === "-" ? `<div class="ctx-sep"></div>` : `<button role="menuitem" data-i="${i}"><span>${esc(e[0])}</span>${e[2] ? `<kbd>${esc(e[2])}</kbd>` : ""}</button>`))
+    .map((e, i) => (e === "-" ? `<div class="ctx-sep"></div>` : typeof e === "string" ? `<div class="ctx-title">${esc(e.slice(1))}</div>` : `<button role="menuitem" data-i="${i}"><span>${esc(e[0])}</span>${e[2] ? `<kbd>${esc(e[2])}</kbd>` : ""}</button>`))
     .join("");
   document.body.appendChild(m);
   const r = m.getBoundingClientRect();

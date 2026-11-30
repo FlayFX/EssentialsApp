@@ -2,6 +2,41 @@ import type { EssentialsModule, ModuleContext } from "../../core/types";
 import { esc, every, pageHeader } from "../../core/ui";
 import { api, disconnect, isConnected, launchSpotify, onSpotifyChanged, renderConnect } from "../../shared/spotify";
 import { icon } from "../../core/icons";
+import { type MenuEntry, showMenu } from "../../shared/filegrid";
+
+const OUT_ICON = `<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/></svg>`;
+
+/**
+ * « Où sort le son de Spotify ? » : une sortie de ce PC (casque, enceintes…
+ * seulement pour Spotify) ou un autre appareil Spotify (téléphone, enceinte).
+ */
+async function outputMenu(ctx: ModuleContext, anchor: HTMLElement) {
+  const r = anchor.getBoundingClientRect();
+  const [outs, devs] = await Promise.all([
+    ctx.invoke<{ id: string; name: string; default: boolean }[]>("audio_outputs").catch(() => []),
+    isConnected() ? api<{ devices: { id: string; name: string; type: string; is_active: boolean }[] }>("/me/player/devices").then((d) => d?.devices ?? []).catch(() => []) : Promise.resolve([]),
+  ]);
+  const chosen = ctx.storage.get<string>("pcOutput", "");
+  const setPc = (id: string, name: string) =>
+    ctx.invoke<number>("audio_set_app_output", { process: "Spotify.exe", deviceId: id })
+      .then(() => (ctx.storage.set("pcOutput", id), ctx.toast(`Spotify sort sur : ${name}`)))
+      .catch((e) => ctx.toast(String(e), true));
+  const entries: MenuEntry[] = [
+    "#Sur ce PC (seulement Spotify)",
+    [`${chosen === "" ? "● " : ""}Sortie par défaut de Windows`, () => setPc("", "la sortie par défaut")],
+    ...outs.map((o): MenuEntry => [`${chosen === o.id ? "● " : ""}${o.name}`, () => setPc(o.id, o.name)]),
+  ];
+  if (devs.length) {
+    entries.push("-", "#Appareils Spotify");
+    for (const d of devs) {
+      entries.push([`${d.is_active ? "● " : ""}${d.name}`, () =>
+        api("/me/player", { method: "PUT", body: { device_ids: [d.id], play: true } })
+          .then(() => ctx.toast(`Lecture sur : ${d.name}`))
+          .catch((e) => ctx.toast(e instanceof Error ? e.message : String(e), true))]);
+    }
+  }
+  showMenu(r.left, r.bottom + 6, entries);
+}
 
 interface Image { url: string }
 interface Playback {
@@ -26,6 +61,7 @@ const controls = (p: Playback | null, extra: boolean) => `<div class="sp-control
   <button class="sp-btn" data-c="prev" title="Précédent" aria-label="Précédent">${icon("prev", 16)}</button>
   <button class="sp-play" data-c="toggle" title="Lecture / pause" aria-label="${p?.is_playing ? "Pause" : "Lecture"}">${icon(p?.is_playing ? "pause" : "play", 18)}</button>
   <button class="sp-btn" data-c="next" title="Suivant" aria-label="Suivant">${icon("next", 16)}</button>
+  <button class="sp-btn sp-out" data-out title="Où sort le son" aria-label="Choisir où sort le son de Spotify">${OUT_ICON}</button>
   ${extra ? `<button class="icon-btn ${p?.repeat_state !== "off" ? "on" : ""}" data-c="repeat" title="Répéter">🔁</button>` : ""}
 </div>`;
 
@@ -68,6 +104,7 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
       body + (!p?.item ? `<button class="btn secondary small sp-launch">Ouvrir Spotify</button>` : "");
     el.querySelector<HTMLElement>(".sp-launch")?.addEventListener("click", () => launchSpotify(ctx));
     el.querySelectorAll<HTMLElement>("[data-c]").forEach((b) => (b.onclick = () => act(b.dataset.c!)));
+    el.querySelectorAll<HTMLElement>("[data-out]").forEach((b) => (b.onclick = () => outputMenu(ctx, b)));
     el.querySelector<HTMLInputElement>("#vol")?.addEventListener("change", (e) => act("volume", Number((e.target as HTMLInputElement).value)));
   }
 
@@ -103,7 +140,8 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
         el.innerHTML = `<div class="sp sp-${size} sp-off"><div class="sp-cover sp-empty">${icon("spotify", 34)}</div><div class="sp-info">
           <div class="sp-title">Spotify</div><div class="sub">Connecte ton compte pour voir et piloter ta musique ici.</div>
           <div class="sp-bar"><div style="width:0"></div></div>
-          <button class="btn sp-connect">Connecter Spotify</button></div></div>`;
+          <div class="row"><button class="btn sp-connect">Connecter Spotify</button><button class="sp-btn sp-out" data-out title="Où sort le son" aria-label="Choisir où sort le son de Spotify">${OUT_ICON}</button></div></div></div>`;
+        el.querySelector<HTMLElement>("[data-out]")!.onclick = (e) => outputMenu(ctx, e.currentTarget as HTMLElement);
         el.querySelector<HTMLElement>(".sp-connect")!.onclick = () => ctx.openModule("spotify-player");
         return () => {};
       }
@@ -142,7 +180,7 @@ const module: EssentialsModule = {
   author: "EssentialsApp",
   apps: ["spotify"],
   category: "médias",
-  permissions: ["oauth", "apps.launch"],
+  permissions: ["oauth", "apps.launch", "audio"],
   full: (el, ctx) => player(el, ctx, "full"),
   widgets: {
     small: (el, ctx) => player(el, ctx, "small"),
