@@ -5,6 +5,7 @@
  * suit la place qu'il occupe réellement.
  */
 
+import { showMenu, type MenuEntry } from "../shared/filegrid";
 import { icon } from "../core/icons";
 
 const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -74,7 +75,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
       <div class="board-title">${opts.title ?? ""}</div>
       <div class="board-actions">
         <button class="btn secondary edit-only" data-b="add">＋ Ajouter un module</button>
-        <button class="btn secondary edit-only" data-b="center-all" title="Centre tout l'ensemble des modules sur la largeur">⇔ Tout centrer</button>
+        <button class="btn secondary" data-b="align" aria-haspopup="menu" title="Aligner les modules">⇔ Aligner ▾</button>
         <button class="btn secondary" data-b="slots">Dispositions</button>
         <button class="btn" data-b="edit">Personnaliser</button>
       </div>
@@ -215,19 +216,72 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
       if (Math.abs(x + n.w! / 2 - grid.getColumn() / 2) < 1) grid.update(el as GridItemHTMLElement, { x });
     }
   });
-  $("center-all").onclick = () => {
-    const items = grid.getGridItems();
-    if (!items.length) return;
-    const left = Math.min(...items.map((e) => e.gridstackNode!.x!));
-    const right = Math.max(...items.map((e) => e.gridstackNode!.x! + e.gridstackNode!.w!));
-    const shift = Math.floor((grid.getColumn() - (right - left)) / 2) - left;
-    if (!shift) return;
+  // ---- Menu « Aligner » : par ligne (modules qui commencent à la même hauteur) ou l'ensemble.
+  type Box = { el: GridItemHTMLElement; x: number; y: number; w: number; h: number };
+  const boxes = (): Box[] =>
+    grid.getGridItems().map((el) => ({ el, x: el.gridstackNode!.x!, y: el.gridstackNode!.y!, w: el.gridstackNode!.w!, h: el.gridstackNode!.h! }));
+  const rows = (list: Box[]) => {
+    const m = new Map<number, Box[]>();
+    for (const b of list) m.set(b.y, [...(m.get(b.y) ?? []), b]);
+    return [...m.values()].map((r) => r.sort((a, b) => a.x - b.x));
+  };
+  /** Place tous les modules d'un coup, sans qu'ils se poussent pendant le déplacement. */
+  const place = (list: Box[], xOf: (b: Box) => number) => {
+    if (!list.length || grid.getColumn() <= 1) return;
+    const target = list.map((b) => ({ b, x: Math.max(0, Math.min(grid.getColumn() - b.w, xOf(b))) }));
     grid.batchUpdate();
-    // Dans le bon ordre pour que les modules ne se poussent pas entre eux.
-    items.sort((a, b) => (b.gridstackNode!.x! - a.gridstackNode!.x!) * Math.sign(shift))
-      .forEach((e) => grid.update(e, { x: e.gridstackNode!.x! + shift }));
+    target.forEach(({ b }) => grid.update(b.el, { y: b.y + 1000 }));
+    target.forEach(({ b, x }) => grid.update(b.el, { x, y: b.y }));
     grid.batchUpdate(false);
     persist();
+  };
+  const perRow = (fn: (row: Box[], cols: number) => number[]) => {
+    const list = boxes();
+    const pos = new Map<Box, number>();
+    for (const row of rows(list)) fn(row, grid.getColumn()).forEach((x, i) => pos.set(row[i], x));
+    place(list, (b) => pos.get(b) ?? b.x);
+  };
+  const width = (row: Box[]) => row.reduce((a, b) => a + b.w, 0);
+  const packFrom = (row: Box[], start: number) => {
+    let x = start;
+    return row.map((b) => ((x += b.w), x - b.w));
+  };
+  const ALIGN: [string, () => void][] = [
+    ["Centrer l'ensemble", () => {
+      const list = boxes();
+      if (!list.length) return;
+      const left = Math.min(...list.map((b) => b.x));
+      const right = Math.max(...list.map((b) => b.x + b.w));
+      const shift = Math.floor((grid.getColumn() - (right - left)) / 2) - left;
+      if (shift) place(list, (b) => b.x + shift);
+    }],
+    ["Centrer chaque ligne", () => perRow((row, c) => {
+      const left = row[0].x;
+      const right = Math.max(...row.map((b) => b.x + b.w));
+      const shift = Math.floor((c - (right - left)) / 2) - left;
+      return row.map((b) => b.x + shift);
+    })],
+    ["Coller à gauche", () => perRow((row) => packFrom(row, 0))],
+    ["Coller à droite", () => perRow((row, c) => packFrom(row, c - width(row)))],
+    ["Coller au centre", () => perRow((row, c) => packFrom(row, Math.floor((c - width(row)) / 2)))],
+    ["Répartir l'espace", () => perRow((row, c) => {
+      const free = Math.max(0, c - width(row));
+      const gap = Math.floor(free / (row.length + 1));
+      const extra = free - gap * (row.length + 1);
+      return packFrom(row, 0).map((x, i) => x + gap * (i + 1) + Math.floor(extra / 2));
+    })],
+    ["Remonter les modules (combler les trous)", () => (grid.compact(), persist())],
+  ];
+  $("align").onclick = (e) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    showMenu(r.left, r.bottom + 6, [
+      "#Aligner les modules",
+      ...ALIGN.slice(0, 1).map(([l, f]) => [l, f] as MenuEntry),
+      "#Ligne par ligne",
+      ...ALIGN.slice(1, 6).map(([l, f]) => [l, f] as MenuEntry),
+      "-",
+      ...ALIGN.slice(6).map(([l, f]) => [l, f] as MenuEntry),
+    ]);
   };
 
   $("edit").onclick = () => {

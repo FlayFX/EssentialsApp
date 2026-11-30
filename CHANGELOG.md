@@ -14,7 +14,7 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 - Plusieurs Bureaux, à ajouter, renommer et supprimer.
 - Verre : l'app peut devenir translucide (Mica, Acrylique ou simple transparence), avec l'opacité du fond et des panneaux réglables dans Personnaliser.
 - Pense-bête : choix de la couleur.
-- Personnaliser : bouton pour centrer un module, ligne du milieu et aimant pendant le déplacement, « Tout centrer ».
+- Accueil et Bureaux : menu « Aligner » (centrer l'ensemble, centrer chaque ligne, coller à gauche / à droite / au centre, répartir l'espace, combler les trous), bouton pour centrer un module, ligne du milieu et aimant pendant le déplacement.
 
 ### Modifié
 - Carte Spotify : pochette plus petite, plus de barre de défilement.
