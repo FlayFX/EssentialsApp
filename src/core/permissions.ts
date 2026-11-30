@@ -8,6 +8,7 @@ import type { Permission } from "./types";
 export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   system_info: "system.info",
   system_stats: "system.info",
+  system_details: "system.info",
   list_disks: "system.info",
   list_system_tools: "system.tools",
   open_system_tool: "system.tools",

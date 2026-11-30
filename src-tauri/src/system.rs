@@ -36,7 +36,7 @@ pub struct SystemStats {
     mem_used: u64,
 }
 
-fn with_system<T>(state: &SysState, f: impl FnOnce(&mut System) -> T) -> Result<T, String> {
+pub(crate) fn with_system<T>(state: &SysState, f: impl FnOnce(&mut System) -> T) -> Result<T, String> {
     let mut guard = state.0.lock().map_err(|e| e.to_string())?;
     if guard.is_none() {
         let mut sys = System::new_all().map_err(|e| e.to_string())?;

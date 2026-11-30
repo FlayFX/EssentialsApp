@@ -50,6 +50,20 @@ function diskTree(path: string, depth: number): unknown {
 
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   system_info: () => ({ os: "Windows", os_version: "11 Pro (démo)", host: "PC-GAMER", cpu: "AMD Ryzen 7 7800X3D", cores: 16, uptime: 3 * 3600 + 1240 }),
+  system_details: () => ({
+    cores: Array.from({ length: 12 }, () => rand(2, 60)), freq_mhz: 4200, swap_used: 2 * GB, swap_total: 8 * GB,
+    procs_cpu: [{ name: "chrome", cpu: rand(4, 12), mem: 2.1 * GB, count: 24 }, { name: "Discord", cpu: rand(1, 4), mem: 0.6 * GB, count: 6 }, { name: "Spotify", cpu: rand(0, 3), mem: 0.4 * GB, count: 5 }],
+    procs_mem: [{ name: "chrome", cpu: 8, mem: 2.1 * GB, count: 24 }, { name: "Code", cpu: 2, mem: 1.2 * GB, count: 12 }, { name: "Discord", cpu: 2, mem: 0.6 * GB, count: 6 }],
+    net_rx: rand(20, 900) * 1024, net_tx: rand(5, 120) * 1024,
+    gpus: [{ name: "NVIDIA GeForce RTX 4070", vendor: "NVIDIA", usage: rand(3, 40), mem_used: 3.1 * GB, mem_total: 12 * GB, temp: rand(42, 61), power: rand(25, 120), power_limit: 200, fan: rand(0, 45), clock: rand(600, 2600), clock_mem: 10501 }],
+    sensors: [
+      { hardware: "AMD Ryzen 7 7800X3D", label: "Core (Tctl/Tdie)", value: rand(45, 68), max: 82, kind: "temp" },
+      { hardware: "NVIDIA GeForce RTX 4070", label: "GPU Core", value: rand(42, 61), max: 71, kind: "temp" },
+      { hardware: "Samsung SSD 990 PRO", label: "Temperature", value: rand(35, 48), max: 55, kind: "temp" },
+      { hardware: "Nuvoton NCT6799D", label: "Fan #2", value: rand(700, 1300), max: 1600, kind: "fan" },
+    ],
+    lhm: true, nvidia_smi: true,
+  }),
   system_stats: () => ({ cpu_usage: rand(6, 38), mem_total: 32 * GB, mem_used: rand(11, 15) * GB }),
   list_disks: () => [
     { name: "Système", mount: "C:\\", total: 1000 * GB, available: 312 * GB },

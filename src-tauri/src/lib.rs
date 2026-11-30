@@ -7,6 +7,7 @@ mod fileops;
 mod files;
 mod finder;
 mod hotkeys;
+mod hwmon;
 mod launchers;
 mod media;
 mod mood;
@@ -81,6 +82,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(system::SysState::default())
+        .manage(hwmon::HwState::default())
         .manage(clipboard::ClipState::default())
         .manage(screenshot::CaptureState::default())
         .manage(hotkeys::HotkeyState::default())
@@ -195,6 +197,7 @@ pub fn run() {
             devupdate::dev_launcher,
             devupdate::dev_launcher_status,
             finder::finder_search,
+            hwmon::system_details,
             quicksearch::quicksearch_hide,
             quicksearch::quicksearch_navigate,
             quicksearch::is_fullscreen_app,

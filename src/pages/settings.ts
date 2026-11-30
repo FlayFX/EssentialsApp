@@ -17,6 +17,7 @@ import { getSettings, updateSettings } from "../core/settings";
 import type { Cleanup } from "../core/types";
 import { esc, pageHeader, toast } from "../core/ui";
 import { checkForUpdates } from "../shared/updater";
+import { claudeKey, connectClaude } from "../shared/claude-ai";
 import { disconnect as spotifyDisconnect, isConnected as spotifyConnected } from "../shared/spotify";
 import { openModule } from "../core/registry";
 
@@ -100,6 +101,7 @@ export function renderSettings(page: HTMLElement): Cleanup {
 
       <section class="panel"><h2>Comptes</h2>
         <div class="key-row"><span class="grow">Spotify</span><span class="sub" id="sp-state"></span><button class="chip" id="sp-action"></button></div>
+        <div class="key-row"><span class="grow">Claude <span class="sub">— tape « claude ta question » dans la recherche</span></span><span class="sub" id="cl-state"></span><button class="chip" id="cl-action"></button></div>
         <p class="sub">Les clés et jetons de connexion restent sur ce PC, ils ne sont jamais exportés.</p>
       </section>
 
@@ -192,6 +194,10 @@ export function renderSettings(page: HTMLElement): Cleanup {
     $("sp-state").textContent = on ? "Connecté" : "Non connecté";
     $("sp-action").textContent = on ? "Se déconnecter" : "Se connecter";
     $("sp-action").onclick = () => (on ? (spotifyDisconnect(), drawAccounts()) : openModule("spotify-player"));
+    const cl = !!claudeKey();
+    $("cl-state").textContent = cl ? "Connecté" : "Non connecté";
+    $("cl-action").textContent = cl ? "Gérer" : "Connecter mon compte";
+    $("cl-action").onclick = () => connectClaude(drawAccounts);
   };
   drawAccounts();
 
