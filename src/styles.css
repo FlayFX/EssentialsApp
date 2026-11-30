@@ -800,18 +800,20 @@ body.nav-style-icons:not(.nav-float) .nav-search, body.nav-collapsed:not(.nav-fl
 body.nav-float { flex-direction: column; }
 body.nav-float .sidebar {
   flex-direction: row; align-items: center; gap: 4px; flex-shrink: 0;
-  width: min(1360px, calc(100% - 40px)); margin: 14px auto 0; padding: 8px;
-  border: 1px solid var(--border); border-radius: 24px; box-shadow: var(--shadow);
+  width: fit-content; max-width: calc(100% - 40px); margin: 14px auto 0; padding: 6px;
+  border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow);
   overflow: visible; z-index: 20;
 }
-body.nav-float .brand { padding: 0 6px 0 8px; }
+body.nav-float .brand { padding: 0 4px 0 6px; }
+body.nav-float .brand-dot { width: 20px; height: 20px; border-radius: 7px; }
 body.nav-float .brand .label, body.nav-float #collapse, body.nav-float .version, body.nav-float .nav-sep { display: none; }
 body.nav-float #nav { order: 1; flex: 0 0.12 auto; min-width: 140px; flex-direction: row; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 body.nav-float #nav::-webkit-scrollbar { display: none; }
-body.nav-float .nav-search { order: 2; flex: 1 1 200px; min-width: 170px; margin: 0 4px 0 auto; }
+body.nav-float .nav-search { order: 2; flex: 0 1 250px; min-width: 150px; height: 40px; margin: 0 4px; border-radius: 14px; }
+body.nav-float .nav-search input::placeholder { font-size: 13px; }
 body.nav-float #nav-bottom { order: 3; flex-direction: row; border: none; padding: 0 0 0 6px; margin-left: 2px; border-left: 1px solid var(--border); border-radius: 0; }
-body.nav-float .sidebar nav button { height: 44px; width: 44px; padding: 0; justify-content: center; border-radius: 16px; gap: 8px; flex-shrink: 0; box-sizing: border-box; }
-body.nav-float .sidebar nav button.active { width: auto; padding: 0 16px 0 12px; }
+body.nav-float .sidebar nav button { height: 40px; width: 40px; padding: 0; justify-content: center; border-radius: 16px; gap: 8px; flex-shrink: 0; box-sizing: border-box; }
+body.nav-float .sidebar nav button.active { width: auto; padding: 0 14px 0 10px; }
 body.nav-float .sidebar nav button .label { display: none; }
 body.nav-float .sidebar nav button.active .label { display: inline; font-weight: 600; }
 body.nav-float .sidebar .icon { width: auto; display: grid; place-items: center; }
@@ -904,7 +906,7 @@ body.nav-float #page { flex: 1; min-height: 0; }
 
 /* Petits écrans : la barre flottante passe sur deux lignes */
 @media (max-width: 760px) {
-  body.nav-float .sidebar { flex-wrap: wrap; margin-top: 8px; border-radius: 20px; }
+  body.nav-float .sidebar { flex-wrap: wrap; margin-top: 8px; border-radius: 20px; width: calc(100% - 24px); }
   body.nav-float .nav-search { order: 0; flex: 1 1 100%; margin: 0 0 4px; }
   body.nav-float .nav-search kbd { display: none; }
   body.nav-float .brand { display: none; }
