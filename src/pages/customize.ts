@@ -117,6 +117,13 @@ export function renderCustomize(page: HTMLElement): Cleanup {
           ${field(s, { path: "animations", label: "Animations", type: "check" })}
         </section>
 
+        <section class="panel glass-panel"><h2>Verre (transparence de l'app)</h2>
+          ${field(s, { path: "glass.mode", label: "Effet", type: "select", options: [["off", "Désactivé (fond opaque)"], ["mica", "Mica (Windows 11, reprend les couleurs du fond d'écran)"], ["acrylic", "Acrylique (verre dépoli, flou fort)"], ["clear", "Transparent (sans flou)"]] })}
+          ${field(s, { path: "glass.opacity", label: "Opacité du fond", type: "range", min: 0.1, max: 1, step: 0.05 })}
+          ${field(s, { path: "glass.panels", label: "Opacité des panneaux et cartes", type: "range", min: 0.3, max: 1, step: 0.05 })}
+          <p class="sub">Mica demande Windows 11. Sous Windows 10, choisis Acrylique. Pour les modules de l'Accueil, règle aussi « Opacité du fond » juste en dessous.</p>
+        </section>
+
         <section class="panel"><h2>Modules (Accueil et Bureau)</h2>
           ${field(s, { path: "modules.opacity", label: "Opacité du fond", type: "range", min: 0.2, max: 1, step: 0.05 })}
           ${field(s, { path: "modules.blur", label: "Flou derrière les modules", type: "range", min: 0, max: 30, step: 1, unit: " px" })}

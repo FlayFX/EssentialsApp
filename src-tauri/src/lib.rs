@@ -37,18 +37,40 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
         .inner_size(1280.0, 800.0)
         .min_inner_size(860.0, 560.0)
         .center()
+        // Transparente pour l'effet « verre » (Mica / Acrylique) ; l'interface
+        // garde un fond opaque tant que l'effet n'est pas activé.
+        .transparent(true)
         .build()?;
     let size = window
         .inner_size()?
         .to_logical::<f64>(window.scale_factor()?);
     let _main = window.add_child(
-        WebviewBuilder::new("main", WebviewUrl::App("index.html".into())).auto_resize(),
+        WebviewBuilder::new("main", WebviewUrl::App("index.html".into())).auto_resize().transparent(true),
         LogicalPosition::new(0.0, 0.0),
         size,
     )?;
     #[cfg(target_os = "linux")]
     web::linux::setup(&_main);
     Ok(())
+}
+
+/// Effet « verre » de la fenêtre : "mica", "acrylic", "blur" ou "none".
+#[tauri::command]
+fn set_glass(app: tauri::AppHandle, effect: String) -> Result<(), String> {
+    use tauri::window::{Effect, EffectsBuilder};
+    use tauri::Manager;
+    let w = app.get_window("main").ok_or("Fenêtre introuvable")?;
+    let fx = match effect.as_str() {
+        "mica" => Some(Effect::Mica),
+        "acrylic" => Some(Effect::Acrylic),
+        "blur" => Some(Effect::Blur),
+        _ => None,
+    };
+    match fx {
+        Some(e) => w.set_effects(EffectsBuilder::new().effect(e).build()),
+        None => w.set_effects(None),
+    }
+    .map_err(|e| e.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -197,6 +219,7 @@ pub fn run() {
             devupdate::dev_launcher,
             devupdate::dev_launcher_status,
             finder::finder_search,
+            set_glass,
             hwmon::system_details,
             quicksearch::quicksearch_hide,
             quicksearch::quicksearch_navigate,

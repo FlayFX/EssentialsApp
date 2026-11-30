@@ -216,6 +216,17 @@ async function navigate(to: string) {
 }
 
 setNavigate(navigate);
+
+/** Effet « verre » de la fenêtre (Mica / Acrylique), appliqué par le cœur natif. */
+let glassMode = "";
+const applyGlass = () => {
+  const m = getSettings().glass.mode;
+  if (m === glassMode) return;
+  glassMode = m;
+  invoke("set_glass", { effect: m === "mica" || m === "acrylic" ? m : "none" }).catch(() => {});
+};
+applyGlass();
+onSettingsChanged(applyGlass);
 attachSearch(document.getElementById("search") as HTMLInputElement, navigate);
 startAutoUpdate();
 watchDevUpdates();

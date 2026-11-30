@@ -12,6 +12,7 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 - Module « Messages & réseaux » : Discord, WhatsApp, Instagram, TikTok (et Messenger, Telegram, Snapchat, X en option) dans un seul module.
 - Page « Toutes les apps » en grandes cartes, avec un interrupteur pour choisir les apps de la barre du haut.
 - Plusieurs Bureaux, à ajouter, renommer et supprimer.
+- Verre : l'app peut devenir translucide (Mica, Acrylique ou simple transparence), avec l'opacité du fond et des panneaux réglables dans Personnaliser.
 - Pense-bête : choix de la couleur.
 - Personnaliser : bouton pour centrer un module, ligne du milieu et aimant pendant le déplacement, « Tout centrer ».
 

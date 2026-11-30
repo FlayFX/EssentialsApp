@@ -55,6 +55,8 @@ export interface UiSettings {
     blur: number;
   };
   home: { greeting: boolean; title: string };
+  /** Fenêtre en verre : fond flouté de Windows (Mica / Acrylique) ou simple transparence. */
+  glass: { mode: "off" | "mica" | "acrylic" | "clear"; /** Opacité du fond de l'app : 0.1 à 1. */ opacity: number; /** Opacité des panneaux : 0.3 à 1. */ panels: number };
   animations: boolean;
   /** Page ouverte au lancement : "home", "desk" ou "app:<id>". */
   startPage: string;
@@ -69,6 +71,7 @@ export interface UiSettings {
 export const DEFAULT_SETTINGS: UiSettings = {
   nav: { position: "float", style: "full", size: 1, order: [], hidden: [], showHome: true, showDesk: true, showSectionTitle: true },
   density: "normal",
+  glass: { mode: "off", opacity: 0.55, panels: 0.8 },
   fontScale: 1,
   font: "",
   radius: null,
@@ -165,6 +168,9 @@ export function applySettings(s: UiSettings = getSettings()) {
   b.toggle("nav-no-section", !s.nav.showSectionTitle);
   b.toggle("has-wall-home", !!s.wallpaper.home);
   b.toggle("has-wall-desk", !!s.wallpaper.desk);
+  b.toggle("glass", s.glass.mode !== "off");
+  root.setProperty("--glass-alpha", `${Math.round(s.glass.opacity * 100)}%`);
+  root.setProperty("--glass-panels", `${Math.round(s.glass.panels * 100)}%`);
 }
 
 /** Apps installées à afficher dans la barre, dans l'ordre choisi. */
