@@ -1155,3 +1155,13 @@ body.nav-float #page { flex: 1; min-height: 0; }
 .pick-row b, .pick-row .sub { display: block; }
 .pick-letter { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--chip); font-weight: 700; flex-shrink: 0; }
 .mood-card .row { flex-wrap: wrap; row-gap: 6px; }
+
+/* Paramètres */
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.settings-wide { grid-column: 1 / -1; }
+.dev-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+#dev { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.dev-changes { margin: 8px 0 12px; padding-left: 20px; font-size: 13px; line-height: 1.7; color: var(--text); }
+.dev-changes:empty { display: none; }
+.sidebar nav button { position: relative; }
+.sidebar nav button.has-update::after { content: ""; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bar); }

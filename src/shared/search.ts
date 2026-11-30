@@ -58,6 +58,7 @@ function actions(navigate: (r: string) => void): Item[] {
     a("Garder un clip (dernières secondes)", "clip replay enregistrement", "recorder", () => invoke("clip_save").catch(fail), "Le replay doit être actif"),
     a("Ouvrir Ce PC", "explorateur disque c: ordinateur", "pc", () => invoke("open_this_pc").catch(fail)),
     a("Nouveau setup", "mood scénario créer setup", "mood-auto", () => openModule("moods")),
+    a("Récupérer les nouveautés (git pull)", "mise à jour update pull code nouveautés", "downloader", () => import("../pages/settings").then((m) => m.pullUpdates())),
     a("Vérifier les mises à jour", "update version nouvelle mise à jour", "downloader", () => checkForUpdates(true)),
     a("Réindexer les fichiers", "everything index recherche fichiers", "search", () => invoke("finder_reindex").then(() => toast("Indexation relancée")).catch(fail)),
   ];
@@ -85,7 +86,8 @@ function appIndex(navigate: (r: string) => void, clips: ClipEntry[]): Item[] {
     { kind: "Page", label: "Bureau", keys: "desk hud", icon: ico("desk"), run: () => navigate("desk") },
     { kind: "Page", label: "Bibliothèque", hint: "Installer des apps et des modules", keys: "store installer ajouter", icon: ico("library"), run: () => navigate("library") },
     { kind: "Page", label: "Thèmes", keys: "couleurs apparence", icon: ico("themes"), run: () => navigate("themes") },
-    { kind: "Page", label: "Personnaliser", hint: "Barre, taille, couleurs, fonds", keys: "réglages paramètres options settings", icon: ico("customize"), run: () => navigate("customize") },
+    { kind: "Page", label: "Personnaliser", hint: "Barre, taille, couleurs, fonds", keys: "apparence look style", icon: ico("customize"), run: () => navigate("customize") },
+    { kind: "Page", label: "Paramètres", hint: "Mises à jour, démarrage, raccourcis, comptes", keys: "réglages options settings raccourcis", icon: ico("settings"), run: () => navigate("settings") },
   ];
   for (const m of getMoods()) {
     out.push({ kind: "Setup", label: `Lancer ${m.name}`, hint: m.steps.length ? `${m.steps.length} étapes` : "", keys: `setup mood ${m.name}`, icon: ico("mood-auto"), run: () => runMood(m) });

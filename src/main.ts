@@ -20,6 +20,7 @@ import { renderApp } from "./pages/app";
 import { renderBoard, type WidgetItem } from "./pages/board";
 import { renderLibrary } from "./pages/library";
 import { renderCustomize } from "./pages/customize";
+import { hasDevUpdate, renderSettings, watchDevUpdates } from "./pages/settings";
 import { renderThemes } from "./pages/themes";
 
 applyTheme(currentTheme());
@@ -116,7 +117,7 @@ function greeting(): string {
 function drawNav() {
   const top = route.split(":").slice(0, 2).join(":");
   const btn = (id: string, ico: string, label: string) =>
-    `<button data-route="${id}" class="${id === top ? "active" : ""}" title="${esc(label)}" aria-label="${esc(label)}"${id === top ? ' aria-current="page"' : ""}>
+    `<button data-route="${id}" class="${id === top ? "active" : ""} ${id === "settings" && hasDevUpdate() ? "has-update" : ""}" title="${esc(label)}" aria-label="${esc(label)}"${id === top ? ' aria-current="page"' : ""}>
       <span class="icon">${ico}</span><span class="label">${esc(label)}</span></button>`;
   // Seules les apps sont dans le menu (celles choisies dans « Personnaliser »).
   const s = getSettings();
@@ -126,7 +127,7 @@ function drawNav() {
     `<div class="nav-sep">Apps</div>` +
     navApps(installedApps(), s).map((a) => btn(`app:${a.id}`, icon(a.id, 20, esc(a.icon)), a.name)).join("");
   navBottom.innerHTML =
-    btn("library", icon("library"), "Bibliothèque") + btn("themes", icon("themes"), "Thèmes") + btn("customize", icon("customize"), "Personnaliser");
+    btn("library", icon("library"), "Bibliothèque") + btn("themes", icon("themes"), "Thèmes") + btn("customize", icon("customize"), "Personnaliser") + btn("settings", icon("settings"), "Paramètres");
   document.querySelectorAll<HTMLElement>(".sidebar [data-route]").forEach((b) => (b.onclick = () => navigate(b.dataset.route!)));
 }
 
@@ -151,6 +152,9 @@ async function navigate(to: string) {
         break;
       case "customize":
         result = renderCustomize(page);
+        break;
+      case "settings":
+        result = renderSettings(page);
         break;
       case "app":
         result = renderApp(page, id, tab);
@@ -182,6 +186,7 @@ async function navigate(to: string) {
 setNavigate(navigate);
 attachSearch(document.getElementById("search") as HTMLInputElement, navigate);
 startAutoUpdate();
+watchDevUpdates();
 bindAppShortcuts((id) => (id === "search" ? openSearch() : navigate(id)));
 onRegistryChanged(drawNav);
 document.getElementById("collapse")!.onclick = () => document.body.classList.toggle("nav-collapsed");

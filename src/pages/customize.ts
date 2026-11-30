@@ -4,11 +4,7 @@
  * d'écran, page de démarrage, sauvegarde des réglages. Tout s'applique en direct.
  */
 
-import { getVersion } from "@tauri-apps/api/app";
-import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
-import { checkForUpdates } from "../shared/updater";
 import { icon } from "../core/icons";
-import { APP_SHORTCUTS, GLOBAL_SHORTCUTS, appShortcut, captureCombo, globalDefaults, globalShortcuts, pretty, setAppShortcut, setGlobalShortcut } from "../core/shortcuts";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { installedApps } from "../core/registry";
@@ -145,67 +141,12 @@ export function renderCustomize(page: HTMLElement): Cleanup {
           ${field(s, { path: "startPage", label: "Page ouverte au lancement", type: "select", options: [
             ["home", "Accueil"], ["desk", "Bureau"], ...apps.map((a) => [`app:${a.id}`, `${a.icon} ${a.name}`] as [string, string]),
           ] })}
-          <label class="check"><input type="checkbox" id="autostart" /> Lancer EssentialsApp au démarrage de l'ordinateur</label>
+          <p class="sub">Lancement avec Windows, raccourcis et mises à jour : dans <b>Paramètres</b>.</p>
         </section>
 
-        <section class="panel shortcuts-panel"><h2>Raccourcis clavier</h2>
-          <p class="sub">Dans l'app : quand EssentialsApp est au premier plan.</p>
-          <div id="keys-app"></div>
-          <p class="sub mt">Partout dans Windows (même en jeu).</p>
-          <div id="keys-global"></div>
-          <p class="sub">Chaque setup peut aussi avoir son raccourci, dans l'app Setups.</p>
-        </section>
-
-        <section class="panel"><h2>Mises à jour</h2>
-          ${field(s, { path: "autoUpdate", label: "Installer les nouvelles versions automatiquement", type: "check" })}
-          <p class="sub">L'app vérifie au démarrage puis toutes les 6 heures. Version actuelle : <b id="app-version">…</b></p>
-          <button class="btn secondary small" id="check-update">Vérifier maintenant</button>
-        </section>
       </div>`;
 
     bind(s, ordered.map((a) => a.id));
-    page.querySelector<HTMLElement>("#check-update")!.onclick = () => checkForUpdates(true);
-    drawShortcuts();
-    const auto = page.querySelector<HTMLInputElement>("#autostart")!;
-    isEnabled().then((on) => (auto.checked = on)).catch(() => (auto.disabled = true));
-    auto.onchange = () =>
-      (auto.checked ? enable() : disable())
-        .then(() => toast(auto.checked ? "EssentialsApp se lancera au démarrage" : "Lancement au démarrage désactivé"))
-        .catch((e) => ((auto.checked = !auto.checked), toast(String(e), true)));
-    getVersion().then((v) => (page.querySelector("#app-version")!.textContent = v)).catch(() => (page.querySelector("#app-version")!.textContent = "démo"));
-  }
-
-  /** Liste des raccourcis avec « Changer » et « Par défaut ». */
-  async function drawShortcuts() {
-    const keyRow = (label: string, accel: string, attrs: string) => `<div class="key-row">
-        <span class="grow">${esc(label)}</span><kbd>${esc(pretty(accel))}</kbd>
-        <button class="chip" data-change ${attrs}>Changer</button><button class="chip" data-reset ${attrs}>Par défaut</button></div>`;
-    const appBox = page.querySelector<HTMLElement>("#keys-app");
-    const globalBox = page.querySelector<HTMLElement>("#keys-global");
-    if (!appBox || !globalBox) return;
-    appBox.innerHTML = APP_SHORTCUTS.map((k) => keyRow(k.label, appShortcut(k.id), `data-app="${k.id}"`)).join("");
-    const [current, defaults] = await Promise.all([globalShortcuts(), globalDefaults()]);
-    globalBox.innerHTML = GLOBAL_SHORTCUTS.map((k) => keyRow(k.label, current[k.id] ?? "", `data-global="${k.id}"`)).join("");
-    page.querySelectorAll<HTMLElement>(".key-row [data-change]").forEach((b) => {
-      b.onclick = async () => {
-        const combo = await captureCombo(b.closest(".key-row")!.querySelector("span")!.textContent!);
-        if (!combo) return;
-        if (b.dataset.app) {
-          const clash = APP_SHORTCUTS.find((k) => k.id !== b.dataset.app && appShortcut(k.id) === combo);
-          if (clash) return toast(`Déjà utilisé par « ${clash.label} ».`, true);
-          setAppShortcut(b.dataset.app, combo);
-        } else if (!(await setGlobalShortcut(b.dataset.global!, combo))) return;
-        toast("Raccourci enregistré");
-        drawShortcuts();
-      };
-    });
-    page.querySelectorAll<HTMLElement>(".key-row [data-reset]").forEach((b) => {
-      b.onclick = async () => {
-        if (b.dataset.app) setAppShortcut(b.dataset.app, null);
-        else if (defaults[b.dataset.global!]) await setGlobalShortcut(b.dataset.global!, defaults[b.dataset.global!]);
-        drawShortcuts();
-      };
-    });
   }
 
   function bind(s: UiSettings, order: string[]) {

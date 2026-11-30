@@ -19,7 +19,8 @@ export const APP_SHORTCUTS: ShortcutDef[] = [
   { id: "home", label: "Aller à l'Accueil", default: "Control+Digit1" },
   { id: "desk", label: "Aller au Bureau", default: "Control+Digit2" },
   { id: "library", label: "Ouvrir la Bibliothèque", default: "Control+KeyB" },
-  { id: "customize", label: "Ouvrir Personnaliser", default: "Control+Comma" },
+  { id: "settings", label: "Ouvrir les Paramètres", default: "Control+Comma" },
+  { id: "customize", label: "Ouvrir Personnaliser", default: "Control+Shift+Comma" },
 ];
 
 export const GLOBAL_SHORTCUTS: { id: string; label: string }[] = [

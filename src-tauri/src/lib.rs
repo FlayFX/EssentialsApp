@@ -1,6 +1,7 @@
 mod audio;
 mod cleaner;
 mod clipboard;
+mod devupdate;
 mod disk;
 mod fileops;
 mod files;
@@ -196,6 +197,10 @@ pub fn run() {
             launchers::games_list,
             launchers::apps_recent,
             launchers::apps_installed,
+            devupdate::dev_status,
+            devupdate::dev_update,
+            devupdate::dev_launcher,
+            devupdate::dev_launcher_status,
             finder::finder_search,
             finder::finder_status,
             finder::finder_reindex,

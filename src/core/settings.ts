@@ -60,6 +60,10 @@ export interface UiSettings {
   startPage: string;
   /** Installer les nouvelles versions automatiquement. */
   autoUpdate: boolean;
+  /** App lancée depuis le code : vérifier les nouveautés (git) toutes les 30 min. */
+  devCheck: boolean;
+  /** … et les récupérer toutes seules. */
+  devAutoPull: boolean;
 }
 
 export const DEFAULT_SETTINGS: UiSettings = {
@@ -75,6 +79,8 @@ export const DEFAULT_SETTINGS: UiSettings = {
   animations: true,
   startPage: "home",
   autoUpdate: true,
+  devCheck: true,
+  devAutoPull: false,
 };
 
 const KEY = "settings.ui";
