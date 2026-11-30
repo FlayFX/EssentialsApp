@@ -51,8 +51,12 @@ Crée `themes/<id>.json` :
 | `colors.text` / `muted` | Texte principal / secondaire |
 | `colors.accent` / `accentText` | Couleur d'accent (boutons, sélection) et texte posé dessus |
 | `colors.ok` / `warn` / `danger` | États (jauges, alertes) |
+| `colors.bar` / `barText` / `barMuted` / `barChip` | Facultatif. Barre flottante : fond, texte, icônes non actives, champ de recherche |
+| `colors.player` / `playerText` / `playerMuted` / `playerChip` | Facultatif. Lecteur de musique : fond, texte, texte secondaire, détails |
+| `colors.note` / `noteText` | Facultatif. Pense-bête : fond et texte |
+| `colors.chip` | Facultatif. Fond des boutons doux (setups, raccourcis fichiers) |
 | `radius` | Arrondi des coins, de 0 à 32 px |
-| `font` | Police CSS, facultative ; elle doit être installée sur le PC |
+| `font` | Police CSS, facultative ; `"Sora Variable"` est fournie avec l'app, les autres doivent être installées sur le PC |
 | `wallpaper` | Fond de l'accueil : couleur ou dégradé CSS, facultatif |
 
 Le fichier `themes/theme.schema.json` permet à ton éditeur (VS Code…) de valider le thème et de compléter les champs automatiquement.
