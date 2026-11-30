@@ -12,6 +12,8 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { appShortcut, pretty } from "../core/shortcuts";
 import { appModuleIds, getModule, installedApps, installedModules, openModule, ALL_APPS, ALL_MODULES, isAppInstalled, isModuleInstalled } from "../core/registry";
 import { icon } from "../core/icons";
 import { load } from "../core/storage";
@@ -166,13 +168,42 @@ const fileItem = (f: FoundFile): Item => {
   };
 };
 
-/** Branche la recherche sur un champ ; renvoie de quoi la débrancher. */
-export function attachSearch(input: HTMLInputElement, navigate: (r: string) => void): () => void {
-  const panel = document.createElement("div");
-  panel.className = "search-panel";
-  panel.hidden = true;
-  panel.setAttribute("role", "listbox");
-  document.body.appendChild(panel);
+let openPalette: () => void = () => {};
+/** Ouvre la recherche au centre de l'écran (raccourci, barre, événement natif). */
+export const openSearch = () => openPalette();
+
+/**
+ * Recherche façon FX Console : une barre flottante au centre de l'écran,
+ * fond assombri, résultats juste en dessous. Le champ de la barre de
+ * navigation ne fait que l'ouvrir.
+ */
+export function attachSearch(trigger: HTMLInputElement, navigate: (r: string) => void): () => void {
+  const wrap = document.createElement("div");
+  wrap.className = "palette-backdrop";
+  wrap.hidden = true;
+  wrap.innerHTML = `<div class="palette" role="dialog" aria-label="Recherche">
+      <label class="palette-input">
+        <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M21 21l-5-5"/></svg>
+        <span class="sr-only">Rechercher</span>
+        <input type="text" placeholder="Rechercher une app, un setup, une action, un fichier…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-results" />
+        <kbd>Échap</kbd>
+      </label>
+      <div class="palette-results" id="palette-results" role="listbox"></div>
+    </div>`;
+  document.body.appendChild(wrap);
+  const input = wrap.querySelector<HTMLInputElement>("input")!;
+  const panel = wrap.querySelector<HTMLElement>(".palette-results")!;
+
+  // Le champ de la barre de navigation sert seulement à ouvrir la recherche.
+  trigger.readOnly = true;
+  trigger.addEventListener("focus", () => (trigger.blur(), openPalette()));
+  trigger.addEventListener("mousedown", (e) => (e.preventDefault(), openPalette()));
+  const showKey = () => {
+    const k = trigger.parentElement?.querySelector("kbd");
+    if (k) k.textContent = pretty(appShortcut("search")).replace(/ \+ /g, " ");
+  };
+  showKey();
+  window.addEventListener("shortcuts-changed", showKey);
 
   let index: Item[] = [];
   let appHits: Item[] = [];
@@ -182,14 +213,6 @@ export function attachSearch(input: HTMLInputElement, navigate: (r: string) => v
   let fileTimer = 0;
 
   const rows = () => [...appHits, ...(files?.results.map(fileItem) ?? [])];
-
-  const place = () => {
-    const r = input.closest(".nav-search")!.getBoundingClientRect();
-    const w = Math.min(Math.max(r.width, 560), window.innerWidth - 16);
-    panel.style.top = `${r.bottom + 8}px`;
-    panel.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
-    panel.style.width = `${w}px`;
-  };
 
   const rowHtml = (r: Item, i: number) => `<button type="button" role="option" class="search-row ${i === sel ? "sel" : ""}" data-i="${i}" aria-selected="${i === sel}">
       <span class="search-ico">${r.icon}</span>
@@ -207,16 +230,15 @@ export function attachSearch(input: HTMLInputElement, navigate: (r: string) => v
         : `${files.total.toLocaleString("fr-FR")} fichier(s) · index de ${files.indexed.toLocaleString("fr-FR")} éléments${files.building ? " (mise à jour…)" : ""} · ${files.took_ms} ms`
       : "";
     panel.innerHTML =
-      (appHits.length ? `<div class="search-section">Dans l'app</div>${appHits.map((r, i) => rowHtml(r, i)).join("")}` : "") +
+      (appHits.length ? `<div class="search-section">${q ? "Dans l'app" : "Suggestions"}</div>${appHits.map((r, i) => rowHtml(r, i)).join("")}` : "") +
       (q && fileRows.length ? `<div class="search-section">Sur le PC</div>${fileRows.map((r, i) => rowHtml(r, appHits.length + i)).join("")}` : "") +
       (!all.length && q ? `<p class="search-empty">Rien trouvé pour « ${esc(q)} ».</p>` : "") +
-      `<div class="search-foot"><span>${esc(status || "Tape un nom d'app, de setup, de réglage ou de fichier")}</span><span><kbd>↑↓</kbd> <kbd>Entrée</kbd> ouvrir · <kbd>Ctrl+Entrée</kbd> dossier · <kbd>ext:pdf</kbd></span></div>`;
+      `<div class="search-foot"><span>${esc(status || "Apps, onglets, setups, actions, réglages, tâches, pense-bête, presse-papiers et fichiers du PC")}</span><span><kbd>↑↓</kbd> <kbd>Entrée</kbd> ouvrir · <kbd>Ctrl+Entrée</kbd> dossier · <kbd>ext:pdf</kbd></span></div>`;
     panel.querySelectorAll<HTMLElement>("[data-i]").forEach((b) => {
       b.onmousedown = (e) => e.preventDefault();
       b.onclick = (e) => pick(Number(b.dataset.i), e.ctrlKey);
     });
     panel.querySelector(".search-row.sel")?.scrollIntoView({ block: "nearest" });
-    place();
   };
 
   const searchFiles = () => {
@@ -230,7 +252,7 @@ export function attachSearch(input: HTMLInputElement, navigate: (r: string) => v
     fileTimer = window.setTimeout(async () => {
       try {
         const r = await invoke<FinderResult>("finder_search", { query: q, limit: 30 });
-        if (my === seq && !panel.hidden) ((files = r), draw());
+        if (my === seq && !wrap.hidden) ((files = r), draw());
       } catch {
         /* démo web ou index indisponible */
       }
@@ -244,43 +266,43 @@ export function attachSearch(input: HTMLInputElement, navigate: (r: string) => v
     searchFiles();
   };
 
-  const open = async () => {
-    panel.hidden = false;
-    const clips = await invoke<ClipEntry[]>("clipboard_history").catch(() => [] as ClipEntry[]);
-    index = appIndex(navigate, clips);
+  openPalette = async () => {
+    if (!wrap.hidden) return input.select();
+    wrap.hidden = false;
+    document.body.classList.add("palette-open");
+    input.value = "";
+    files = null;
+    input.focus();
+    index = appIndex(navigate, []);
     update();
+    // Le presse-papiers arrive juste après (appel natif) sans bloquer l'ouverture.
+    const clips = await invoke<ClipEntry[]>("clipboard_history").catch(() => [] as ClipEntry[]);
+    if (!wrap.hidden && clips.length) ((index = appIndex(navigate, clips)), update());
   };
-  const close = () => (panel.hidden = true);
+  const close = () => {
+    wrap.hidden = true;
+    document.body.classList.remove("palette-open");
+  };
   const pick = (i: number, alt = false) => {
     const r = rows()[i];
     if (!r) return;
     close();
-    input.value = "";
-    input.blur();
     (alt && r.alt ? r.alt : r.run)();
   };
 
-  input.addEventListener("focus", open);
-  input.addEventListener("blur", () => setTimeout(close, 150));
+  wrap.addEventListener("mousedown", (e) => e.target === wrap && close());
   input.addEventListener("input", update);
   input.addEventListener("keydown", (e) => {
     const n = rows().length;
     if (e.key === "ArrowDown") (sel = Math.min(sel + 1, n - 1)), draw(), e.preventDefault();
     else if (e.key === "ArrowUp") (sel = Math.max(sel - 1, 0)), draw(), e.preventDefault();
     else if (e.key === "Enter") pick(sel, e.ctrlKey || e.metaKey), e.preventDefault();
-    else if (e.key === "Escape") close(), input.blur();
+    else if (e.key === "Escape") close(), e.preventDefault();
   });
-  const onKey = (e: KeyboardEvent) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-      e.preventDefault();
-      input.focus();
-      input.select();
-    }
-  };
-  window.addEventListener("keydown", onKey);
-  window.addEventListener("resize", () => !panel.hidden && place());
+  // Raccourci global (Alt+Espace par défaut) : le cœur natif met l'app devant puis demande la recherche.
+  const un = listen("open-search", () => openPalette());
   return () => {
-    window.removeEventListener("keydown", onKey);
-    panel.remove();
+    wrap.remove();
+    un.then((f) => f());
   };
 }

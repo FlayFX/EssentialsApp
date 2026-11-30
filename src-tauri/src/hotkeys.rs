@@ -1,7 +1,8 @@
 //! Raccourcis clavier globaux configurables, un par action :
-//! « screenshot » (capture de zone), « clip » (enregistrer les dernières
-//! secondes), « record » (démarrer / arrêter l'enregistrement d'écran),
-//! et « mood:<id> » (lancer un mood de Mood Auto).
+//! « search » (recherche rapide au centre de l'écran), « clipboard »
+//! (historique du presse-papiers), « screenshot » (capture de zone),
+//! « clip » (enregistrer les dernières secondes), « record » (démarrer /
+//! arrêter l'enregistrement d'écran) et « mood:<id> » (lancer un setup).
 
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -9,11 +10,13 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
-pub const ACTIONS: &[&str] = &["screenshot", "clip", "record"];
+pub const ACTIONS: &[&str] = &["search", "clipboard", "screenshot", "clip", "record"];
 
 /// Raccourcis par défaut, essayés dans l'ordre (le premier libre est gardé).
-fn defaults(action: &str) -> &'static [&'static str] {
+pub fn defaults(action: &str) -> &'static [&'static str] {
     match action {
+        "search" => &["Alt+Space", "CommandOrControl+Shift+Space"],
+        "clipboard" => &["CommandOrControl+Shift+V"],
         "screenshot" => &["PrintScreen", "CommandOrControl+Shift+S"],
         "clip" => &["Alt+F10", "CommandOrControl+Shift+F10"],
         "record" => &["Alt+F9", "CommandOrControl+Shift+F9"],
@@ -90,6 +93,12 @@ pub fn hotkey_get_all(state: State<'_, HotkeyState>) -> HashMap<String, String> 
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Raccourcis par défaut de chaque action (pour le bouton « Par défaut »).
+#[tauri::command]
+pub fn hotkey_defaults() -> HashMap<String, String> {
+    ACTIONS.iter().map(|a| (a.to_string(), defaults(a).first().copied().unwrap_or("").to_string())).collect()
 }
 
 /// Retire le raccourci d'une action (ex. un mood supprimé).

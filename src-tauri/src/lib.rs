@@ -17,7 +17,8 @@ mod system;
 mod tools;
 mod web;
 
-use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut, ShortcutState};
+use tauri::Manager;
+use tauri_plugin_global_shortcut::ShortcutState;
 
 /// La fenêtre principale est créée ici (et non dans tauri.conf.json) pour
 /// pouvoir accueillir plusieurs webviews : l'interface, plus les pages du
@@ -48,36 +49,32 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Ctrl+Maj+V (Cmd+Maj+V sur macOS) : historique du presse-papiers.
-    #[cfg(target_os = "macos")]
-    let clip_mods = Modifiers::SUPER | Modifiers::SHIFT;
-    #[cfg(not(target_os = "macos"))]
-    let clip_mods = Modifiers::CONTROL | Modifiers::SHIFT;
-    let clip_shortcut = Shortcut::new(Some(clip_mods), Code::KeyV);
-
     tauri::Builder::default()
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_shortcuts([clip_shortcut])
-                .expect("raccourci invalide")
                 .with_handler(move |app, shortcut, event| {
                     if event.state() != ShortcutState::Pressed {
                         return;
                     }
-                    if shortcut == &clip_shortcut {
-                        clipboard::toggle_popup(app);
-                    } else {
-                        match hotkeys::action_for(app, shortcut).as_deref() {
-                            Some("screenshot") => screenshot::hotkey_capture(app),
-                            Some("clip") => media::hotkey_clip(app),
-                            Some("record") => media::hotkey_record(app),
-                            Some(a) if a.starts_with("mood:") => {
-                                use tauri::Emitter;
-                                let _ = app
-                                    .emit("mood-hotkey", a.trim_start_matches("mood:").to_string());
+                    use tauri::Emitter;
+                    match hotkeys::action_for(app, shortcut).as_deref() {
+                        Some("search") => {
+                            // Recherche rapide : l'app passe au premier plan, barre au centre.
+                            if let Some(w) = app.get_window("main") {
+                                let _ = w.unminimize();
+                                let _ = w.show();
+                                let _ = w.set_focus();
                             }
-                            _ => {}
+                            let _ = app.emit("open-search", ());
                         }
+                        Some("clipboard") => clipboard::toggle_popup(app),
+                        Some("screenshot") => screenshot::hotkey_capture(app),
+                        Some("clip") => media::hotkey_clip(app),
+                        Some("record") => media::hotkey_record(app),
+                        Some(a) if a.starts_with("mood:") => {
+                            let _ = app.emit("mood-hotkey", a.trim_start_matches("mood:").to_string());
+                        }
+                        _ => {}
                     }
                 })
                 .build(),
@@ -124,6 +121,7 @@ pub fn run() {
             oauth::oauth_listen,
             hotkeys::hotkey_set,
             hotkeys::hotkey_get_all,
+            hotkeys::hotkey_defaults,
             hotkeys::hotkey_clear,
             mood::mood_monitors,
             mood::mood_windows,
