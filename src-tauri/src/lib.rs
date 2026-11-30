@@ -2,6 +2,7 @@ mod audio;
 mod cleaner;
 mod clipboard;
 mod disk;
+mod fileops;
 mod files;
 mod finder;
 mod hotkeys;
@@ -81,6 +82,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_drag::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -181,6 +183,15 @@ pub fn run() {
             tools::launch_path,
             tools::open_this_pc,
             tools::spotify_launch,
+            fileops::dir_list,
+            fileops::files_paste,
+            fileops::files_trash,
+            fileops::file_rename,
+            fileops::folder_create,
+            fileops::archive_extract,
+            fileops::file_properties,
+            fileops::clipboard_set_files,
+            fileops::clipboard_get_files,
             finder::finder_search,
             finder::finder_status,
             finder::finder_reindex,

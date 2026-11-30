@@ -90,6 +90,7 @@ export type Permission =
   | "devices"
   | "media"
   | "fs.search"
+  | "fs.manage"
   | "audio";
 
 export interface ModuleContext {

@@ -13,6 +13,9 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 - **Audio output** module: switch the computer's sound between headset, speakers or any output in one click (Windows, Linux; macOS with SwitchAudioSource).
 - New setup steps: **app volume** (e.g. Spotify at 10 %, applied as soon as the app plays sound), **audio output**, **Spotify playlist** (with an optional volume).
 - Centered search palette (Ctrl+K) like FX Console, and every shortcut can be changed in Customize → Keyboard shortcuts, including global ones (quick search, clipboard, capture, clip, record).
+- **My files** is now a real file browser: recent files and folders in a Windows-like icon grid (small, medium, large or detailed list), photo and video previews, a built-in viewer (← →), right-click menu (open, location, cut, copy, paste, copy path, extract, rename, delete to the Recycle Bin, properties), Ctrl+C / X / V, Delete, F2, drag files out to other apps and drop files into the open folder. Copy / paste works with Windows Explorer too.
+- Archives: .zip extracted natively; .rar / .7z with 7-Zip if installed, otherwise Windows' built-in tar.
+- Windows recent files now point to the real files instead of their shortcuts.
 - Customize: "Apps in the bar" highlighted at the top, with the same line icons as the bar and a live preview.
 
 ## [0.8.0]

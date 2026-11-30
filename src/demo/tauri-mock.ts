@@ -72,8 +72,11 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     { id: "pictures", label: "Images", path: "C:\\Users\\Demo\\Pictures" }, { id: "videos", label: "Vidéos", path: "C:\\Users\\Demo\\Videos" },
   ],
   recent_files: () => ["Devis client.pdf", "Budget 2026.xlsx", "Montage vlog.mp4", "Notes réunion.docx", "Logo final.png", "Sauvegarde.zip"]
-    .map((n, i) => ({ name: n.replace(/\.\w+$/, ""), path: `C:\\Users\\Demo\\Documents\\${n}`, modified: now() - i * 5400, size: 1e6 })),
+    .map((n, i) => ({ name: n, path: `C:\\Users\\Demo\\Documents\\${n}`, modified: now() - i * 5400, size: 1e6, dir: false })),
   list_images: () => [],
+  dir_list: (a) => DEMO_FILES.filter((p) => p.toLowerCase().startsWith(String(a.path).toLowerCase() + "\\") && !p.slice(String(a.path).length + 1).includes("\\"))
+    .map((p, i) => ({ name: p.split("\\").pop(), path: p, dir: !/\.\w+$/.test(p), size: 1_200_000 + i * 50_000, modified: now() - i * 3600 })),
+  clipboard_get_files: () => ({ paths: [], cut: false }),
   finder_search: (a) => {
     const q = String(a.query ?? "").toLowerCase().split(/\s+/).filter((w) => w && !w.includes(":"));
     const hits = DEMO_FILES.filter((p) => q.every((w) => p.toLowerCase().split("\\").pop()!.includes(w)));
@@ -136,7 +139,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
 };
 
 /** Commandes qui n'ont pas de sens hors du PC. */
-const DESKTOP = /^(ytdlp_download|record_start|record_stop|clips_|clip_save|video_|image_|tool_install|mood_run|hotkey_set|hotkey_clear|wallpaper_import|job_cancel|drivers_|startup_|power_|open_windows_settings|phone_mirror|phone_connect|web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_this_pc|spotify_launch|reveal_path|finder_reindex|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
+const DESKTOP = /^(ytdlp_download|record_start|record_stop|clips_|clip_save|video_|image_|tool_install|mood_run|hotkey_set|hotkey_clear|wallpaper_import|job_cancel|drivers_|startup_|power_|open_windows_settings|phone_mirror|phone_connect|web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_this_pc|files_paste|files_trash|file_rename|folder_create|archive_extract|file_properties|clipboard_set_files|plugin:drag|spotify_launch|reveal_path|finder_reindex|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
 
 let cb = 1;
 (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {

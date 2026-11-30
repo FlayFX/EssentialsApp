@@ -19,6 +19,8 @@ pub struct FileEntry {
     /// Secondes depuis l'époque Unix.
     modified: u64,
     size: u64,
+    /// Vrai pour un dossier (les récents de Windows en contiennent).
+    dir: bool,
 }
 
 fn modified_secs(meta: &fs::Metadata) -> u64 {
@@ -71,6 +73,54 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Cible d'un raccourci Windows (.lnk), d'après le format [MS-SHLLINK] :
+/// en-tête, liste d'identifiants (ignorée), puis LinkInfo avec le chemin local.
+pub fn lnk_target(bytes: &[u8]) -> Option<PathBuf> {
+    let u32_at = |o: usize| bytes.get(o..o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let u16_at = |o: usize| bytes.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    if u32_at(0)? != 0x4C {
+        return None;
+    }
+    let flags = u32_at(0x14)?;
+    let mut off = 0x4C;
+    if flags & 1 != 0 {
+        off += 2 + u16_at(off)? as usize;
+    }
+    if flags & 2 == 0 {
+        return None;
+    }
+    let info = off;
+    let header = u32_at(info + 4)? as usize;
+    let info_flags = u32_at(info + 8)?;
+    if info_flags & 1 == 0 {
+        return None;
+    }
+    let wide = |o: usize| -> Option<String> {
+        let mut v = Vec::new();
+        let mut i = o;
+        loop {
+            let c = u16_at(i)?;
+            if c == 0 {
+                break;
+            }
+            v.push(c);
+            i += 2;
+        }
+        Some(String::from_utf16_lossy(&v))
+    };
+    let narrow = |o: usize| -> Option<String> {
+        let end = bytes[o..].iter().position(|&b| b == 0)? + o;
+        Some(bytes[o..end].iter().map(|&b| b as char).collect())
+    };
+    let (base, suffix) = if header >= 0x24 {
+        (wide(info + u32_at(info + 0x1C)? as usize)?, wide(info + u32_at(info + 0x20)? as usize).unwrap_or_default())
+    } else {
+        (narrow(info + u32_at(info + 0x10)? as usize)?, narrow(info + u32_at(info + 0x18)? as usize).unwrap_or_default())
+    };
+    let full = if suffix.is_empty() { base } else { format!("{}{}", base.trim_end_matches('\\'), format!("\\{suffix}")) };
+    (!full.is_empty()).then(|| PathBuf::from(full))
+}
+
 fn recent_paths() -> Vec<PathBuf> {
     #[cfg(windows)]
     {
@@ -78,11 +128,13 @@ fn recent_paths() -> Vec<PathBuf> {
         let Some(dir) = dirs::data_dir().map(|d| d.join("Microsoft/Windows/Recent")) else {
             return Vec::new();
         };
+        // On suit chaque raccourci jusqu'au vrai fichier (aperçus, clic droit…).
         return fs::read_dir(dir)
             .map(|it| {
                 it.flatten()
                     .map(|e| e.path())
                     .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")))
+                    .map(|p| fs::read(&p).ok().and_then(|b| lnk_target(&b)).filter(|t| t.exists()).unwrap_or(p))
                     .collect()
             })
             .unwrap_or_default();
@@ -116,12 +168,14 @@ pub fn recent_files(limit: Option<usize>) -> Vec<FileEntry> {
             if meta.is_dir() && !cfg!(windows) {
                 return None;
             }
-            let name = p.file_stem()?.to_string_lossy().into_owned();
+            let is_lnk = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"));
+            let name = if is_lnk { p.file_stem()?.to_string_lossy().into_owned() } else { p.file_name()?.to_string_lossy().into_owned() };
             Some(FileEntry {
                 name,
                 path: p.to_string_lossy().into_owned(),
                 modified: modified_secs(&meta),
                 size: meta.len(),
+                dir: meta.is_dir(),
             })
         })
         .collect();
@@ -166,6 +220,7 @@ pub async fn list_images(dir: String, limit: Option<usize>) -> Result<Vec<FileEn
                         path: p.to_string_lossy().into_owned(),
                         modified: modified_secs(&meta),
                         size: meta.len(),
+                        dir: false,
                     });
                 }
             }
@@ -278,4 +333,26 @@ pub fn image_save(path: String, data_url: String) -> Result<(), String> {
         .decode(b64)
         .map_err(|e| e.to_string())?;
     fs::write(&p, bytes).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod lnk_tests {
+    #[test]
+    fn reads_local_path() {
+        // En-tête minimal : drapeau HasLinkInfo, puis LinkInfo « ANSI ».
+        let mut b = vec![0u8; 0x4C];
+        b[0] = 0x4C;
+        b[0x14] = 2;
+        let path = b"C:\\Users\\Demo\\photo.png\0";
+        let info_header = 0x1Cu32;
+        let base_off = info_header;
+        let suffix_off = base_off + path.len() as u32;
+        let size = suffix_off + 1;
+        for v in [size, info_header, 1, 0, base_off, 0, suffix_off] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        b.extend_from_slice(path);
+        b.push(0);
+        assert_eq!(super::lnk_target(&b).unwrap().to_string_lossy(), "C:\\Users\\Demo\\photo.png");
+    }
 }
