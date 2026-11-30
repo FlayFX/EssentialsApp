@@ -32,7 +32,7 @@ let behind = 0;
 export const hasDevUpdate = () => behind > 0;
 const setBehind = (n: number) => {
   behind = n;
-  document.querySelector('[data-route="settings"]')?.classList.toggle("has-update", n > 0);
+  document.querySelector('[data-route="customize"]')?.classList.toggle("has-update", n > 0);
 };
 
 /** Récupère les nouveautés (git pull) et explique ce qui va se passer. */
@@ -68,10 +68,19 @@ export function watchDevUpdates(): void {
   setInterval(check, 30 * 60 * 1000);
 }
 
-export function renderSettings(page: HTMLElement): Cleanup {
+/** Dernier état connu des nouveautés : affiché tout de suite, rafraîchi ensuite. */
+let lastDev: DevStatus | null = null;
+
+/**
+ * Réglages « système », affichés dans l'onglet Système de Personnaliser.
+ * Les réponses lentes (git, index…) peuvent arriver après qu'on a changé de
+ * page : on n'écrit alors plus rien (plus d'erreurs ni de page qui se fige).
+ */
+export function renderSettings(page: HTMLElement, withHeader = true): Cleanup {
   const s = getSettings();
+  let alive = true;
   page.innerHTML =
-    pageHeader("Paramètres", "Mises à jour, démarrage, raccourcis et comptes") +
+    (withHeader ? pageHeader("Paramètres", "Mises à jour, démarrage, raccourcis et comptes") : "") +
     `<div class="settings">
       <section class="panel settings-wide" id="dev" hidden>
         <div class="dev-head"><div><h2>Nouveautés du code</h2>
@@ -79,7 +88,7 @@ export function renderSettings(page: HTMLElement): Cleanup {
           <div class="row"><button class="btn secondary" id="shortcut">Raccourci sur le Bureau</button><button class="btn" id="pull">⟳ Récupérer les nouveautés</button></div></div>
         <div id="dev-info" class="sub">Vérification…</div>
         <ul id="dev-changes" class="dev-changes"></ul>
-        <label class="check"><input type="checkbox" id="dev-check" ${s.devCheck ? "checked" : ""} /> Vérifier toutes les 30 minutes (un point apparaît sur Paramètres)</label>
+        <label class="check"><input type="checkbox" id="dev-check" ${s.devCheck ? "checked" : ""} /> Vérifier toutes les 30 minutes (un point apparaît sur Personnaliser)</label>
         <label class="check"><input type="checkbox" id="dev-auto" ${s.devAutoPull ? "checked" : ""} /> Récupérer les nouveautés automatiquement</label>
       </section>
 
@@ -91,7 +100,7 @@ export function renderSettings(page: HTMLElement): Cleanup {
 
       <section class="panel"><h2>Démarrage</h2>
         <label class="check"><input type="checkbox" id="autostart" /> Lancer EssentialsApp au démarrage de l'ordinateur</label>
-        <p class="sub">La page ouverte au lancement se choisit dans Personnaliser.</p>
+        <p class="sub">La page ouverte au lancement se choisit dans l'onglet « Accueil et Bureaux ».</p>
       </section>
 
       <section class="panel"><h2>Recherche de fichiers</h2>
@@ -118,12 +127,12 @@ export function renderSettings(page: HTMLElement): Cleanup {
         <div class="row"><button class="chip" id="gh">Code sur GitHub</button><button class="chip" id="issue">Signaler un problème</button></div>
       </section>
     </div>`;
-  const $ = <T extends HTMLElement = HTMLElement>(id: string) => page.querySelector<T>(`#${id}`)!;
+  const root = page.querySelector<HTMLElement>(".settings")!;
+  const $ = <T extends HTMLElement = HTMLElement>(id: string): T =>
+    (alive && root.isConnected ? root.querySelector<T>(`#${id}`) : null) ?? (document.createElement("div") as unknown as T);
 
   // --- Nouveautés du code
-  const drawDev = async () => {
-    const st = await invoke<DevStatus>("dev_status").catch(() => null);
-    if (!st?.available) return;
+  const showDev = (st: DevStatus) => {
     $("dev").hidden = false;
     devMode();
     $("dev-info").innerHTML = st.behind
@@ -132,6 +141,13 @@ export function renderSettings(page: HTMLElement): Cleanup {
     $("dev-changes").innerHTML = st.changes.map((c) => `<li>${esc(c)}</li>`).join("");
     if (st.dirty) $("dev-info").innerHTML += `<br><span class="error">Des fichiers du projet ont été modifiés à la main : la mise à jour pourrait être refusée.</span>`;
     setBehind(st.behind);
+  };
+  const drawDev = async () => {
+    if (lastDev?.available) showDev(lastDev);
+    const st = await invoke<DevStatus>("dev_status").catch(() => null);
+    if (!st?.available || !alive) return;
+    lastDev = st;
+    showDev(st);
   };
   // Mode code source : le lancement au démarrage passe par le même lanceur
   // que le raccourci du Bureau (l'app seule ne marche pas sans « tauri dev »).
@@ -209,7 +225,8 @@ export function renderSettings(page: HTMLElement): Cleanup {
     $("keys-app").innerHTML = APP_SHORTCUTS.map((k) => keyRow(k.label, appShortcut(k.id), `data-app="${k.id}"`)).join("");
     const [current, defaults] = await Promise.all([globalShortcuts(), globalDefaults()]);
     $("keys-global").innerHTML = GLOBAL_SHORTCUTS.map((k) => keyRow(k.label, current[k.id] ?? "", `data-global="${k.id}"`)).join("");
-    page.querySelectorAll<HTMLElement>(".key-row [data-change]").forEach((b) => {
+    if (!alive) return;
+    root.querySelectorAll<HTMLElement>(".key-row [data-change]").forEach((b) => {
       b.onclick = async () => {
         const combo = await captureCombo(b.closest(".key-row")!.querySelector("span")!.textContent!);
         if (!combo) return;
@@ -222,7 +239,7 @@ export function renderSettings(page: HTMLElement): Cleanup {
         drawShortcuts();
       };
     });
-    page.querySelectorAll<HTMLElement>(".key-row [data-reset]").forEach((b) => {
+    root.querySelectorAll<HTMLElement>(".key-row [data-reset]").forEach((b) => {
       b.onclick = async () => {
         if (b.dataset.app) setAppShortcut(b.dataset.app, null);
         else if (defaults[b.dataset.global!]) await setGlobalShortcut(b.dataset.global!, defaults[b.dataset.global!]);
@@ -235,4 +252,5 @@ export function renderSettings(page: HTMLElement): Cleanup {
   // --- À propos
   $("gh").onclick = () => invoke("open_url", { url: "https://github.com/FlayFX/EssentialsApp" }).catch(fail);
   $("issue").onclick = () => invoke("open_url", { url: "https://github.com/FlayFX/EssentialsApp/issues/new/choose" }).catch(fail);
+  return () => void (alive = false);
 }

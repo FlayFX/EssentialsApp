@@ -8,7 +8,7 @@ export default defineConfig(() => ({
   // Deux pages : l'app principale et la fenêtre transparente d'overlay de jeu.
   build: {
     rollupOptions: {
-      input: { main: "index.html", overlay: "overlay.html", clipboard: "clipboard.html", quicksearch: "quicksearch.html", capture: "capture.html" },
+      input: { main: "index.html", overlay: "overlay.html", clipboard: "clipboard.html", quicksearch: "quicksearch.html", layer: "layer.html", capture: "capture.html" },
     },
   },
 

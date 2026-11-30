@@ -1,6 +1,7 @@
 mod audio;
 mod cleaner;
 mod clipboard;
+mod desktop_layer;
 mod devupdate;
 mod disk;
 mod fileops;
@@ -52,6 +53,21 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "linux")]
     web::linux::setup(&_main);
     Ok(())
+}
+
+/// Ouvre l'app (depuis l'Accueil du Bureau Windows) : la fenêtre est recréée
+/// si elle avait été fermée ; la page voulue est gardée par l'interface.
+#[tauri::command]
+fn open_main(app: tauri::AppHandle, route: String) -> Result<(), String> {
+    use tauri::{Emitter, Manager};
+    if let Some(w) = app.get_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        let _ = app.emit_to("main", "navigate-to", route);
+        return Ok(());
+    }
+    create_main_window(&app).map_err(|e| e.to_string())
 }
 
 /// Effet « verre » de la fenêtre : "mica", "acrylic", "blur" ou "none".
@@ -219,7 +235,14 @@ pub fn run() {
             devupdate::dev_launcher,
             devupdate::dev_launcher_status,
             finder::finder_search,
+            desktop_layer::desktop_layer_show,
+            desktop_layer::desktop_layer_hide,
+            desktop_layer::desktop_layer_visible,
+            desktop_layer::desktop_layer_cursor,
+            desktop_layer::desktop_layer_passthrough,
+            desktop_layer::desktop_layer_front,
             set_glass,
+            open_main,
             hwmon::system_details,
             quicksearch::quicksearch_hide,
             quicksearch::quicksearch_navigate,

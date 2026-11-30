@@ -5,6 +5,8 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 ## [Non publié]
 
 ### Ajouté
+- Accueil sur le Bureau Windows : l'app transparente posée sur le fond d'écran, sous les fenêtres, modules utilisables, clics sur le vide pour Windows, petite barre pour passer de l'Accueil à un Bureau, rechercher ou ouvrir l'app.
+- Personnaliser regroupe tout : onglets Barre et apps, Apparence, Accueil et Bureaux, Système (mises à jour, démarrage, index, comptes, raccourcis). Barre configurable à 100 % : boutons fixes, ordre par glisser-déposer, ajout et retrait d'apps.
 - Recherche : « claude ta question » (ou « ? question ») donne une réponse courte de Claude sous la barre, avec un bouton pour la réponse détaillée dans l'app Claude.
 - Connexion du compte Claude (clé API, gardée sur le PC) dans l'app Claude et dans Paramètres → Comptes.
 - Recherche sur le Bureau : le raccourci ouvre la recherche par-dessus les autres fenêtres, mais pas pendant un jeu en plein écran.
@@ -17,6 +19,7 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 - Accueil et Bureaux : menu « Aligner » (centrer l'ensemble, centrer chaque ligne, coller à gauche / à droite / au centre, répartir l'espace, combler les trous), bouton pour centrer un module, ligne du milieu et aimant pendant le déplacement.
 
 ### Modifié
+- Paramètres : plus d'erreurs quand une réponse lente (git, index) arrive après avoir changé de page ; l'état des nouveautés s'affiche tout de suite.
 - Carte Spotify : pochette plus petite, plus de barre de défilement.
 
 ## [0.9.0]

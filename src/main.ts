@@ -20,9 +20,10 @@ import { renderApp } from "./pages/app";
 import { renderBoard, type WidgetItem } from "./pages/board";
 import { renderLibrary } from "./pages/library";
 import { renderCustomize } from "./pages/customize";
-import { hasDevUpdate, renderSettings, watchDevUpdates } from "./pages/settings";
+import { hasDevUpdate, watchDevUpdates } from "./pages/settings";
 import { renderThemes } from "./pages/themes";
 import { renderAllApps } from "./pages/allapps";
+import { HOME_DEFAULTS } from "./core/defaults";
 import { bindDeskTabs, boardId, deskTabs, getDesks, lastDesk, rememberDesk } from "./pages/desks";
 
 applyTheme(currentTheme());
@@ -41,15 +42,7 @@ const navBottom = document.getElementById("nav-bottom")!;
 let route = "home";
 let cleanup: (() => void) | null = null;
 
-const HOME_DEFAULTS: Omit<WidgetItem, "id">[] = [
-  { module: "mood-launcher", x: 0, y: 0, w: 12, h: 3 },
-  { module: "spotify-player", x: 6, y: 3, w: 3, h: 5 },
-  { module: "notes", x: 9, y: 3, w: 3, h: 2 },
-  { module: "explorer", x: 0, y: 3, w: 6, h: 3 },
-  { module: "audio-mixer", x: 9, y: 5, w: 3, h: 3 },
-  { module: "spotify-library", x: 0, y: 8, w: 9, h: 3 },
-  { module: "audio-output", x: 9, y: 8, w: 3, h: 3 },
-];
+
 
 /**
  * Mises à jour pour ceux qui avaient déjà l'app : on installe les nouveaux
@@ -143,9 +136,9 @@ function greeting(): string {
 }
 
 function drawNav() {
-  const top = route.startsWith("desk") ? "desk" : route.split(":").slice(0, 2).join(":");
+  const top = route.startsWith("desk") ? "desk" : route === "settings" || route.startsWith("customize") ? "customize" : route.split(":").slice(0, 2).join(":");
   const btn = (id: string, ico: string, label: string) =>
-    `<button data-route="${id}" class="${id === top ? "active" : ""} ${id === "settings" && hasDevUpdate() ? "has-update" : ""}" title="${esc(label)}" aria-label="${esc(label)}"${id === top ? ' aria-current="page"' : ""}>
+    `<button data-route="${id}" class="${id === top ? "active" : ""} ${id === "customize" && hasDevUpdate() ? "has-update" : ""}" title="${esc(label)}" aria-label="${esc(label)}"${id === top ? ' aria-current="page"' : ""}>
       <span class="icon">${ico}</span><span class="label">${esc(label)}</span></button>`;
   // Seules les apps sont dans le menu (celles choisies dans « Personnaliser »).
   const s = getSettings();
@@ -153,10 +146,12 @@ function drawNav() {
     (s.nav.showHome ? btn("home", icon("home"), "Accueil") : "") +
     (s.nav.showDesk ? btn("desk", icon("desk"), "Bureau") : "") +
     `<div class="nav-sep">Apps</div>` +
-    btn("apps", icon("allapps"), "Toutes les apps") +
+    (s.nav.showAllApps ? btn("apps", icon("allapps"), "Toutes les apps") : "") +
     navApps(installedApps(), s).map((a) => btn(`app:${a.id}`, icon(a.id, 20, esc(a.icon)), a.name)).join("");
   navBottom.innerHTML =
-    btn("library", icon("library"), "Bibliothèque") + btn("themes", icon("themes"), "Thèmes") + btn("customize", icon("customize"), "Personnaliser") + btn("settings", icon("settings"), "Paramètres");
+    (s.nav.showLibrary ? btn("library", icon("library"), "Bibliothèque") : "") +
+    (s.nav.showThemes ? btn("themes", icon("themes"), "Thèmes") : "") +
+    btn("customize", icon("settings"), "Personnaliser");
   document.querySelectorAll<HTMLElement>(".sidebar [data-route]").forEach((b) => (b.onclick = () => navigate(b.dataset.route!)));
 }
 
@@ -180,10 +175,10 @@ async function navigate(to: string) {
         result = renderThemes(page);
         break;
       case "customize":
-        result = renderCustomize(page);
+        result = renderCustomize(page, id);
         break;
       case "settings":
-        result = renderSettings(page);
+        result = renderCustomize(page, "systeme");
         break;
       case "apps":
         result = renderAllApps(page, navigate);
@@ -283,6 +278,11 @@ if (startupMoods.length) setTimeout(async () => {
 }, 2500);
 
 // Page de démarrage choisie par l'utilisateur (si elle existe encore).
-const start = getSettings().startPage;
+const pending = load<string>("layer.openRoute", "");
+if (pending) save("layer.openRoute", "");
+const start = pending || getSettings().startPage;
 const [k, id] = start.split(":");
 navigate(k === "app" && !installedApps().some((a) => a.id === id) ? "home" : start || "home");
+
+// Accueil sur le Bureau Windows : remis en place au lancement s'il était activé.
+if (load<boolean>("layer.enabled", false)) invoke("desktop_layer_show").catch(() => {});

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EssentialsApp — Bureau</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/layer.ts"></script>
+  </head>
+  <body class="layer">
+    <div class="layer-bar" role="toolbar" aria-label="EssentialsApp sur le Bureau">
+      <span class="brand-dot" id="layer-logo"></span>
+      <nav class="layer-tabs" id="layer-tabs" aria-label="Choisir l'espace affiché"></nav>
+      <button class="layer-btn" id="layer-search" title="Rechercher (et demander à Claude)" aria-label="Rechercher"></button>
+      <button class="layer-btn" id="layer-open" title="Ouvrir l'app" aria-label="Ouvrir l'app"></button>
+      <button class="layer-btn" id="layer-hide" title="Retirer du Bureau" aria-label="Retirer du Bureau"></button>
+    </div>
+    <main id="layer-page"></main>
+  </body>
+</html>

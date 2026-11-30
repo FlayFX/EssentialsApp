@@ -1339,3 +1339,46 @@ body.glass:not(.has-wall-desk) #page.desk {
 .brand-dot, body.nav-float .brand-dot { width: 24px; height: 24px; border-radius: 0; background: none; display: grid; place-items: center; color: var(--bar-text, var(--text)); }
 body.nav-float .brand-dot { width: 22px; height: 22px; }
 .brand-logo { width: 100%; height: 100%; display: block; }
+
+/* ---------- Accueil sur le Bureau Windows (fenêtre transparente) ---------- */
+html:has(body.layer), body.layer { background: transparent !important; }
+body.layer { flex-direction: column; }
+body.layer::before, body.layer::after { display: none !important; }
+.layer-bar { align-self: center; margin-top: 10px; display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--bar, var(--surface)) 82%, transparent); color: var(--bar-text, var(--text)); backdrop-filter: blur(14px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); opacity: 0.55; transition: opacity 0.2s; z-index: 10; }
+.layer-bar:hover, .layer-bar:focus-within { opacity: 1; }
+.layer-tabs { display: flex; gap: 4px; }
+.layer-tab, .layer-btn { height: 32px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: inherit; font: 600 13px var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.layer-tab:hover, .layer-btn:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.layer-tab.on { background: var(--accent); color: var(--accent-text, #fff); }
+.layer-btn#layer-search, .layer-btn#layer-hide { width: 32px; padding: 0; justify-content: center; }
+.layer-btn#layer-hide { font-size: 18px; }
+#layer-page { flex: 1; overflow-y: auto; padding: 8px 20px 20px; min-height: 0; }
+#layer-page.home, #layer-page.desk { background: transparent !important; }
+/* La barre d'outils de la grille n'apparaît qu'au survol. */
+body.layer .board-toolbar { opacity: 0; transition: opacity 0.2s; }
+body.layer .board-toolbar:hover, body.layer .board.editing .board-toolbar { opacity: 1; }
+body.layer .board-title:empty { display: none; }
+
+/* ---------- Personnaliser : onglets et barre configurable ---------- */
+.cz-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; position: sticky; top: -24px; z-index: 5; padding: 8px 0; background: linear-gradient(var(--bg) 70%, transparent); }
+.cz-tab { height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font: 600 14px var(--font); cursor: pointer; }
+.cz-tab:hover { color: var(--text); }
+.cz-tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text, #fff); }
+.cz-sub { font-size: 14px; margin: 16px 0 8px; }
+.nav-fixed, .nav-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.nav-chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font: 600 13px var(--font); cursor: pointer; }
+.nav-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.nav-chip.on { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+.nav-chip.locked { cursor: default; opacity: 0.8; }
+.nav-chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nav-chip.add b { color: var(--accent); }
+.nav-chip.add:hover { border-color: var(--accent); color: var(--text); }
+.nav-grip { cursor: grab; color: var(--muted); letter-spacing: -2px; padding: 0 4px; user-select: none; }
+.nav-app.dragging { opacity: 0.4; }
+.nav-app.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.cz-system .settings { margin-top: 0; }
+.nav-apps-panel .nav-apps { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.nav-apps-panel .nav-app-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.nav-apps-panel .nav-app-main .grow { min-width: 60px; }

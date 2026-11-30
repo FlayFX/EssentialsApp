@@ -23,6 +23,10 @@ export interface UiSettings {
     showHome: boolean;
     showDesk: boolean;
     showSectionTitle: boolean;
+    /** Boutons fixes de la barre. */
+    showAllApps: boolean;
+    showLibrary: boolean;
+    showThemes: boolean;
   };
   /** Espacement général de l'interface. */
   density: "compact" | "normal" | "comfortable";
@@ -69,7 +73,7 @@ export interface UiSettings {
 }
 
 export const DEFAULT_SETTINGS: UiSettings = {
-  nav: { position: "float", style: "full", size: 1, order: [], hidden: [], showHome: true, showDesk: true, showSectionTitle: true },
+  nav: { position: "float", style: "full", size: 1, order: [], hidden: [], showHome: true, showDesk: true, showSectionTitle: true, showAllApps: true, showLibrary: true, showThemes: true },
   density: "normal",
   glass: { mode: "off", opacity: 0.55, panels: 0.8 },
   fontScale: 1,

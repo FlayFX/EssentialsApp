@@ -56,6 +56,15 @@ export function mountWebPane(
   opts: { id: string; url: string; mobile?: boolean },
 ): WebPane {
   const id = opts.id.replace(/[^a-zA-Z0-9-]/g, "-").slice(0, 40);
+  // Sur le Bureau Windows (fenêtre transparente), les pages web ne peuvent
+  // pas s'afficher : un bouton les ouvre dans l'app.
+  if (document.body.classList.contains("layer")) {
+    el.classList.add("webpane");
+    el.innerHTML = `<button class="btn secondary small">Ouvrir dans l'app ↗</button>`;
+    el.querySelector("button")!.onclick = () => ctx.openModule(ctx.moduleId);
+    const noop = async () => {};
+    return { id, navigate: noop, reload: noop, back: noop, currentUrl: async () => opts.url, setZoom: noop, detach: () => {} };
+  }
   let url = opts.url;
   let shown = false;
   let last = "";

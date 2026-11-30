@@ -19,7 +19,7 @@ import { listen } from "@tauri-apps/api/event";
 import { appShortcut, pretty } from "../core/shortcuts";
 import { appModuleIds, getModule, installedApps, installedModules, openModule, ALL_APPS, ALL_MODULES, isAppInstalled, isModuleInstalled } from "../core/registry";
 import { icon } from "../core/icons";
-import { load } from "../core/storage";
+import { load, save } from "../core/storage";
 import { allThemes, setCurrentTheme } from "../core/themes";
 import { updateSettings } from "../core/settings";
 import { esc, fmtBytes, toast } from "../core/ui";
@@ -93,7 +93,8 @@ function appIndex(navigate: (r: string) => void, clips: ClipEntry[]): Item[] {
     { kind: "Page", label: "Bibliothèque", hint: "Installer des apps et des modules", keys: "store installer ajouter", icon: ico("library"), run: () => navigate("library") },
     { kind: "Page", label: "Thèmes", keys: "couleurs apparence", icon: ico("themes"), run: () => navigate("themes") },
     { kind: "Page", label: "Personnaliser", hint: "Barre, taille, couleurs, fonds", keys: "apparence look style", icon: ico("customize"), run: () => navigate("customize") },
-    { kind: "Page", label: "Paramètres", hint: "Mises à jour, démarrage, raccourcis, comptes", keys: "réglages options settings raccourcis", icon: ico("settings"), run: () => navigate("settings") },
+    { kind: "Page", label: "Paramètres", hint: "Personnaliser › Système : mises à jour, démarrage, raccourcis, comptes", keys: "réglages options settings raccourcis", icon: ico("settings"), run: () => navigate("settings") },
+    { kind: "Action", label: "Afficher l'Accueil sur le Bureau Windows", hint: "L'app transparente posée sur le fond d'écran", keys: "bureau windows transparent fond d'écran widgets desktop", icon: ico("desk"), run: () => (save("layer.enabled", true), invoke("desktop_layer_show").then(() => toast("Ton Accueil est sur le Bureau Windows")).catch(fail)) },
   ];
   for (const m of getMoods()) {
     out.push({ kind: "Setup", label: `Lancer ${m.name}`, hint: m.steps.length ? `${m.steps.length} étapes` : "", keys: `setup mood ${m.name}`, icon: ico("mood-auto"), run: () => runMood(m) });
