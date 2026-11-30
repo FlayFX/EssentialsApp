@@ -27,6 +27,12 @@ const mix = {
   ],
 };
 
+let outs = [
+  { id: "1", name: "Casque (Arctis 7)", default: true },
+  { id: "2", name: "Enceintes (Realtek Audio)", default: false },
+  { id: "3", name: "Écran LG (HDMI)", default: false },
+];
+
 let clip = [
   { id: 3, text: "https://github.com/FlayFX/EssentialsApp", at: Date.now() - 60_000, pinned: true },
   { id: 2, text: "Réunion jeudi 14 h : point sur la v0.5", at: Date.now() - 600_000, pinned: false },
@@ -82,6 +88,8 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     mix.apps.forEach((x) => (x.peak = x.key === "system" ? 0 : Math.random() * 0.8));
     return mix;
   },
+  audio_outputs: () => outs,
+  audio_set_output: (a) => ((outs = outs.map((o) => ({ ...o, default: o.id === a.id }))), null),
   audio_set: (a) => {
     const t = a.key === "master" ? mix : mix.apps.find((x) => x.key === a.key);
     if (t && typeof a.volume === "number") t.volume = a.volume;

@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { load, save } from "../core/storage";
 import { toast } from "../core/ui";
 
-export type StepKind = "launch" | "url" | "place" | "minimize_others" | "close" | "wait" | "power" | "page";
+export type StepKind = "launch" | "url" | "place" | "minimize_others" | "close" | "wait" | "power" | "page" | "volume" | "audio_output" | "spotify";
 
 export interface MoodStep {
   kind: StepKind;
@@ -21,6 +21,14 @@ export interface MoodStep {
   seconds?: number;
   guid?: string;
   route?: string;
+  /** Volume : 0 à 100 (étape « volume »). */
+  level?: number;
+  /** Sortie son (étape « audio_output ») : nom ou partie du nom. */
+  name?: string;
+  /** Lien Spotify (spotify:playlist:… ou https://open.spotify.com/…). */
+  uri?: string;
+  /** Volume de Spotify en même temps que la lecture (facultatif). */
+  volume?: number | null;
 }
 
 export interface Mood {
@@ -67,7 +75,16 @@ export const STEP_INFO: Record<StepKind, [string, string]> = {
   wait: ["⏳", "Attendre"],
   power: ["⚡", "Changer le plan d'alimentation"],
   page: ["◈", "Ouvrir une page d'EssentialsApp"],
+  volume: ["🔊", "Régler le volume d'une app"],
+  audio_output: ["🎧", "Changer la sortie son"],
+  spotify: ["🎵", "Lancer une playlist Spotify"],
 };
+
+/** « https://open.spotify.com/playlist/ID?si=… » → « spotify:playlist:ID ». */
+export function spotifyUri(link: string): string {
+  const m = link.trim().match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]+)/);
+  return m ? `spotify:${m[1]}:${m[2]}` : link.trim();
+}
 
 const KEY = "data.moods";
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -92,6 +109,9 @@ export function stepTitle(s: MoodStep): string {
     case "place": return base(s.process);
     case "close": return `Fermer ${base(s.process)}`;
     case "wait": return `Attendre ${s.seconds ?? 2} s`;
+    case "volume": return `${s.process === "master" ? "Volume général" : base(s.process)} à ${s.level ?? 50} %`;
+    case "audio_output": return `Sortie : ${s.name || "?"}`;
+    case "spotify": return s.label || `Spotify${s.volume != null ? ` à ${s.volume} %` : ""}`;
     default: return STEP_INFO[s.kind][1];
   }
 }
@@ -112,6 +132,10 @@ export async function runMood(mood: Mood): Promise<void> {
     args: s.args ?? "",
     process: s.process ?? "",
     wait: s.wait ?? 0,
+    level: s.level ?? 50,
+    name: s.name ?? "",
+    uri: spotifyUri(s.uri ?? ""),
+    volume: s.volume ?? null,
   }));
   const errors: string[] = [];
   const un = await listen<{ run: string; index: number; status: string; message: string }>("mood-step", (e) => {
@@ -162,6 +186,15 @@ export function templates(): Omit<Mood, "id">[] {
         { kind: "launch", label: "Spotify", path: "%APPDATA%\\Spotify\\Spotify.exe", process: "Spotify.exe", monitor: 1, placement: "left" },
         { kind: "launch", label: "Discord", path: "%LOCALAPPDATA%\\Discord\\Update.exe", args: "--processStart Discord.exe", process: "Discord.exe", monitor: 1, placement: "right" },
         { kind: "url", label: "YouTube", url: "https://www.youtube.com" },
+      ],
+    },
+    {
+      name: "Jeu + Spotify à 10 %", icon: "🎧", color: "#f59e0b",
+      steps: [
+        { kind: "audio_output", name: "casque" },
+        { kind: "spotify", label: "Ma playlist de jeu", uri: "", volume: 10 },
+        { kind: "launch", label: "Ton jeu (à choisir)", path: "steam://rungameid/730", process: "cs2.exe", monitor: 0, placement: "none" },
+        { kind: "volume", process: "cs2.exe", level: 80 },
       ],
     },
     {

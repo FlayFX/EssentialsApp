@@ -14,6 +14,7 @@ import {
   getMoods, type Monitor, type Mood, type MoodStep, newMood, PLACEMENTS, runMood, setMoods, STEP_INFO,
   type StepKind, stepTitle, templates, zoneRect,
 } from "../../shared/moods";
+import { api } from "../../shared/spotify";
 
 const ICONS = ["✨", "💼", "🎯", "🎮", "🛋️", "🎧", "📚", "🎬", "🌙", "☀️", "🔥", "🧠", "🏋️", "🍿", "💬", "🚀"];
 const COLORS = ["#4f8cff", "#8b5cf6", "#ec4899", "#ff4655", "#f59e0b", "#10b981", "#06b6d4", "#64748b"];
@@ -66,6 +67,16 @@ function stepFields(s: MoodStep, i: number, monitors: Monitor[]): string {
       return `<div class="row"><select class="input small" data-f="route" data-i="${i}">
         <option value="home">Accueil</option><option value="desk" ${s.route === "desk" ? "selected" : ""}>Bureau</option>
         ${installedApps().map((a) => `<option value="app:${a.id}" ${s.route === `app:${a.id}` ? "selected" : ""}>${esc(a.icon)} ${esc(a.name)}</option>`).join("")}</select></div>`;
+    case "volume":
+      return `<div class="row">${input("process", "App (ex. Spotify.exe) ou « master » pour le volume général")}<button class="chip" data-pickaudio="${i}">Choisir…</button></div>
+        <div class="row"><input type="range" min="0" max="100" step="1" data-f="level" data-i="${i}" value="${s.level ?? 50}" class="grow" /><b>${s.level ?? 50} %</b></div>
+        <p class="sub">Réglé dès que l'app fait du son (jusqu'à 45 s après), sans bloquer les étapes suivantes.</p>`;
+    case "audio_output":
+      return `<div class="row"><select class="input small grow" data-f="name" data-i="${i}" data-outputs><option value="${esc(s.name ?? "")}">${esc(s.name || "Choisir une sortie…")}</option></select></div>`;
+    case "spotify":
+      return `<div class="row">${input("uri", "Lien de la playlist (Partager → Copier le lien)")}<button class="chip" data-pickpl="${i}">Mes playlists…</button></div>
+        <div class="row">${input("label", "Nom affiché (facultatif)")}<label class="check">Volume <input class="input small" type="number" min="0" max="100" data-f="volume" data-i="${i}" value="${s.volume ?? ""}" placeholder="—" style="width:70px" /> %</label></div>
+        <p class="sub">Spotify est ouvert s'il ne l'est pas, puis la lecture démarre (compte Spotify connecté dans l'app).</p>`;
     default:
       return `<p class="sub">Toutes les fenêtres qui ne font pas partie de ce setup (étapes précédentes) seront réduites.</p>`;
   }
@@ -153,9 +164,47 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
       f.onchange = () => {
         const s = mood.steps[Number(f.dataset.i)];
         const k = f.dataset.f as keyof MoodStep;
-        const v = k === "monitor" || k === "seconds" ? Number(f.value) : f.value;
+        const v = k === "monitor" || k === "seconds" || k === "level" ? Number(f.value) : k === "volume" ? (f.value === "" ? null : Number(f.value)) : f.value;
         (s as unknown as Record<string, unknown>)[k] = v;
         draw();
+      };
+    });
+    el.querySelectorAll<HTMLSelectElement>("[data-outputs]").forEach(async (sel) => {
+      const s = mood.steps[Number(sel.dataset.i)];
+      const outs = await ctx.invoke<{ id: string; name: string; default: boolean }[]>("audio_outputs").catch(() => []);
+      if (!outs.length) return;
+      sel.innerHTML = `<option value="">Choisir une sortie…</option>` + outs.map((o) => `<option value="${esc(o.name)}" ${o.name === s.name ? "selected" : ""}>${esc(o.name)}${o.default ? " (actuelle)" : ""}</option>`).join("");
+    });
+    el.querySelectorAll<HTMLElement>("[data-pickaudio]").forEach((b) => {
+      b.onclick = async () => {
+        const mix = await ctx.invoke<{ apps: { key: string; name: string }[] }>("audio_mixer").catch(() => null);
+        const apps = [{ key: "master", name: "Volume général" }, ...(mix?.apps ?? [])];
+        const { el: body, close } = modal("Apps qui font du son", `<p class="sub">Lance l'app (et un son) pour qu'elle apparaisse ici, ou tape son nom à la main.</p>${apps.map((a, j) => `<div class="picker-row" data-a="${j}" style="cursor:pointer"><b>${esc(a.name)}</b><span class="sub">${esc(a.key)}</span></div>`).join("")}`);
+        body.querySelectorAll<HTMLElement>("[data-a]").forEach((r) => {
+          r.onclick = () => {
+            mood.steps[Number(b.dataset.pickaudio)].process = apps[Number(r.dataset.a)].key;
+            close();
+            draw();
+          };
+        });
+      };
+    });
+    el.querySelectorAll<HTMLElement>("[data-pickpl]").forEach((b) => {
+      b.onclick = async () => {
+        const res = await api<{ items: { name: string; uri: string }[] }>("/me/playlists?limit=50").catch(() => null);
+        const list = res?.items ?? [];
+        const { el: body, close } = modal("Mes playlists Spotify", list.length
+          ? list.map((p, j) => `<div class="picker-row" data-p="${j}" style="cursor:pointer"><b>${esc(p.name)}</b></div>`).join("")
+          : `<p class="muted">Connecte Spotify (app Spotify → En écoute) pour choisir une playlist, ou colle son lien.</p>`);
+        body.querySelectorAll<HTMLElement>("[data-p]").forEach((r) => {
+          r.onclick = () => {
+            const st = mood.steps[Number(b.dataset.pickpl)];
+            st.uri = list[Number(r.dataset.p)].uri;
+            if (!st.label) st.label = list[Number(r.dataset.p)].name;
+            close();
+            draw();
+          };
+        });
       };
     });
     el.querySelectorAll<HTMLSelectElement>("[data-power]").forEach((sel) => {
@@ -169,7 +218,7 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
       b.onclick = () => {
         const kind = b.dataset.add as StepKind;
         const primary = monitors.find((m) => m.primary)?.index ?? 0;
-        mood.steps.push({ kind, monitor: primary, placement: kind === "launch" || kind === "place" ? "maximize" : undefined, seconds: kind === "wait" ? 2 : undefined, route: kind === "page" ? "home" : undefined });
+        mood.steps.push({ kind, monitor: primary, placement: kind === "launch" || kind === "place" ? "maximize" : undefined, seconds: kind === "wait" ? 2 : undefined, route: kind === "page" ? "home" : undefined, level: kind === "volume" ? 50 : undefined });
         draw();
       };
     });

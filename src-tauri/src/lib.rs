@@ -187,6 +187,8 @@ pub fn run() {
             finder::reveal_path,
             audio::audio_mixer,
             audio::audio_set,
+            audio::audio_outputs,
+            audio::audio_set_output,
             tools::open_url,
             web::web_open,
             web::web_bounds,

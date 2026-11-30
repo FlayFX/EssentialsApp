@@ -31,6 +31,13 @@ pub struct Mixer {
     per_app: bool,
 }
 
+#[derive(Serialize, Clone, Debug)]
+pub struct Output {
+    id: String,
+    name: String,
+    default: bool,
+}
+
 /// « spotify.exe » → « Spotify ».
 #[allow(dead_code)]
 fn pretty(exe: &str) -> String {
@@ -46,6 +53,7 @@ fn pretty(exe: &str) -> String {
 
 // ------------------------------------------------------------------ Windows
 #[cfg(windows)]
+#[allow(non_snake_case)]
 mod imp {
     use super::{pretty, AppVolume, Mixer};
     use windows::core::Interface;
@@ -146,6 +154,74 @@ mod imp {
                     apps,
                     per_app: true,
                 })
+            }
+        })();
+        r.map_err(|e| e.to_string())
+    }
+
+    /// Interface non documentée de Windows pour changer la sortie par défaut
+    /// (la même qu'utilisent EarTrumpet et SoundSwitch).
+    #[windows::core::interface("f8679f50-850a-41cf-9c72-430f290290c8")]
+    unsafe trait IPolicyConfig: windows::core::IUnknown {
+        fn GetMixFormat(&self, id: windows::core::PCWSTR, f: *mut *mut core::ffi::c_void) -> windows::core::HRESULT;
+        fn GetDeviceFormat(&self, id: windows::core::PCWSTR, d: i32, f: *mut *mut core::ffi::c_void) -> windows::core::HRESULT;
+        fn ResetDeviceFormat(&self, id: windows::core::PCWSTR) -> windows::core::HRESULT;
+        fn SetDeviceFormat(&self, id: windows::core::PCWSTR, a: *mut core::ffi::c_void, b: *mut core::ffi::c_void) -> windows::core::HRESULT;
+        fn GetProcessingPeriod(&self, id: windows::core::PCWSTR, d: i32, a: *mut i64, b: *mut i64) -> windows::core::HRESULT;
+        fn SetProcessingPeriod(&self, id: windows::core::PCWSTR, a: *mut i64) -> windows::core::HRESULT;
+        fn GetShareMode(&self, id: windows::core::PCWSTR, m: *mut core::ffi::c_void) -> windows::core::HRESULT;
+        fn SetShareMode(&self, id: windows::core::PCWSTR, m: *mut core::ffi::c_void) -> windows::core::HRESULT;
+        fn GetPropertyValue(&self, id: windows::core::PCWSTR, k: *const core::ffi::c_void, v: *mut core::ffi::c_void) -> windows::core::HRESULT;
+        fn SetPropertyValue(&self, id: windows::core::PCWSTR, k: *const core::ffi::c_void, v: *mut core::ffi::c_void) -> windows::core::HRESULT;
+        fn SetDefaultEndpoint(&self, id: windows::core::PCWSTR, role: windows::Win32::Media::Audio::ERole) -> windows::core::HRESULT;
+        fn SetEndpointVisibility(&self, id: windows::core::PCWSTR, visible: i32) -> windows::core::HRESULT;
+    }
+    const CPOLICY_CONFIG_CLIENT: windows::core::GUID = windows::core::GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
+
+    fn device_id(dev: &IMMDevice) -> windows::core::Result<String> {
+        unsafe {
+            let p = dev.GetId()?;
+            let s = p.to_string().unwrap_or_default();
+            windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as *const core::ffi::c_void));
+            Ok(s)
+        }
+    }
+
+    pub fn outputs() -> Result<Vec<super::Output>, String> {
+        let r = (|| -> windows::core::Result<Vec<super::Output>> {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+                let default = en.GetDefaultAudioEndpoint(eRender, eConsole).ok().and_then(|d| device_id(&d).ok()).unwrap_or_default();
+                let list = en.EnumAudioEndpoints(eRender, windows::Win32::Media::Audio::DEVICE_STATE_ACTIVE)?;
+                let mut out = Vec::new();
+                for i in 0..list.GetCount()? {
+                    let Ok(dev) = list.Item(i) else { continue };
+                    let Ok(id) = device_id(&dev) else { continue };
+                    let name = dev
+                        .OpenPropertyStore(STGM_READ)
+                        .and_then(|s| s.GetValue(&PKEY_Device_FriendlyName))
+                        .map(|v| v.to_string())
+                        .unwrap_or_else(|_| "Sortie audio".into());
+                    out.push(super::Output { default: id == default, id, name });
+                }
+                Ok(out)
+            }
+        })();
+        r.map_err(|e| e.to_string())
+    }
+
+    pub fn set_output(id: &str) -> Result<(), String> {
+        let r = (|| -> windows::core::Result<()> {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                let pc: IPolicyConfig = CoCreateInstance(&CPOLICY_CONFIG_CLIENT, None, CLSCTX_ALL)?;
+                let wide: Vec<u16> = id.encode_utf16().chain(std::iter::once(0)).collect();
+                let pid = windows::core::PCWSTR(wide.as_ptr());
+                for role in [eConsole, windows::Win32::Media::Audio::eMultimedia, windows::Win32::Media::Audio::eCommunications] {
+                    pc.SetDefaultEndpoint(pid, role).ok()?;
+                }
+                Ok(())
             }
         })();
         r.map_err(|e| e.to_string())
@@ -271,6 +347,32 @@ mod imp {
         Ok(())
     }
 
+    pub fn outputs() -> Result<Vec<super::Output>, String> {
+        let default = pactl(&["get-default-sink"]).map(|s| s.trim().to_string()).unwrap_or_default();
+        let json = pactl(&["-f", "json", "list", "sinks"])?;
+        let list: serde_json::Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+        Ok(list
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|s| {
+                let id = s["name"].as_str()?.to_string();
+                let name = s["description"].as_str().unwrap_or(&id).to_string();
+                Some(super::Output { default: id == default, id, name })
+            })
+            .collect())
+    }
+
+    pub fn set_output(id: &str) -> Result<(), String> {
+        pactl(&["set-default-sink", id])?;
+        // Les sons déjà en cours passent aussi sur la nouvelle sortie.
+        for (input, ..) in inputs().unwrap_or_default() {
+            let _ = pactl(&["move-sink-input", &input.to_string(), id]);
+        }
+        Ok(())
+    }
+
     #[cfg(test)]
     mod tests {
         #[test]
@@ -297,6 +399,24 @@ mod imp {
         Ok(Mixer { device: "Sortie audio".into(), volume, muted, peak: 0.0, apps: vec![], per_app: false })
     }
 
+    /// Sorties via l'outil « SwitchAudioSource » (brew install switchaudio-osx), s'il est installé.
+    pub fn outputs() -> Result<Vec<super::Output>, String> {
+        let list = Command::new("SwitchAudioSource").args(["-a", "-t", "output"]).output()
+            .map_err(|_| "Installe SwitchAudioSource (brew install switchaudio-osx) pour changer de sortie.".to_string())?;
+        let cur = Command::new("SwitchAudioSource").args(["-c", "-t", "output"]).output().map_err(|e| e.to_string())?;
+        let cur = String::from_utf8_lossy(&cur.stdout).trim().to_string();
+        Ok(String::from_utf8_lossy(&list.stdout)
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .map(|n| super::Output { default: n == cur, id: n.clone(), name: n })
+            .collect())
+    }
+
+    pub fn set_output(id: &str) -> Result<(), String> {
+        Command::new("SwitchAudioSource").args(["-t", "output", "-s", id]).output().map(|_| ()).map_err(|e| e.to_string())
+    }
+
     pub fn set(key: &str, volume: Option<f32>, muted: Option<bool>) -> Result<(), String> {
         if key != "master" {
             return Err("macOS ne permet pas de régler le volume app par app.".into());
@@ -314,6 +434,51 @@ mod imp {
 #[tauri::command]
 pub async fn audio_mixer() -> Result<Mixer, String> {
     tauri::async_runtime::spawn_blocking(imp::read).await.map_err(|e| e.to_string())?
+}
+
+/// Les sorties audio (casque, enceintes…), avec celle utilisée par défaut.
+#[tauri::command]
+pub async fn audio_outputs() -> Result<Vec<Output>, String> {
+    tauri::async_runtime::spawn_blocking(imp::outputs).await.map_err(|e| e.to_string())?
+}
+
+/// Choisit la sortie par défaut de l'ordinateur.
+#[tauri::command]
+pub async fn audio_set_output(id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || imp::set_output(&id)).await.map_err(|e| e.to_string())?
+}
+
+/// Pour les setups : règle le volume d'une app dès qu'elle fait du son
+/// (on réessaie pendant `wait` secondes, le temps qu'elle démarre).
+pub fn set_app_volume_waiting(key: &str, volume: f32, wait: u64) -> Result<(), String> {
+    let key = key.to_lowercase();
+    let key = if key.ends_with(".exe") || key == "master" || cfg!(not(windows)) { key } else { format!("{key}.exe") };
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(wait);
+    loop {
+        if key == "master" {
+            return imp::set("master", Some(volume), None);
+        }
+        let found = imp::read().map(|m| m.apps.iter().any(|a| a.key == key)).unwrap_or(false);
+        if found {
+            return imp::set(&key, Some(volume), None);
+        }
+        if std::time::Instant::now() >= until {
+            return Err(format!("{key} ne joue pas de son : volume non réglé."));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(700));
+    }
+}
+
+/// Pour les setups : choisit la sortie dont le nom contient `name` (« casque », « Realtek »…).
+pub fn set_output_by_name(name: &str) -> Result<(), String> {
+    let n = name.to_lowercase();
+    let list = imp::outputs()?;
+    let out = list
+        .iter()
+        .find(|o| o.name.to_lowercase() == n || o.id == name)
+        .or_else(|| list.iter().find(|o| o.name.to_lowercase().contains(&n)))
+        .ok_or_else(|| format!("Sortie audio « {name} » introuvable."))?;
+    imp::set_output(&out.id)
 }
 
 /// `key` = « master » pour le volume général, sinon la clé d'une app.

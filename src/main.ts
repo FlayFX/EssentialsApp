@@ -7,7 +7,8 @@ import { getMoods, runMood } from "./shared/moods";
 import { applySettings, getSettings, navApps, onSettingsChanged } from "./core/settings";
 import { applyTheme, currentTheme } from "./core/themes";
 import type { Cleanup } from "./core/types";
-import { esc } from "./core/ui";
+import { esc, toast } from "./core/ui";
+import { isConnected as isSpotifyConnected, playOn } from "./shared/spotify";
 import { load, save } from "./core/storage";
 import { icon } from "./core/icons";
 import { attachSearch, openSearch } from "./shared/search";
@@ -44,6 +45,7 @@ const HOME_DEFAULTS: Omit<WidgetItem, "id">[] = [
   { module: "explorer", x: 0, y: 2, w: 6, h: 3 },
   { module: "audio-mixer", x: 9, y: 2, w: 3, h: 3 },
   { module: "spotify-library", x: 0, y: 5, w: 9, h: 3 },
+  { module: "audio-output", x: 9, y: 5, w: 3, h: 3 },
 ];
 
 /**
@@ -70,10 +72,12 @@ migrate();
 /** v0.9 : les playlists Spotify (récentes, épinglées, recherche) arrivent sur l'Accueil. */
 if (!load<boolean>("migrations.v090", false)) {
   if (isModuleInstalled("spotify-player") || isAppInstalled("spotify")) installModule("spotify-library");
+  installModule("audio-output");
   const layout = load<WidgetItem[] | null>("board.home.layout", null);
   if (layout && !layout.some((w) => w.module === "spotify-library")) {
     const bottom = layout.reduce((m, w) => Math.max(m, w.y + w.h), 0);
     layout.push({ id: `w${Date.now().toString(36)}s`, module: "spotify-library", x: 0, y: bottom, w: 9, h: 3 });
+    layout.push({ id: `w${Date.now().toString(36)}o`, module: "audio-output", x: 9, y: bottom, w: 3, h: 3 });
     save("board.home.layout", layout);
   }
   save("migrations.v090", true);
@@ -213,6 +217,14 @@ listen<string>("mood-hotkey", (e) => {
   if (mood) runMood(mood);
 });
 listen<string>("mood-page", (e) => navigate(e.payload));
+// Étape « Lancer une playlist Spotify » d'un setup : lecture via l'API (ouvre Spotify si besoin).
+listen<{ uri: string }>("mood-spotify", (e) => {
+  const uri = e.payload.uri;
+  if (!uri) return toast("Setup : aucune playlist Spotify choisie.", true);
+  if (!isSpotifyConnected()) return toast("Setup : connecte Spotify dans l'app Spotify pour lancer la playlist.", true);
+  const ctx = { invoke: (cmd: string, args?: Record<string, unknown>) => invoke(cmd, args), toast } as unknown as Parameters<typeof playOn>[0];
+  playOn(ctx, /:track:/.test(uri) ? { uris: [uri] } : { context_uri: uri });
+});
 for (const m of getMoods()) {
   if (m.hotkey) invoke("hotkey_set", { action: `mood:${m.id}`, accelerator: m.hotkey }).catch(() => {});
 }

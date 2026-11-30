@@ -93,6 +93,24 @@ pub enum Step {
     Page {
         route: String,
     },
+    /// Volume d'une app (ex. « spotify » à 10 %) ou volume général (« master »).
+    /// Réglé dès que l'app fait du son, sans bloquer les étapes suivantes.
+    Volume {
+        process: String,
+        /// De 0 à 100.
+        level: f32,
+    },
+    /// Sortie son de l'ordinateur (nom ou partie du nom : « casque », « enceintes »…).
+    AudioOutput {
+        name: String,
+    },
+    /// Lance une playlist / un album / un titre Spotify (géré par l'interface).
+    Spotify {
+        uri: String,
+        /// Volume de Spotify à appliquer en même temps (facultatif).
+        #[serde(default)]
+        volume: Option<f32>,
+    },
 }
 
 #[derive(Serialize, Clone)]
@@ -523,6 +541,33 @@ pub async fn mood_run(app: AppHandle, run: String, steps: Vec<Step>) -> Result<(
                 Step::Page { route } => {
                     let _ = app.emit("mood-page", route.clone());
                     Ok(String::new())
+                }
+                Step::Volume { process, level } => {
+                    // L'app peut démarrer plus tard (Spotify, jeu…) : on attend en arrière-plan.
+                    let (app2, run2, process, level) = (app.clone(), run.clone(), process.clone(), *level);
+                    std::thread::spawn(move || {
+                        let r = crate::audio::set_app_volume_waiting(&process, (level / 100.0).clamp(0.0, 1.0), 45);
+                        let (status, message) = match r {
+                            Ok(()) => ("ok", format!("Volume à {} %", level.round())),
+                            Err(e) => ("err", e),
+                        };
+                        let _ = app2.emit("mood-step", StepEvent { run: run2, index: i, status: status.into(), message });
+                    });
+                    Ok("En attente du son de l'app…".into())
+                }
+                Step::AudioOutput { name } => crate::audio::set_output_by_name(name).map(|_| "Sortie changée".into()),
+                Step::Spotify { uri, volume } => {
+                    let _ = app.emit("mood-spotify", serde_json::json!({ "uri": uri, "volume": volume }));
+                    if let Some(v) = volume {
+                        let (app2, run2, v) = (app.clone(), run.clone(), *v);
+                        std::thread::spawn(move || {
+                            let key = if cfg!(windows) { "spotify.exe" } else { "spotify" };
+                            if let Err(e) = crate::audio::set_app_volume_waiting(key, (v / 100.0).clamp(0.0, 1.0), 45) {
+                                let _ = app2.emit("mood-step", StepEvent { run: run2, index: i, status: "err".into(), message: e });
+                            }
+                        });
+                    }
+                    Ok("Lecture demandée à Spotify".into())
                 }
             };
             match result {

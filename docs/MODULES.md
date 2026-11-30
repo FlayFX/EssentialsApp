@@ -90,7 +90,7 @@ Un module ne peut appeler une commande native que s'il déclare la permission co
 | `fs.scan` | `disk_scan` |
 | `fs.recent` | `user_folders`, `recent_files` |
 | `fs.search` | `finder_search`, `finder_status`, `finder_reindex`, `reveal_path` |
-| `audio` | `audio_mixer`, `audio_set` |
+| `audio` | `audio_mixer`, `audio_set`, `audio_outputs`, `audio_set_output` |
 | `fs.images` | `list_images` |
 | `fs.dialog` | `read_text_file`, `write_text_file` |
 | `apps.launch` | `launch_path`, `open_url`, `open_this_pc`, `spotify_launch` |

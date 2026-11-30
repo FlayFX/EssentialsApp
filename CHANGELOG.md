@@ -10,6 +10,10 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 - 5 more themes: Rouge, Néon, Violet, Forêt, Sable.
 - Spotify on the Home: open the Spotify app from EssentialsApp, last 3 playlists played, search, pinned playlists. Playing starts Spotify on the PC if no device is active.
 - Option to start EssentialsApp with the computer (Customize → Home and startup).
+- **Audio output** module: switch the computer's sound between headset, speakers or any output in one click (Windows, Linux; macOS with SwitchAudioSource).
+- New setup steps: **app volume** (e.g. Spotify at 10 %, applied as soon as the app plays sound), **audio output**, **Spotify playlist** (with an optional volume).
+- Centered search palette (Ctrl+K) like FX Console, and every shortcut can be changed in Customize → Keyboard shortcuts, including global ones (quick search, clipboard, capture, clip, record).
+- Customize: "Apps in the bar" highlighted at the top, with the same line icons as the bar and a live preview.
 
 ## [0.8.0]
 ### Added

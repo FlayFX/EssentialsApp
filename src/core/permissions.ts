@@ -22,6 +22,8 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   reveal_path: "fs.search",
   audio_mixer: "audio",
   audio_set: "audio",
+  audio_outputs: "audio",
+  audio_set_output: "audio",
   list_images: "fs.images",
   read_text_file: "fs.dialog",
   write_text_file: "fs.dialog",

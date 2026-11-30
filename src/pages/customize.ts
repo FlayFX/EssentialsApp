@@ -7,6 +7,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { checkForUpdates } from "../shared/updater";
+import { icon } from "../core/icons";
 import { APP_SHORTCUTS, GLOBAL_SHORTCUTS, appShortcut, captureCombo, globalDefaults, globalShortcuts, pretty, setAppShortcut, setGlobalShortcut } from "../core/shortcuts";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -82,6 +83,21 @@ export function renderCustomize(page: HTMLElement): Cleanup {
          <button class="btn secondary" id="reset">Tout réinitialiser</button>`) +
       `<section class="panel"><h2>Styles rapides</h2><div class="preset-grid">${PRESETS
         .map((p, i) => `<button class="preset" data-preset="${i}"><b>${p.name}</b><span class="sub">${p.desc}</span></button>`).join("")}</div></section>
+        <section class="panel nav-apps-panel">
+          <div class="nav-apps-head">
+            <div><h2>Apps dans la barre</h2>
+            <p class="sub">Coche les apps à afficher en haut et range-les avec les flèches. Les apps masquées restent installées.</p></div>
+            <div class="nav-preview" aria-label="Aperçu de la barre">${ordered.filter((a) => !s.nav.hidden.includes(a.id)).map((a) => `<span title="${esc(a.name)}">${icon(a.id, 18, esc(a.icon))}</span>`).join("")}</div>
+          </div>
+          <div class="nav-apps">${ordered.map((a, i) => `<div class="nav-app ${s.nav.hidden.includes(a.id) ? "off" : ""}">
+            <label class="nav-app-main"><input type="checkbox" data-show="${a.id}" ${s.nav.hidden.includes(a.id) ? "" : "checked"} />
+            <span class="nav-app-ico">${icon(a.id, 20, esc(a.icon))}</span><span class="grow ellipsis">${esc(a.name)}</span></label>
+            <button class="icon-btn" data-move="${i}" data-dir="-1" ${i === 0 ? "disabled" : ""} title="Monter" aria-label="Monter ${esc(a.name)}">↑</button>
+            <button class="icon-btn" data-move="${i}" data-dir="1" ${i === ordered.length - 1 ? "disabled" : ""} title="Descendre" aria-label="Descendre ${esc(a.name)}">↓</button>
+          </div>`).join("") || `<p class="muted">Aucune app installée.</p>`}</div>
+        </section>
+
+
 
       <div class="customize">
         <section class="panel"><h2>Barre de navigation</h2>
@@ -92,16 +108,6 @@ export function renderCustomize(page: HTMLElement): Cleanup {
           ${field(s, { path: "nav.showHome", label: "Afficher « Accueil »", type: "check" })}
           ${field(s, { path: "nav.showDesk", label: "Afficher « Bureau »", type: "check" })}
           ${field(s, { path: "nav.showSectionTitle", label: "Afficher le titre « Apps »", type: "check" })}
-        </section>
-
-        <section class="panel"><h2>Apps dans la barre</h2>
-          <p class="sub">Coche les apps à afficher et range-les avec les flèches. Les apps masquées restent installées.</p>
-          <div class="nav-apps">${ordered.map((a, i) => `<div class="nav-app ${s.nav.hidden.includes(a.id) ? "off" : ""}">
-            <input type="checkbox" data-show="${a.id}" ${s.nav.hidden.includes(a.id) ? "" : "checked"} />
-            <span class="picker-icon">${esc(a.icon)}</span><span class="grow">${esc(a.name)}</span>
-            <button class="icon-btn" data-move="${i}" data-dir="-1" ${i === 0 ? "disabled" : ""} title="Monter">↑</button>
-            <button class="icon-btn" data-move="${i}" data-dir="1" ${i === ordered.length - 1 ? "disabled" : ""} title="Descendre">↓</button>
-          </div>`).join("") || `<p class="muted">Aucune app installée.</p>`}</div>
         </section>
 
         <section class="panel"><h2>Interface</h2>
