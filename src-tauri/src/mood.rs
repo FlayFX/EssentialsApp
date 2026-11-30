@@ -1,0 +1,538 @@
+//! Mood Auto : des scénarios en un clic, comme les Raccourcis d'iOS.
+//! Un mood enchaîne des étapes : lancer une app ou un jeu, ouvrir un site,
+//! placer chaque fenêtre sur un écran et une zone précis, réduire ou fermer
+//! le reste, attendre, changer de plan d'alimentation…
+//!
+//! Le placement des fenêtres utilise l'API Windows. Sur macOS / Linux les
+//! apps sont lancées mais pas déplacées.
+
+use serde::{Deserialize, Serialize};
+use std::process::Command;
+use std::time::Duration;
+#[cfg(windows)]
+use std::time::Instant;
+use tauri::{AppHandle, Emitter};
+
+#[derive(Serialize)]
+pub struct MonitorInfo {
+    index: usize,
+    name: String,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    primary: bool,
+}
+
+/// Écrans branchés, dans l'ordre du système (positions en pixels réels).
+#[tauri::command]
+pub fn mood_monitors(app: AppHandle) -> Vec<MonitorInfo> {
+    let primary = app.primary_monitor().ok().flatten().map(|m| *m.position());
+    app.available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .enumerate()
+        .map(|(i, m)| MonitorInfo {
+            index: i,
+            name: m
+                .name()
+                .cloned()
+                .unwrap_or_else(|| format!("Écran {}", i + 1)),
+            x: m.position().x,
+            y: m.position().y,
+            width: m.size().width,
+            height: m.size().height,
+            primary: Some(*m.position()) == primary,
+        })
+        .collect()
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Step {
+    /// Lance un programme, un raccourci .lnk, un jeu (steam://…) ou un fichier.
+    Launch {
+        path: String,
+        #[serde(default)]
+        args: String,
+        /// Nom du processus dont la fenêtre doit être placée (ex. Discord.exe).
+        #[serde(default)]
+        process: String,
+        monitor: Option<usize>,
+        /// maximize, left, right, top, bottom, top-left, top-right, bottom-left, bottom-right, center, none.
+        #[serde(default)]
+        placement: String,
+        /// Temps maximum pour voir la fenêtre apparaître.
+        #[serde(default)]
+        wait: u64,
+    },
+    /// Ouvre un site dans le navigateur par défaut.
+    Url {
+        url: String,
+    },
+    /// Place une fenêtre déjà ouverte.
+    Place {
+        process: String,
+        monitor: Option<usize>,
+        placement: String,
+    },
+    /// Réduit toutes les fenêtres qui ne font pas partie du mood.
+    MinimizeOthers,
+    /// Ferme une application (demande polie, comme un clic sur la croix).
+    Close {
+        process: String,
+    },
+    Wait {
+        seconds: f64,
+    },
+    /// Plan d'alimentation Windows (GUID).
+    Power {
+        guid: String,
+    },
+    /// Ouvre une page d'EssentialsApp (géré par l'interface).
+    Page {
+        route: String,
+    },
+}
+
+#[derive(Serialize, Clone)]
+struct StepEvent {
+    run: String,
+    index: usize,
+    status: String,
+    message: String,
+}
+
+/// Remplace %VARIABLE% (Windows) et ~ par leurs valeurs.
+fn expand(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(start) = rest.find('%') {
+        let Some(len) = rest[start + 1..].find('%') else {
+            break;
+        };
+        let name = &rest[start + 1..start + 1 + len];
+        out.push_str(&rest[..start]);
+        match std::env::var(name) {
+            Ok(v) if !name.is_empty() => out.push_str(&v),
+            _ => out.push_str(&rest[start..start + len + 2]),
+        }
+        rest = &rest[start + len + 2..];
+    }
+    out.push_str(rest);
+    if let Some(r) = out.strip_prefix("~") {
+        if let Some(h) = dirs::home_dir() {
+            return format!("{}{r}", h.to_string_lossy());
+        }
+    }
+    out
+}
+
+/// Découpe les arguments en respectant les guillemets.
+fn split_args(s: &str) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut cur = String::new();
+    let mut quoted = false;
+    for c in s.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            ' ' if !quoted => {
+                if !cur.is_empty() {
+                    args.push(std::mem::take(&mut cur));
+                }
+            }
+            _ => cur.push(c),
+        }
+    }
+    if !cur.is_empty() {
+        args.push(cur);
+    }
+    args
+}
+
+fn launch(path: &str, args: &str) -> Result<(), String> {
+    let path = expand(path.trim());
+    if path.is_empty() {
+        return Err("Aucun programme indiqué".into());
+    }
+    let is_exe = path.to_lowercase().ends_with(".exe")
+        || (!cfg!(windows) && std::path::Path::new(&path).is_file());
+    if is_exe {
+        Command::new(&path)
+            .args(split_args(&expand(args)))
+            .current_dir(
+                std::path::Path::new(&path)
+                    .parent()
+                    .unwrap_or(std::path::Path::new(".")),
+            )
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Impossible de lancer {path} : {e}"))
+    } else {
+        // Raccourcis, liens steam://, epic://, fichiers… : ouverts comme un double-clic.
+        tauri_plugin_opener::open_path(&path, None::<&str>)
+            .or_else(|_| tauri_plugin_opener::open_url(&path, None::<&str>))
+            .map_err(|e| e.to_string())
+    }
+}
+
+fn default_process(path: &str) -> String {
+    std::path::Path::new(&expand(path))
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .filter(|n| n.to_lowercase().ends_with(".exe"))
+        .unwrap_or_default()
+}
+
+// ---------- Fenêtres (Windows) ----------
+
+#[cfg(windows)]
+mod win {
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM, RECT};
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+    pub struct Win {
+        pub hwnd: HWND,
+        pub process: String,
+        pub title: String,
+    }
+
+    fn process_name(pid: u32) -> String {
+        unsafe {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if h.is_null() {
+                return String::new();
+            }
+            let mut buf = [0u16; 1024];
+            let mut len = buf.len() as u32;
+            let ok = QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len);
+            CloseHandle(h);
+            if ok == 0 {
+                return String::new();
+            }
+            let path = std::ffi::OsString::from_wide(&buf[..len as usize]);
+            std::path::Path::new(&path)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        }
+    }
+
+    unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        unsafe {
+            let list = &mut *(lparam as *mut Vec<HWND>);
+            if IsWindowVisible(hwnd) != 0
+                && GetWindow(hwnd, GW_OWNER).is_null()
+                && GetWindowTextLengthW(hwnd) > 0
+            {
+                list.push(hwnd);
+            }
+            1
+        }
+    }
+
+    /// Fenêtres principales visibles, avec le nom de leur processus.
+    pub fn windows() -> Vec<Win> {
+        let mut hwnds: Vec<HWND> = Vec::new();
+        unsafe {
+            EnumWindows(Some(collect), &mut hwnds as *mut _ as LPARAM);
+        }
+        hwnds
+            .into_iter()
+            .map(|hwnd| unsafe {
+                let mut pid = 0u32;
+                GetWindowThreadProcessId(hwnd, &mut pid);
+                let mut buf = [0u16; 512];
+                let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+                Win {
+                    hwnd,
+                    process: process_name(pid),
+                    title: String::from_utf16_lossy(&buf[..n.max(0) as usize]),
+                }
+            })
+            .collect()
+    }
+
+    pub fn place(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, maximize: bool) {
+        unsafe {
+            ShowWindow(hwnd, SW_RESTORE);
+            SetWindowPos(
+                hwnd,
+                std::ptr::null_mut(),
+                x,
+                y,
+                w,
+                h,
+                SWP_NOZORDER | SWP_SHOWWINDOW,
+            );
+            if maximize {
+                ShowWindow(hwnd, SW_MAXIMIZE);
+            }
+            SetForegroundWindow(hwnd);
+        }
+    }
+
+    pub fn minimize(hwnd: HWND) {
+        unsafe {
+            ShowWindow(hwnd, SW_MINIMIZE);
+        }
+    }
+
+    pub fn close(hwnd: HWND) {
+        unsafe {
+            PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        }
+    }
+
+    pub fn is_ours(hwnd: HWND) -> bool {
+        let mut pid = 0u32;
+        unsafe {
+            GetWindowThreadProcessId(hwnd, &mut pid);
+        }
+        pid == std::process::id()
+    }
+
+    #[allow(dead_code)]
+    pub fn rect(hwnd: HWND) -> RECT {
+        let mut r = RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
+        unsafe {
+            GetWindowRect(hwnd, &mut r);
+        }
+        r
+    }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+/// Zone (x, y, largeur, hauteur) d'un placement dans la surface utile d'un écran.
+fn zone(area: (i32, i32, i32, i32), placement: &str) -> (i32, i32, i32, i32, bool) {
+    let (x, y, w, h) = area;
+    let (hw, hh) = (w / 2, h / 2);
+    match placement {
+        "left" => (x, y, hw, h, false),
+        "right" => (x + hw, y, w - hw, h, false),
+        "top" => (x, y, w, hh, false),
+        "bottom" => (x, y + hh, w, h - hh, false),
+        "top-left" => (x, y, hw, hh, false),
+        "top-right" => (x + hw, y, w - hw, hh, false),
+        "bottom-left" => (x, y + hh, hw, h - hh, false),
+        "bottom-right" => (x + hw, y + hh, w - hw, h - hh, false),
+        "center" => (x + w / 5, y + h / 7, w * 3 / 5, h * 5 / 7, false),
+        _ => (x, y, w, h, true),
+    }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn work_area(app: &AppHandle, monitor: Option<usize>) -> Option<(i32, i32, i32, i32)> {
+    let monitors = app.available_monitors().ok()?;
+    let m = match monitor {
+        Some(i) => monitors.get(i)?.clone(),
+        None => app.primary_monitor().ok().flatten()?,
+    };
+    let a = m.work_area();
+    Some((
+        a.position.x,
+        a.position.y,
+        a.size.width as i32,
+        a.size.height as i32,
+    ))
+}
+
+/// Attend la fenêtre de `process` puis la place. Renvoie vrai si placée.
+#[cfg_attr(not(windows), allow(unused_variables))]
+fn place_process(
+    app: &AppHandle,
+    process: &str,
+    monitor: Option<usize>,
+    placement: &str,
+    wait: u64,
+    keep: &mut Vec<usize>,
+) -> Result<bool, String> {
+    #[cfg(windows)]
+    {
+        if process.is_empty() || placement == "none" {
+            return Ok(false);
+        }
+        let area = work_area(app, monitor).ok_or("Écran introuvable")?;
+        let target = process.to_lowercase();
+        let deadline = Instant::now() + Duration::from_secs(wait.clamp(1, 180));
+        loop {
+            let found: Vec<_> = win::windows()
+                .into_iter()
+                .filter(|w| w.process.to_lowercase() == target)
+                .collect();
+            if let Some(w) = found.first() {
+                // Laisse à l'app le temps de finir d'afficher sa fenêtre.
+                std::thread::sleep(Duration::from_millis(700));
+                let (x, y, ww, hh, max) = zone(area, placement);
+                win::place(w.hwnd, x, y, ww, hh, max);
+                keep.extend(found.iter().map(|w| w.hwnd as usize));
+                return Ok(true);
+            }
+            if Instant::now() > deadline {
+                return Err(format!(
+                    "Fenêtre de {process} introuvable (vérifie le nom du processus)."
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    }
+    #[cfg(not(windows))]
+    Ok(false)
+}
+
+#[derive(Serialize)]
+pub struct OpenWindow {
+    process: String,
+    title: String,
+}
+
+/// Fenêtres ouvertes : aide à trouver le nom de processus d'une app.
+#[tauri::command]
+pub fn mood_windows() -> Vec<OpenWindow> {
+    #[cfg(windows)]
+    {
+        let mut v: Vec<OpenWindow> = win::windows()
+            .into_iter()
+            .filter(|w| !w.process.is_empty())
+            .map(|w| OpenWindow {
+                process: w.process,
+                title: w.title,
+            })
+            .collect();
+        v.sort_by(|a, b| a.process.to_lowercase().cmp(&b.process.to_lowercase()));
+        v
+    }
+    #[cfg(not(windows))]
+    Vec::new()
+}
+
+/// Exécute les étapes d'un mood, dans l'ordre, en prévenant l'interface.
+#[tauri::command]
+pub async fn mood_run(app: AppHandle, run: String, steps: Vec<Step>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let emit = |index: usize, status: &str, message: String| {
+            let _ = app.emit(
+                "mood-step",
+                StepEvent {
+                    run: run.clone(),
+                    index,
+                    status: status.into(),
+                    message,
+                },
+            );
+        };
+        // Fenêtres à ne pas réduire : celles du mood (et EssentialsApp).
+        let mut keep: Vec<usize> = Vec::new();
+        for (i, step) in steps.iter().enumerate() {
+            emit(i, "run", String::new());
+            let result: Result<String, String> = match step {
+                Step::Launch {
+                    path,
+                    args,
+                    process,
+                    monitor,
+                    placement,
+                    wait,
+                } => launch(path, args).and_then(|_| {
+                    let proc_name = if process.is_empty() {
+                        default_process(path)
+                    } else {
+                        process.clone()
+                    };
+                    let wait = if *wait == 0 { 30 } else { *wait };
+                    if placement.is_empty() || placement == "none" {
+                        // Sans placement, on retient quand même la fenêtre pour « réduire le reste ».
+                        let _ = place_process(&app, &proc_name, None, "none", 1, &mut keep);
+                        Ok("Lancé".into())
+                    } else {
+                        match place_process(&app, &proc_name, *monitor, placement, wait, &mut keep)
+                        {
+                            Ok(true) => Ok("Lancé et placé".into()),
+                            Ok(false) => Ok("Lancé".into()),
+                            Err(e) => Ok(format!("Lancé, mais pas placé : {e}")),
+                        }
+                    }
+                }),
+                Step::Url { url } => {
+                    if url.starts_with("http://") || url.starts_with("https://") {
+                        tauri_plugin_opener::open_url(url, None::<&str>)
+                            .map(|_| "Ouvert".into())
+                            .map_err(|e| e.to_string())
+                    } else {
+                        Err("Adresse invalide".into())
+                    }
+                }
+                Step::Place {
+                    process,
+                    monitor,
+                    placement,
+                } => place_process(&app, process, *monitor, placement, 3, &mut keep)
+                    .map(|_| "Placé".into()),
+                Step::MinimizeOthers => {
+                    #[cfg(windows)]
+                    {
+                        let mut n = 0;
+                        for w in win::windows() {
+                            if !keep.contains(&(w.hwnd as usize)) && !win::is_ours(w.hwnd) {
+                                win::minimize(w.hwnd);
+                                n += 1;
+                            }
+                        }
+                        Ok(format!("{n} fenêtres réduites"))
+                    }
+                    #[cfg(not(windows))]
+                    Err("Disponible uniquement sur Windows".into())
+                }
+                Step::Close { process } => {
+                    #[cfg(windows)]
+                    {
+                        let target = process.to_lowercase();
+                        let ws: Vec<_> = win::windows()
+                            .into_iter()
+                            .filter(|w| w.process.to_lowercase() == target)
+                            .collect();
+                        ws.iter().for_each(|w| win::close(w.hwnd));
+                        Ok(if ws.is_empty() {
+                            "Déjà fermé".into()
+                        } else {
+                            "Fermé".into()
+                        })
+                    }
+                    #[cfg(not(windows))]
+                    {
+                        let _ = process;
+                        Err("Disponible uniquement sur Windows".into())
+                    }
+                }
+                Step::Wait { seconds } => {
+                    std::thread::sleep(Duration::from_secs_f64(seconds.clamp(0.0, 120.0)));
+                    Ok(String::new())
+                }
+                Step::Power { guid } => {
+                    crate::optimize::power_set(guid.clone()).map(|_| "Plan activé".into())
+                }
+                Step::Page { route } => {
+                    let _ = app.emit("mood-page", route.clone());
+                    Ok(String::new())
+                }
+            };
+            match result {
+                Ok(m) => emit(i, "ok", m),
+                Err(e) => emit(i, "err", e),
+            }
+        }
+        let _ = app.emit("mood-done", run.clone());
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}

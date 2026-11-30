@@ -6,7 +6,8 @@ Boîte à outils tout-en-un et modulaire pour PC : **Windows** en priorité, pui
 
 - **Apps et modules** : une app est un onglet qui regroupe des modules (des conteneurs). Tu installes ce que tu veux depuis la Bibliothèque, et tu ajoutes ou retires les modules d'une app.
 - **Accueil et Bureau personnalisables** : place n'importe quel module, déplace-le, étire-le, et garde jusqu'à 5 dispositions. Le Bureau est un espace vide façon HUD (« Jarvis ») avec une grille plus fine.
-- **Menu** : à gauche, uniquement les apps ; chaque app affiche ses modules en onglets.
+- **Menu** : uniquement les apps, que tu choisis et ranges ; chaque app affiche ses modules en onglets.
+- **Tout se personnalise** : barre à gauche, à droite, en haut ou en bas ; taille de l’interface, espacement, police, accent, arrondis, transparence et flou des modules, fonds d’écran perso, page de démarrage, export / import de tous les réglages.
 - **Thèmes** : 5 thèmes inclus, un éditeur intégré, et l'import / export de fichiers.
 - **Open source** : chacun peut créer et proposer ses apps, ses modules et ses thèmes.
 
@@ -27,6 +28,11 @@ Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en
 | 🎧 Spotify | Lecteur Spotify (API : titre en cours, contrôles, appareils) · Bibliothèque Spotify (playlists, recherche) · Spotify Web | ✅ |
 | ◧ Écran partagé | 2 à 4 apps ou pages web côte à côte, séparateurs ajustables | ✅ |
 | 📸 Captures d'écran | **Impr. écran** (touche au choix) : zone ou écran entier façon Lightshot, annotations façon Greenshot (flèche, formes, texte, numéros, floutage, recadrage), copie, enregistrement, lien temporaire | ✅ |
+| 🪄 Mood Auto | Des scénarios en un clic (comme Raccourcis sur iOS) : lance apps et jeux, place chaque fenêtre sur l’écran et la zone choisis, réduit ou ferme le reste, raccourcis clavier | ✅ |
+| 🎨 Retouche photo | Réglages, filtres, recadrage, rotation, taille, dessin et texte, export PNG/JPEG/WebP | ✅ |
+| 🎞️ Éditeur vidéo | Découpe, coupe en deux, ordre, vitesse, volume ; export MP4, WebM, GIF ou MP3 (FFmpeg) | ✅ |
+| ⬇️ Téléchargeur vidéo | Vidéo ou audio depuis YouTube, TikTok, X, Twitch et plus de 1 000 sites (yt-dlp) | ✅ |
+| 🎥 Enregistrement & clips | Enregistre l’écran, garde les dernières secondes en clip avec un raccourci (Alt+F10) | ✅ |
 | 📱 Téléphone | Écran Android affiché et contrôlé (scrcpy), batterie, stockage, USB ou Wi-Fi | ✅ |
 
 Modules autonomes (pour l'accueil) : 📋 **Presse-papiers** (historique comme Windows + V, raccourci **Ctrl+Maj+V**).

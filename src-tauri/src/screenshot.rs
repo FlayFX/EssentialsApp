@@ -6,22 +6,19 @@ use base64::Engine;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 use xcap::image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use xcap::image::{ExtendedColorType, ImageEncoder, RgbaImage};
 use xcap::{Monitor, Window};
 
 const OVERLAY: &str = "capture-overlay";
 
-/// Capture en attente (affichée par la fenêtre de sélection) et raccourci actif.
+/// Capture en attente (affichée par la fenêtre de sélection).
 #[derive(Default)]
 pub struct CaptureState {
     pending: Mutex<Option<String>>,
-    hotkey: Mutex<Option<Shortcut>>,
 }
 
 #[derive(Serialize, Clone)]
@@ -64,7 +61,7 @@ fn new_path(suffix: &str) -> Result<PathBuf, String> {
 }
 
 /// Date « AAAA-MM-JJ HH.MM.SS » sans dépendance supplémentaire.
-fn chrono_like() -> String {
+pub(crate) fn chrono_like() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -373,58 +370,17 @@ pub async fn screenshot_upload(data_url: String, expiry: String) -> Result<Strin
     .map_err(|e| e.to_string())?
 }
 
-// ---------- Raccourci de capture configurable ----------
-
-/// Enregistre le raccourci de capture par défaut (Impr. écran, sinon Ctrl+Maj+S).
-pub fn init_hotkey(app: &AppHandle) {
-    for accel in ["PrintScreen", "CommandOrControl+Shift+S"] {
-        if set_hotkey(app, accel).is_ok() {
-            break;
-        }
-    }
-}
-
-fn set_hotkey(app: &AppHandle, accel: &str) -> Result<String, String> {
-    let new = Shortcut::from_str(accel).map_err(|e| format!("Raccourci invalide : {e}"))?;
-    let state = app.state::<CaptureState>();
-    let mut current = state.hotkey.lock().map_err(|e| e.to_string())?;
-    if current.as_ref() == Some(&new) {
-        return Ok(new.into_string());
-    }
-    let gs = app.global_shortcut();
-    if let Some(old) = current.as_ref() {
-        let _ = gs.unregister(*old);
-    }
-    if let Err(e) = gs.register(new) {
-        if let Some(old) = current.as_ref() {
-            let _ = gs.register(*old);
-        }
-        return Err(format!(
-            "Impossible d'utiliser ce raccourci (déjà pris par une autre app ou par Windows ?) : {e}"
-        ));
-    }
-    *current = Some(new);
-    Ok(new.into_string())
-}
-
-pub fn is_capture_hotkey(app: &AppHandle, shortcut: &Shortcut) -> bool {
-    app.state::<CaptureState>()
-        .hotkey
-        .lock()
-        .map(|h| h.as_ref() == Some(shortcut))
-        .unwrap_or(false)
-}
+// ---------- Raccourci (géré par hotkeys.rs, gardés pour compatibilité) ----------
 
 #[tauri::command]
 pub fn screenshot_set_hotkey(app: AppHandle, accelerator: String) -> Result<String, String> {
-    set_hotkey(&app, &accelerator)
+    crate::hotkeys::set(&app, "screenshot", &accelerator)
 }
 
 #[tauri::command]
-pub fn screenshot_get_hotkey(state: State<'_, CaptureState>) -> Option<String> {
-    state.hotkey.lock().ok()?.as_ref().map(|s| s.into_string())
+pub fn screenshot_get_hotkey(state: State<'_, crate::hotkeys::HotkeyState>) -> Option<String> {
+    crate::hotkeys::hotkey_get_all(state).remove("screenshot")
 }
-
 /// Enregistre une image retouchée (data URL PNG) comme nouvelle capture.
 #[tauri::command]
 pub fn screenshot_save_edit(data_url: String) -> Result<String, String> {

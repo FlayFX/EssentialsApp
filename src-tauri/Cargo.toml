@@ -1,6 +1,6 @@
 [package]
 name = "essentialsapp"
-version = "0.6.0"
+version = "0.7.0"
 description = "All-in-one modular desktop toolbox"
 license = "MIT"
 repository = "https://github.com/FlayFX/EssentialsApp"
@@ -48,3 +48,7 @@ tauri-plugin-global-shortcut = "2"
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 webkit2gtk = "2.0"
+
+# Windows : placer les fenêtres des apps lancées par Mood Auto.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }

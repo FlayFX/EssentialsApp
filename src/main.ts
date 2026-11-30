@@ -3,15 +3,19 @@ import { listen } from "@tauri-apps/api/event";
 import {
   createContext, getModule, isModuleInstalled, openModule, installedApps, installedModules, onRegistryChanged, setNavigate,
 } from "./core/registry";
+import { getMoods, runMood } from "./shared/moods";
+import { applySettings, getSettings, navApps, onSettingsChanged } from "./core/settings";
 import { applyTheme, currentTheme } from "./core/themes";
 import type { Cleanup } from "./core/types";
 import { esc } from "./core/ui";
 import { renderApp } from "./pages/app";
 import { renderBoard, type WidgetItem } from "./pages/board";
 import { renderLibrary } from "./pages/library";
+import { renderCustomize } from "./pages/customize";
 import { renderThemes } from "./pages/themes";
 
 applyTheme(currentTheme());
+applySettings();
 
 const page = document.getElementById("page")!;
 const nav = document.getElementById("nav")!;
@@ -52,6 +56,9 @@ function renderDesk(el: HTMLElement): Cleanup {
 }
 
 function greeting(): string {
+  const { home } = getSettings();
+  if (!home.greeting) return "";
+  if (home.title) return `<span class="home-greeting">${esc(home.title)}</span>`;
   const h = new Date().getHours();
   return `<span class="home-greeting">${h < 6 ? "Bonne nuit" : h < 18 ? "Bonjour" : "Bonsoir"}</span>`;
 }
@@ -61,13 +68,15 @@ function drawNav() {
   const btn = (id: string, icon: string, label: string) =>
     `<button data-route="${id}" class="${id === top ? "active" : ""}" title="${esc(label)}">
       <span class="icon">${esc(icon)}</span><span class="label">${esc(label)}</span></button>`;
-  // Seules les apps sont dans le menu ; les modules se placent sur l'Accueil et le Bureau.
+  // Seules les apps sont dans le menu (celles choisies dans « Personnaliser »).
+  const s = getSettings();
   nav.innerHTML =
-    btn("home", "⌂", "Accueil") +
-    btn("desk", "◈", "Bureau") +
+    (s.nav.showHome ? btn("home", "⌂", "Accueil") : "") +
+    (s.nav.showDesk ? btn("desk", "◈", "Bureau") : "") +
     `<div class="nav-sep">Apps</div>` +
-    installedApps().map((a) => btn(`app:${a.id}`, a.icon, a.name)).join("");
-  navBottom.innerHTML = btn("library", "▦", "Bibliothèque") + btn("themes", "◐", "Thèmes");
+    navApps(installedApps(), s).map((a) => btn(`app:${a.id}`, a.icon, a.name)).join("");
+  navBottom.innerHTML =
+    btn("library", "▦", "Bibliothèque") + btn("themes", "◐", "Thèmes") + btn("customize", "✎", "Personnaliser");
   document.querySelectorAll<HTMLElement>(".sidebar [data-route]").forEach((b) => (b.onclick = () => navigate(b.dataset.route!)));
 }
 
@@ -89,6 +98,9 @@ async function navigate(to: string) {
         break;
       case "themes":
         result = renderThemes(page);
+        break;
+      case "customize":
+        result = renderCustomize(page);
         break;
       case "app":
         result = renderApp(page, id, tab);
@@ -128,6 +140,14 @@ listen<{ path: string }>("screenshot-taken", (e) => {
   if (isModuleInstalled("screenshot")) openModule("screenshot");
 });
 
+// Les raccourcis choisis par l'utilisateur (clip, enregistrement…) sont réappliqués au démarrage.
+try {
+  const keys = JSON.parse(localStorage.getItem("essentials.hotkeys") ?? "{}") as Record<string, string>;
+  for (const [action, accelerator] of Object.entries(keys)) invoke("hotkey_set", { action, accelerator }).catch(() => {});
+} catch {
+  /* ignore */
+}
+
 // La touche de capture choisie par l'utilisateur est réappliquée au démarrage.
 try {
   const hk = JSON.parse(localStorage.getItem("essentials.module.screenshot.hotkey") ?? "null");
@@ -136,4 +156,23 @@ try {
   /* ignore */
 }
 
-navigate("home");
+onSettingsChanged(drawNav);
+
+// Mood Auto : raccourcis clavier, pages à ouvrir, moods lancés au démarrage.
+listen<string>("mood-hotkey", (e) => {
+  const mood = getMoods().find((m) => m.id === e.payload);
+  if (mood) runMood(mood);
+});
+listen<string>("mood-page", (e) => navigate(e.payload));
+for (const m of getMoods()) {
+  if (m.hotkey) invoke("hotkey_set", { action: `mood:${m.id}`, accelerator: m.hotkey }).catch(() => {});
+}
+const startupMoods = getMoods().filter((m) => m.onStartup);
+if (startupMoods.length) setTimeout(async () => {
+  for (const m of startupMoods) await runMood(m);
+}, 2500);
+
+// Page de démarrage choisie par l'utilisateur (si elle existe encore).
+const start = getSettings().startPage;
+const [k, id] = start.split(":");
+navigate(k === "app" && !installedApps().some((a) => a.id === id) ? "home" : start || "home");

@@ -2,6 +2,16 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.0]
+### Added
+- **Customize** page: sidebar position (left, right, top, bottom) and style, which apps it shows and in which order, interface size, spacing, font, accent colour, corners, module opacity / blur / gap / title bar / border / shadow, custom wallpapers for Home and Desk, start page, quick styles, full settings export / import.
+- **Mood Auto** app: one-click scenarios that launch apps and games, place each window on a chosen screen and zone, minimize the others or close apps, wait, switch power plan or open an EssentialsApp page; per-mood hotkeys and run at startup; ready-made templates; Mood launcher module for the Home and Desk.
+- **Photo editor**: adjustments and filters (pixel-exact on every system), crop, rotate, flip, resize, drawing and text, PNG / JPEG / WebP export.
+- **Video editor** (FFmpeg): trim, split, reorder, speed, volume, export to MP4, WebM, GIF or MP3.
+- **Video downloader** (yt-dlp): video or audio with quality choice and progress.
+- **Screen recording & clips** (FFmpeg): record the screen with optional audio, and a replay buffer that saves the last seconds as a clip (Alt+F9 / Alt+F10 by default).
+- Configurable global hotkeys for every action; one-click install of FFmpeg and yt-dlp on Windows (WinGet).
+
 ## [0.6.0]
 ### Added
 - **Drivers** module (Windows): installed drivers with old ones highlighted, Windows Update shortcut, full backup.

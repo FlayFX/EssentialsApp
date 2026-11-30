@@ -1,0 +1,182 @@
+/** Données et exécution des moods (Mood Auto), partagées par ses modules et l'app. */
+
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { load, save } from "../core/storage";
+import { toast } from "../core/ui";
+
+export type StepKind = "launch" | "url" | "place" | "minimize_others" | "close" | "wait" | "power" | "page";
+
+export interface MoodStep {
+  kind: StepKind;
+  /** Nom affiché (facultatif). */
+  label?: string;
+  path?: string;
+  args?: string;
+  process?: string;
+  monitor?: number | null;
+  placement?: string;
+  wait?: number;
+  url?: string;
+  seconds?: number;
+  guid?: string;
+  route?: string;
+}
+
+export interface Mood {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  steps: MoodStep[];
+  hotkey?: string;
+  onStartup?: boolean;
+  lastRun?: number;
+}
+
+export interface Monitor { index: number; name: string; x: number; y: number; width: number; height: number; primary: boolean }
+
+export const PLACEMENTS: [string, string][] = [
+  ["maximize", "Plein écran (agrandie)"], ["left", "Moitié gauche"], ["right", "Moitié droite"],
+  ["top", "Moitié haute"], ["bottom", "Moitié basse"], ["top-left", "Quart haut gauche"], ["top-right", "Quart haut droit"],
+  ["bottom-left", "Quart bas gauche"], ["bottom-right", "Quart bas droit"], ["center", "Au centre"], ["none", "Ne pas déplacer"],
+];
+
+/** Rectangle relatif (0-1) d'un placement, pour l'aperçu. */
+export function zoneRect(p: string | undefined): [number, number, number, number] {
+  switch (p) {
+    case "left": return [0, 0, 0.5, 1];
+    case "right": return [0.5, 0, 0.5, 1];
+    case "top": return [0, 0, 1, 0.5];
+    case "bottom": return [0, 0.5, 1, 0.5];
+    case "top-left": return [0, 0, 0.5, 0.5];
+    case "top-right": return [0.5, 0, 0.5, 0.5];
+    case "bottom-left": return [0, 0.5, 0.5, 0.5];
+    case "bottom-right": return [0.5, 0.5, 0.5, 0.5];
+    case "center": return [0.2, 0.14, 0.6, 0.72];
+    default: return [0, 0, 1, 1];
+  }
+}
+
+export const STEP_INFO: Record<StepKind, [string, string]> = {
+  launch: ["🚀", "Lancer une app ou un jeu"],
+  url: ["🌐", "Ouvrir un site"],
+  place: ["🪟", "Placer une fenêtre déjà ouverte"],
+  minimize_others: ["⬇️", "Réduire toutes les autres fenêtres"],
+  close: ["✖️", "Fermer une app"],
+  wait: ["⏳", "Attendre"],
+  power: ["⚡", "Changer le plan d'alimentation"],
+  page: ["◈", "Ouvrir une page d'EssentialsApp"],
+};
+
+const KEY = "data.moods";
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+export const getMoods = () => load<Mood[]>(KEY, []);
+export function setMoods(m: Mood[]) {
+  save(KEY, m);
+  window.dispatchEvent(new Event("moods-changed"));
+}
+export function onMoodsChanged(fn: () => void): () => void {
+  window.addEventListener("moods-changed", fn);
+  return () => window.removeEventListener("moods-changed", fn);
+}
+
+/** Libellé lisible d'une étape. */
+export function stepTitle(s: MoodStep): string {
+  if (s.label) return s.label;
+  const base = (p?: string) => (p ?? "").split(/[\\/]/).pop()?.replace(/\.(exe|lnk|url)$/i, "") || "?";
+  switch (s.kind) {
+    case "launch": return base(s.path);
+    case "url": return (s.url ?? "").replace(/^https?:\/\/(www\.)?/, "").split("/")[0] || "Site";
+    case "place": return base(s.process);
+    case "close": return `Fermer ${base(s.process)}`;
+    case "wait": return `Attendre ${s.seconds ?? 2} s`;
+    default: return STEP_INFO[s.kind][1];
+  }
+}
+
+// ---------- Exécution ----------
+
+let running: string | null = null;
+
+/** Lance un mood ; la progression arrive par l'événement « mood-step ». */
+export async function runMood(mood: Mood): Promise<void> {
+  if (running) return toast("Un mood est déjà en cours.", true);
+  running = mood.id;
+  toast(`${mood.icon} ${mood.name} : c'est parti`);
+  const steps = mood.steps.map((s) => ({
+    ...s,
+    monitor: s.monitor ?? null,
+    placement: s.placement ?? "",
+    args: s.args ?? "",
+    process: s.process ?? "",
+    wait: s.wait ?? 0,
+  }));
+  const errors: string[] = [];
+  const un = await listen<{ run: string; index: number; status: string; message: string }>("mood-step", (e) => {
+    if (e.payload.run === mood.id && e.payload.status === "err") errors.push(`${stepTitle(mood.steps[e.payload.index])} : ${e.payload.message}`);
+  });
+  try {
+    await invoke("mood_run", { run: mood.id, steps });
+    setMoods(getMoods().map((m) => (m.id === mood.id ? { ...m, lastRun: Date.now() } : m)));
+    if (errors.length) toast(`${mood.name} : ${errors.length} étape(s) en erreur. ${errors[0]}`, true);
+  } catch (e) {
+    toast(String(e), true);
+  } finally {
+    un();
+    running = null;
+  }
+}
+
+// ---------- Modèles prêts à adapter ----------
+
+export function templates(): Omit<Mood, "id">[] {
+  return [
+    {
+      name: "Gaming Valorant", icon: "🎯", color: "#ff4655",
+      steps: [
+        { kind: "minimize_others" },
+        { kind: "launch", label: "Discord", path: "%LOCALAPPDATA%\\Discord\\Update.exe", args: "--processStart Discord.exe", process: "Discord.exe", monitor: 1, placement: "left" },
+        { kind: "url", label: "Valorant Tracker", url: "https://tracker.gg/valorant" },
+        { kind: "place", label: "Navigateur (tracker)", process: "msedge.exe", monitor: 1, placement: "right" },
+        { kind: "launch", label: "VibranceGUI", path: "%ProgramFiles%\\vibranceGUI\\vibranceGUI.exe", process: "vibranceGUI.exe", monitor: 0, placement: "none" },
+        { kind: "launch", label: "Valorant", path: "C:\\Riot Games\\Riot Client\\RiotClientServices.exe", args: "--launch-product=valorant --launch-patchline=live", process: "VALORANT-Win64-Shipping.exe", monitor: 0, placement: "none" },
+      ],
+    },
+    {
+      name: "Travail", icon: "💼", color: "#4f8cff",
+      steps: [
+        { kind: "minimize_others" },
+        { kind: "launch", label: "VS Code", path: "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe", process: "Code.exe", monitor: 0, placement: "left" },
+        { kind: "url", label: "Messagerie", url: "https://mail.google.com" },
+        { kind: "place", label: "Navigateur", process: "msedge.exe", monitor: 0, placement: "right" },
+        { kind: "launch", label: "Spotify", path: "%APPDATA%\\Spotify\\Spotify.exe", process: "Spotify.exe", monitor: 1, placement: "maximize" },
+        { kind: "page", label: "Tâches", route: "app:organisation:tasks" },
+      ],
+    },
+    {
+      name: "Chill", icon: "🛋️", color: "#8b5cf6",
+      steps: [
+        { kind: "close", process: "Code.exe" },
+        { kind: "launch", label: "Spotify", path: "%APPDATA%\\Spotify\\Spotify.exe", process: "Spotify.exe", monitor: 1, placement: "left" },
+        { kind: "launch", label: "Discord", path: "%LOCALAPPDATA%\\Discord\\Update.exe", args: "--processStart Discord.exe", process: "Discord.exe", monitor: 1, placement: "right" },
+        { kind: "url", label: "YouTube", url: "https://www.youtube.com" },
+      ],
+    },
+    {
+      name: "Jeu + Discord + Spotify", icon: "🎮", color: "#10b981",
+      steps: [
+        { kind: "launch", label: "Discord", path: "%LOCALAPPDATA%\\Discord\\Update.exe", args: "--processStart Discord.exe", process: "Discord.exe", monitor: 1, placement: "top" },
+        { kind: "launch", label: "Spotify", path: "%APPDATA%\\Spotify\\Spotify.exe", process: "Spotify.exe", monitor: 1, placement: "bottom" },
+        { kind: "wait", seconds: 2 },
+        { kind: "launch", label: "Ton jeu (à choisir)", path: "steam://rungameid/730", process: "cs2.exe", monitor: 0, placement: "none" },
+      ],
+    },
+  ];
+}
+
+export const newMood = (t?: Omit<Mood, "id">): Mood => ({
+  id: uid(),
+  ...(t ? structuredClone(t) : { name: "Nouveau mood", icon: "✨", color: "#4f8cff", steps: [] }),
+});

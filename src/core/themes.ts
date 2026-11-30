@@ -3,6 +3,7 @@
  * plus ceux créés ou importés par l'utilisateur dans l'app.
  */
 
+import { applySettings, registerThemeReapply } from "./settings";
 import { load, save } from "./storage";
 import type { ThemeDefinition } from "./types";
 
@@ -64,7 +65,11 @@ export function applyTheme(t: ThemeDefinition): void {
   root.setProperty("--font", t.font || `"Segoe UI", system-ui, -apple-system, Roboto, sans-serif`);
   root.setProperty("--wallpaper", t.wallpaper || t.colors.bg);
   document.documentElement.dataset.mode = t.mode;
+  // Les réglages de l'utilisateur (accent, police, arrondi…) passent après le thème.
+  applySettings();
 }
+
+registerThemeReapply(() => applyTheme(currentTheme()));
 
 export function setCurrentTheme(id: string): void {
   save(CURRENT_KEY, id);

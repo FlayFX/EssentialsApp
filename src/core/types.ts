@@ -87,7 +87,8 @@ export type Permission =
   | "screenshot"
   | "oauth"
   | "system.optimize"
-  | "devices";
+  | "devices"
+  | "media";
 
 export interface ModuleContext {
   moduleId: string;

@@ -8,6 +8,7 @@
 import { GridStack, type GridItemHTMLElement, type GridStackNode } from "gridstack";
 import "gridstack/dist/gridstack.min.css";
 import { createContext, getModule } from "../core/registry";
+import { getSettings } from "../core/settings";
 import { load, save } from "../core/storage";
 import type { Cleanup, EssentialsModule, WidgetSize } from "../core/types";
 import { esc, modal, toast } from "../core/ui";
@@ -80,7 +81,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
     {
       column: 12 * scale,
       cellHeight: 90 / scale,
-      margin: 7,
+      margin: Math.round(getSettings().modules.gap / 2) + 1,
       mode: "float",
       staticGrid: true,
       animate: true,

@@ -101,6 +101,10 @@ Un module ne peut appeler une commande native que s'il déclare la permission co
 
 | `screenshot` | `screenshot_*` |
 | `oauth` | `oauth_listen` (connexion à un service en ligne) |
+| `media` | `tools_status`, `ytdlp_*`, `record_*`, `clips_*`, `clip_save`, `video_*`, `media_*`, `image_read`, `image_save`, `hotkey_*` |
+| `apps.run` | `project_run`, `project_open_editor`, `mood_monitors`, `mood_windows`, `mood_run` |
+| `system.optimize` | `drivers_*`, `startup_list`, `power_*`, `open_windows_settings` |
+| `devices` | `phone_status`, `phone_mirror`, `phone_connect` |
 
 ### Module « site web » en 10 lignes
 

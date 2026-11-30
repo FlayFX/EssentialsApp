@@ -9,7 +9,7 @@ const app: AppDefinition = {
   author: "EssentialsApp",
   category: "jeu",
   default: false,
-  modules: ["launcher", "crosshair", "game-stats"],
+  modules: ["launcher", "crosshair", "game-stats", "screen-recorder"],
 };
 
 export default app;

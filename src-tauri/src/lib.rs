@@ -2,6 +2,9 @@ mod cleaner;
 mod clipboard;
 mod disk;
 mod files;
+mod hotkeys;
+mod media;
+mod mood;
 mod oauth;
 mod optimize;
 mod overlay;
@@ -61,8 +64,18 @@ pub fn run() {
                     }
                     if shortcut == &clip_shortcut {
                         clipboard::toggle_popup(app);
-                    } else if screenshot::is_capture_hotkey(app, shortcut) {
-                        screenshot::hotkey_capture(app);
+                    } else {
+                        match hotkeys::action_for(app, shortcut).as_deref() {
+                            Some("screenshot") => screenshot::hotkey_capture(app),
+                            Some("clip") => media::hotkey_clip(app),
+                            Some("record") => media::hotkey_record(app),
+                            Some(a) if a.starts_with("mood:") => {
+                                use tauri::Emitter;
+                                let _ = app
+                                    .emit("mood-hotkey", a.trim_start_matches("mood:").to_string());
+                            }
+                            _ => {}
+                        }
                     }
                 })
                 .build(),
@@ -72,10 +85,12 @@ pub fn run() {
         .manage(system::SysState::default())
         .manage(clipboard::ClipState::default())
         .manage(screenshot::CaptureState::default())
+        .manage(hotkeys::HotkeyState::default())
+        .manage(media::MediaState::default())
         .setup(|app| {
             create_main_window(app.handle())?;
             clipboard::start(app.handle());
-            screenshot::init_hotkey(app.handle());
+            hotkeys::init(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -98,7 +113,32 @@ pub fn run() {
             files::list_images,
             files::read_text_file,
             files::write_text_file,
+            files::wallpaper_import,
             oauth::oauth_listen,
+            hotkeys::hotkey_set,
+            hotkeys::hotkey_get_all,
+            hotkeys::hotkey_clear,
+            mood::mood_monitors,
+            mood::mood_windows,
+            mood::mood_run,
+            media::tools_status,
+            media::tool_install,
+            media::job_cancel,
+            media::ytdlp_info,
+            media::ytdlp_download,
+            media::record_start,
+            media::record_stop,
+            media::record_status,
+            media::audio_devices,
+            media::clips_start,
+            media::clips_stop,
+            media::clip_save,
+            media::video_probe,
+            media::video_export,
+            media::media_dir,
+            media::media_list,
+            files::image_read,
+            files::image_save,
             optimize::drivers_list,
             optimize::drivers_backup,
             optimize::startup_list,

@@ -69,6 +69,19 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   screenshot_windows: () => [],
   screenshot_get_hotkey: () => "PrintScreen",
   phone_status: () => ({ adb: true, scrcpy: true, devices: [{ id: "R58M12345", state: "device", model: "Galaxy S24", battery: 76, charging: false, storage_used: 92 * GB, storage_total: 256 * GB }] }),
+  tools_status: () => ({ ffmpeg: "ffmpeg", ffprobe: "ffprobe", ytdlp: "yt-dlp" }),
+  record_status: () => ({ recording: false, since: 0, path: null, replay: false, replay_seconds: 0 }),
+  audio_devices: () => ["Microphone (Realtek Audio)", "Mixage stéréo (Realtek Audio)"],
+  media_list: () => [],
+  media_dir: () => "C:\\Users\\Demo\\Videos\\EssentialsApp",
+  hotkey_get_all: () => ({ screenshot: "PrintScreen", clip: "Alt+F10", record: "Alt+F9" }),
+  ytdlp_info: () => ({ title: "Vidéo d'exemple (démo)", uploader: "Chaîne démo", duration: 754, thumbnail: "", site: "Youtube", heights: [2160, 1080, 720, 480] }),
+  mood_monitors: () => [
+    { index: 0, name: "Écran principal", x: 0, y: 0, width: 2560, height: 1440, primary: true },
+    { index: 1, name: "Écran 2", x: 2560, y: 180, width: 1920, height: 1080, primary: false },
+  ],
+  mood_windows: () => [{ process: "Discord.exe", title: "Discord" }, { process: "Spotify.exe", title: "Spotify Premium" }, { process: "msedge.exe", title: "Tracker" }],
+  power_plans: () => [{ guid: "381b4222-f694-41f0-9685-ff5bb260df2e", name: "Utilisation normale", active: true }, { guid: "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", name: "Performances élevées", active: false }],
   "plugin:dialog|open": () => null,
   "plugin:dialog|save": () => null,
   "plugin:event|listen": () => Math.floor(Math.random() * 1e6),
@@ -78,7 +91,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
 };
 
 /** Commandes qui n'ont pas de sens hors du PC. */
-const DESKTOP = /^(drivers_|startup_|power_|open_windows_settings|phone_mirror|phone_connect|web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
+const DESKTOP = /^(ytdlp_download|record_start|record_stop|clips_|clip_save|video_|image_|tool_install|mood_run|hotkey_set|hotkey_clear|wallpaper_import|job_cancel|drivers_|startup_|power_|open_windows_settings|phone_mirror|phone_connect|web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
 
 let cb = 1;
 (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {

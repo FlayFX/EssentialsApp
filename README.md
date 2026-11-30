@@ -29,6 +29,7 @@ It is built from three simple pieces:
 | **Module** | A container: a full view and/or a small, medium and large format | Inside apps, and on the Home and the Desk |
 | **Theme** | Colours, corners, font and wallpaper, as a JSON file | Themes page |
 
+- **Customize everything**: sidebar on the left, right, top or bottom; choose and order the apps it shows; interface size, spacing, font, accent, corners, module transparency and blur, your own wallpapers, start page, export / import of all settings.
 - **Home** and **Desk** are free-form grids: drag, stretch, and save up to 5 layouts each. The Desk is a finer, HUD-style workspace ("Jarvis" mode).
 - The **Library** lets you install and remove apps and modules. Community modules are added after review.
 
@@ -49,6 +50,11 @@ It is built from three simple pieces:
 | 🎧 Spotify | Player (Web API) · Library · Web player | ✅ |
 | ◧ Split screen | 2–4 apps or web pages side by side | ✅ |
 | 📸 Screenshots | Print Screen → region or full screen, annotations, copy, temporary link | ✅ |
+| 🪄 Mood Auto | One-click scenarios (like iOS Shortcuts): launch apps and games, place each window on a chosen screen and zone, minimize or close the rest, hotkeys | ✅ |
+| 🎨 Photo editor | Adjustments, filters, crop, rotate, resize, drawing and text, PNG/JPEG/WebP export | ✅ |
+| 🎞️ Video editor | Trim, split, reorder, speed, volume; export MP4, WebM, GIF or MP3 (FFmpeg) | ✅ |
+| ⬇️ Video downloader | Video or audio from YouTube, TikTok, X, Twitch and 1,000+ sites (yt-dlp) | ✅ |
+| 🎥 Screen recording & clips | Record the screen, keep the last seconds as a clip with a hotkey (Alt+F10) | ✅ |
 | 📱 Phone | Android screen mirroring and control (scrcpy), battery, storage, USB or Wi-Fi | ✅ |
 
 Standalone module: 📋 **Clipboard history** (like Windows + V, shortcut `Ctrl+Shift+V`).

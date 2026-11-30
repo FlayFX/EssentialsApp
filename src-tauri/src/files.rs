@@ -193,3 +193,89 @@ pub fn read_text_file(path: String) -> Result<String, String> {
 pub fn write_text_file(path: String, contents: String) -> Result<(), String> {
     fs::write(&path, contents).map_err(|e| e.to_string())
 }
+
+/// Copie une image choisie par l'utilisateur dans le dossier de l'app pour
+/// l'utiliser comme fond d'écran (affichable quel que soit son emplacement).
+#[tauri::command]
+pub fn wallpaper_import(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    use tauri::Manager;
+    let src = PathBuf::from(&path);
+    if !src.is_file() || !is_image(&src) {
+        return Err("Choisis une image (png, jpg, webp, gif, bmp).".into());
+    }
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("wallpapers");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let name = format!(
+        "{}-{}",
+        std::time::SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0),
+        src.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "image".into())
+    );
+    let dest = dir.join(name);
+    fs::copy(&src, &dest).map_err(|e| e.to_string())?;
+    Ok(dest.to_string_lossy().into_owned())
+}
+
+/// Lit une image choisie par l'utilisateur (éditeur photo) sous forme de data URL.
+#[tauri::command]
+pub fn image_read(path: String) -> Result<String, String> {
+    use base64::Engine;
+    let p = PathBuf::from(&path);
+    if !is_image(&p) {
+        return Err("Ce fichier n'est pas une image prise en charge.".into());
+    }
+    let meta = fs::metadata(&p).map_err(|e| e.to_string())?;
+    if meta.len() > 80 * 1024 * 1024 {
+        return Err("Image trop lourde (80 Mo maximum).".into());
+    }
+    let mime = match p
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_lowercase)
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("bmp") => "image/bmp",
+        Some("avif") => "image/avif",
+        _ => "image/jpeg",
+    };
+    let bytes = fs::read(&p).map_err(|e| e.to_string())?;
+    Ok(format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    ))
+}
+
+/// Enregistre une image (data URL) à l'emplacement choisi dans la boîte « Enregistrer sous ».
+#[tauri::command]
+pub fn image_save(path: String, data_url: String) -> Result<(), String> {
+    use base64::Engine;
+    let p = PathBuf::from(&path);
+    if !matches!(
+        p.extension()
+            .and_then(|e| e.to_str())
+            .map(str::to_lowercase)
+            .as_deref(),
+        Some("png" | "jpg" | "jpeg" | "webp")
+    ) {
+        return Err("Choisis une extension .png, .jpg ou .webp".into());
+    }
+    let b64 = data_url
+        .split_once(";base64,")
+        .map(|(_, b)| b)
+        .ok_or("Image invalide")?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(b64)
+        .map_err(|e| e.to_string())?;
+    fs::write(&p, bytes).map_err(|e| e.to_string())
+}
