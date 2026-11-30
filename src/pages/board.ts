@@ -74,6 +74,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
       <div class="board-title">${opts.title ?? ""}</div>
       <div class="board-actions">
         <button class="btn secondary edit-only" data-b="add">＋ Ajouter un module</button>
+        <button class="btn secondary edit-only" data-b="center-all" title="Centre tout l'ensemble des modules sur la largeur">⇔ Tout centrer</button>
         <button class="btn secondary" data-b="slots">Dispositions</button>
         <button class="btn" data-b="edit">Personnaliser</button>
       </div>
@@ -127,6 +128,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
       <div class="widget widget-${variant}">
         <div class="widget-head">
           <span class="widget-title"><span class="widget-icon">${esc(m.icon)}</span>${esc(m.name)}</span>
+          <button class="icon-btn widget-center" title="Centrer sur la largeur" aria-label="Centrer ce module">⇔</button>
           ${m.full ? `<button class="icon-btn widget-open" title="Ouvrir en grand">⤢</button>` : ""}
           <button class="icon-btn widget-remove" title="Retirer">×</button>
         </div>
@@ -134,6 +136,11 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
       </div>`;
     const ctx = createContext(m, variant, opts.appId, id);
     content.querySelector<HTMLElement>(".widget-open")?.addEventListener("click", () => ctx.openModule(m.id));
+    content.querySelector<HTMLElement>(".widget-center")!.onclick = () => {
+      const node = el.gridstackNode!;
+      grid.update(el, { x: Math.max(0, Math.round((grid.getColumn() - node.w!) / 2)) });
+      persist();
+    };
     content.querySelector<HTMLElement>(".widget-remove")!.onclick = () => {
       window.dispatchEvent(new CustomEvent("widget-removed", { detail: id }));
       cleanups.get(id)?.();
@@ -186,6 +193,42 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
     nodes.forEach((n) => n.el && renderWidget(n.el));
     persist();
   });
+
+  // Aide à l'alignement : ligne du milieu pendant le déplacement, et aimant
+  // qui centre le module s'il est lâché à une colonne près du centre.
+  const guide = document.createElement("div");
+  guide.className = "center-guide";
+  host.querySelector(".grid-stack")!.appendChild(guide);
+  const isCentered = (n: GridStackNode) => Math.abs(n.x! + n.w! / 2 - grid.getColumn() / 2) < 0.01;
+  const nearCenter = (n: GridStackNode) => Math.abs(n.x! + n.w! / 2 - grid.getColumn() / 2) <= Math.max(1, scale);
+  grid.on("dragstart resizestart", () => host.classList.add("aligning"));
+  grid.on("drag resize", (_e: Event, el: GridItemHTMLElement) => {
+    const n = (el as GridItemHTMLElement).gridstackNode;
+    if (n) guide.classList.toggle("hit", isCentered(n) || nearCenter(n));
+  });
+  grid.on("dragstop resizestop", (_e: Event, el: GridItemHTMLElement) => {
+    host.classList.remove("aligning");
+    guide.classList.remove("hit");
+    const n = (el as GridItemHTMLElement).gridstackNode;
+    if (n && !isCentered(n) && nearCenter(n) && grid.getColumn() > 1) {
+      const x = Math.round((grid.getColumn() - n.w!) / 2);
+      if (Math.abs(x + n.w! / 2 - grid.getColumn() / 2) < 1) grid.update(el as GridItemHTMLElement, { x });
+    }
+  });
+  $("center-all").onclick = () => {
+    const items = grid.getGridItems();
+    if (!items.length) return;
+    const left = Math.min(...items.map((e) => e.gridstackNode!.x!));
+    const right = Math.max(...items.map((e) => e.gridstackNode!.x! + e.gridstackNode!.w!));
+    const shift = Math.floor((grid.getColumn() - (right - left)) / 2) - left;
+    if (!shift) return;
+    grid.batchUpdate();
+    // Dans le bon ordre pour que les modules ne se poussent pas entre eux.
+    items.sort((a, b) => (b.gridstackNode!.x! - a.gridstackNode!.x!) * Math.sign(shift))
+      .forEach((e) => grid.update(e, { x: e.gridstackNode!.x! + shift }));
+    grid.batchUpdate(false);
+    persist();
+  };
 
   $("edit").onclick = () => {
     editing = !editing;
