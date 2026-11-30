@@ -107,7 +107,8 @@ interface Device { id: string; is_active: boolean; name: string }
 /**
  * Lance une lecture (playlist, album, titres). S'il n'y a aucun appareil
  * actif, on prend le premier disponible ; s'il n'y en a aucun, on ouvre
- * l'app Spotify du PC et on attend qu'elle apparaisse (12 s max).
+ * l'app Spotify du PC et on garde la lecture en attente jusqu'à ce qu'elle
+ * apparaisse (30 s max).
  */
 export async function playOn(ctx: ModuleContext, body: unknown): Promise<void> {
   const play = (device?: string) => api(`/me/player/play${device ? `?device_id=${encodeURIComponent(device)}` : ""}`, { method: "PUT", body });
@@ -115,9 +116,10 @@ export async function playOn(ctx: ModuleContext, body: unknown): Promise<void> {
   try {
     let list = await devices();
     if (!list.length) {
-      ctx.toast("Ouverture de Spotify…");
+      ctx.toast("Spotify démarre : la lecture se lancera dès qu'il est prêt.");
       await ctx.invoke("spotify_launch");
-      for (let i = 0; i < 12 && !list.length; i++) {
+      // Spotify met parfois 20 s à s'annoncer : on garde la demande en attente.
+      for (let i = 0; i < 30 && !list.length; i++) {
         await new Promise((r) => setTimeout(r, 1000));
         list = await devices();
       }

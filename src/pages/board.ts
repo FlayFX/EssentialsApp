@@ -5,6 +5,9 @@
  * suit la place qu'il occupe réellement.
  */
 
+import { icon } from "../core/icons";
+
+const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 import { GridStack, type GridItemHTMLElement, type GridStackNode } from "gridstack";
 import "gridstack/dist/gridstack.min.css";
 import { createContext, getModule } from "../core/registry";
@@ -204,14 +207,30 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
       "Ajouter un module",
       mods.length === 0
         ? `<p class="muted">Aucun module installé ne peut être placé ici. Va dans la Bibliothèque.</p>`
-        : `<div class="picker">${mods
-            .map((m) => `<div class="picker-row">
+        : `<label class="picker-search">${icon("search", 16)}<span class="sr-only">Rechercher un module</span>
+             <input type="search" placeholder="Rechercher un module (musique, fichiers, son…)" autocomplete="off" /></label>
+           <div class="picker">${mods
+            .map((m) => `<div class="picker-row" data-text="${esc(norm(`${m.name} ${m.description} ${m.category}`))}">
                 <span class="picker-icon">${esc(m.icon)}</span>
                 <div class="grow"><strong>${esc(m.name)}</strong><div class="sub">${esc(m.description)}</div></div>
                 ${SIZE_ORDER.filter((s) => m.widgets![s]).map((s) => `<button class="chip" data-m="${m.id}" data-s="${s}">${SIZE_LABELS[s]}</button>`).join("")}
               </div>`)
-            .join("")}</div>`,
+            .join("")}</div><p class="muted picker-none" hidden>Aucun module ne correspond.</p>`,
     );
+    const q = el.querySelector<HTMLInputElement>(".picker-search input");
+    if (q) {
+      q.focus();
+      q.oninput = () => {
+        const words = norm(q.value).split(/\s+/).filter(Boolean);
+        let shown = 0;
+        el.querySelectorAll<HTMLElement>(".picker-row").forEach((r) => {
+          const ok = words.every((w) => r.dataset.text!.includes(w));
+          r.hidden = !ok;
+          if (ok) shown++;
+        });
+        el.querySelector<HTMLElement>(".picker-none")!.hidden = shown > 0;
+      };
+    }
     el.querySelectorAll<HTMLElement>("[data-m]").forEach((b) => {
       b.onclick = () => {
         const size = SIZE_PRESETS[b.dataset.s as WidgetSize];

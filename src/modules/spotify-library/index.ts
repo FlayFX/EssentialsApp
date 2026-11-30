@@ -44,8 +44,10 @@ function homeWidget(el: HTMLElement, ctx: ModuleContext, big: boolean) {
     ctx.storage.set("pinned", isPinned(m.id) ? pinned().filter((p) => p.id !== m.id) : [...pinned(), m]);
     window.dispatchEvent(new Event("spotify-pins"));
   };
-  let recent: Mini[] = [];
-  let fallback = false;
+  // Dernières playlists gardées en mémoire : affichées tout de suite, même
+  // avant que Spotify (ou internet) réponde, puis rafraîchies.
+  let recent: Mini[] = ctx.storage.get<Mini[]>("recentCache", []);
+  let fallback = ctx.storage.get<boolean>("recentFallback", false);
   let results: Mini[] | null = null;
   let tracks: Track[] = [];
 
@@ -96,9 +98,14 @@ function homeWidget(el: HTMLElement, ctx: ModuleContext, big: boolean) {
     }, 300);
   };
   const load = async () => {
-    ({ list: recent, fallback } = await recentPlaylists());
+    const r = await recentPlaylists();
+    if (!r.list.length && recent.length) return; // hors ligne : on garde la mémoire
+    ({ list: recent, fallback } = r);
+    ctx.storage.set("recentCache", recent);
+    ctx.storage.set("recentFallback", fallback);
     draw();
   };
+  if (recent.length || pinned().length) draw();
   load();
   window.addEventListener("spotify-pins", draw);
   window.addEventListener("spotify-played", load);

@@ -1024,3 +1024,9 @@ body.nav-float #page { flex: 1; min-height: 0; }
 .spl-track:hover { background: var(--chip); }
 .spl-hint { margin: 2px 0 0; }
 .sp-launch { margin-top: 10px; }
+
+/* Fenêtres : le contenu défile (min-height: 0 obligatoire dans une colonne flex) */
+.modal-body { min-height: 0; overscroll-behavior: contain; }
+.picker-search { position: sticky; top: -16px; z-index: 1; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; margin: -2px 0 10px; border-radius: 14px; background: var(--chip); color: var(--muted); box-shadow: 0 -16px 0 var(--surface); }
+.picker-search:focus-within { outline: 2px solid var(--accent); }
+.picker-search input { all: unset; flex: 1; min-width: 0; color: var(--text); font: 500 15px var(--font); }
