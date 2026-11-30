@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>EssentialsApp Capture</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/capture-overlay.ts"></script>
+  </head>
+  <body class="cap">
+    <img id="shot" alt="" />
+    <div id="shade"><i></i><i></i><i></i><i></i></div>
+    <div id="sel" hidden><canvas id="draw"></canvas><span id="dim-label"></span></div>
+    <div id="hint">
+      Fais glisser pour sélectionner une zone
+      <button class="btn small" id="fullscreen">🖥 Écran entier (Entrée)</button>
+      <button class="btn small secondary" id="cancel">Annuler (Échap)</button>
+    </div>
+    <div id="bar" hidden></div>
+  </body>
+</html>

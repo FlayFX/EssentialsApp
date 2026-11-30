@@ -1,0 +1,118 @@
+/**
+ * Mode démo web : remplace le cœur natif (Rust) par des données fictives pour
+ * pouvoir essayer l'interface dans un navigateur, sur téléphone par exemple.
+ * Les fonctions qui demandent vraiment le PC renvoient un message clair.
+ */
+
+const DESKTOP_ONLY = "Disponible dans l'app Windows / macOS / Linux (pas dans la démo web).";
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const now = () => Math.floor(Date.now() / 1000);
+const GB = 1024 ** 3;
+
+let clip = [
+  { id: 3, text: "https://github.com/FlayFX/EssentialsApp", at: Date.now() - 60_000, pinned: true },
+  { id: 2, text: "Réunion jeudi 14 h : point sur la v0.5", at: Date.now() - 600_000, pinned: false },
+  { id: 1, text: "npm run tauri dev", at: Date.now() - 3_600_000, pinned: false },
+];
+
+function diskTree(path: string, depth: number): unknown {
+  const names = ["Windows", "Program Files", "Users", "Jeux", "ProgramData", "Steam", "Vidéos", "Téléchargements", "Projets", "Temp"];
+  const children = depth > 0
+    ? names.map((n, i) => ({ ...(diskTree(`${path}\\${n}`, depth - 1) as object), name: n, size: Math.round((names.length - i) ** 2 * rand(1, 4) * GB) }))
+    : ["film.mkv", "jeu.pak", "archive.zip", "photo.raw", "setup.exe"].map((n, i) => ({ name: n, path: `${path}\\${n}`, size: Math.round((6 - i) * rand(0.2, 2) * GB), files: 1, is_dir: false, grouped: false, children: [] }));
+  const size = (children as { size: number }[]).reduce((a, c) => a + c.size, 0);
+  return { name: path, path, size, files: Math.round(size / 3e6), is_dir: true, grouped: false, children };
+}
+
+const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
+  system_info: () => ({ os: "Windows", os_version: "11 Pro (démo)", host: "PC-GAMER", cpu: "AMD Ryzen 7 7800X3D", cores: 16, uptime: 3 * 3600 + 1240 }),
+  system_stats: () => ({ cpu_usage: rand(6, 38), mem_total: 32 * GB, mem_used: rand(11, 15) * GB }),
+  list_disks: () => [
+    { name: "Système", mount: "C:\\", total: 1000 * GB, available: 312 * GB },
+    { name: "Jeux", mount: "D:\\", total: 2000 * GB, available: 1404 * GB },
+  ],
+  scan_junk: () => [
+    { id: "user_temp", label: "Fichiers temporaires", description: "Dossier temporaire de l'utilisateur", path: "%TEMP%", exists: true, files: 1843, bytes: 2.4 * GB },
+    { id: "windows_temp", label: "Temporaires Windows", description: "C:\\Windows\\Temp", path: "C:\\Windows\\Temp", exists: true, files: 312, bytes: 0.6 * GB },
+    { id: "inet_cache", label: "Cache Internet (Edge / IE)", description: "Fichiers Internet temporaires", path: "INetCache", exists: true, files: 5210, bytes: 0.9 * GB },
+  ],
+  clean_junk: (a) => (a.ids as string[]).map((id) => ({ id, deleted_files: 500, freed_bytes: 0.8 * GB, skipped: 3 })),
+  list_system_tools: () => [
+    { id: "taskmgr", label: "Gestionnaire des tâches" }, { id: "devmgmt", label: "Gestionnaire de périphériques" },
+    { id: "control", label: "Panneau de configuration" }, { id: "services", label: "Services" },
+  ],
+  disk_scan: (a) => diskTree(String(a.path), 2),
+  user_folders: () => [
+    { id: "home", label: "Dossier personnel", path: "C:\\Users\\Demo" }, { id: "desktop", label: "Bureau", path: "C:\\Users\\Demo\\Desktop" },
+    { id: "documents", label: "Documents", path: "C:\\Users\\Demo\\Documents" }, { id: "downloads", label: "Téléchargements", path: "C:\\Users\\Demo\\Downloads" },
+    { id: "pictures", label: "Images", path: "C:\\Users\\Demo\\Pictures" }, { id: "videos", label: "Vidéos", path: "C:\\Users\\Demo\\Videos" },
+  ],
+  recent_files: () => ["Devis client.pdf", "Budget 2026.xlsx", "Montage vlog.mp4", "Notes réunion.docx", "Logo final.png", "Sauvegarde.zip"]
+    .map((n, i) => ({ name: n.replace(/\.\w+$/, ""), path: `C:\\Users\\Demo\\Documents\\${n}`, modified: now() - i * 5400, size: 1e6 })),
+  list_images: () => [],
+  clipboard_history: () => clip,
+  clipboard_copy: () => null,
+  clipboard_pin: (a) => ((clip = clip.map((c) => (c.id === a.id ? { ...c, pinned: !!a.pinned } : c))), null),
+  clipboard_delete: (a) => ((clip = clip.filter((c) => c.id !== a.id)), null),
+  clipboard_clear: () => ((clip = clip.filter((c) => c.pinned)), null),
+  clipboard_is_paused: () => false,
+  claude_status: () => ({ claude_code_found: false, projects: 0 }),
+  claude_sessions: () => [],
+  project_git_summary: () => ({
+    is_repo: true, branch: "main", total_commits: 42, first_commit: now() - 30 * 86400, last_commit: now() - 3600,
+    estimated_minutes: 1860, sessions: 14, commits_7d: 9, uncommitted_files: 3,
+    recent: ["Bureau façon HUD", "Capture de zone", "Apps et modules", "Thèmes", "Premier lancement"]
+      .map((m, i) => ({ hash: `a1b2c${i}d`, message: m, author: "FlayFX", date: now() - i * 86400 })),
+  }),
+  screenshot_dir: () => "C:\\Users\\Demo\\Pictures\\Screenshots\\EssentialsApp",
+  screenshot_windows: () => [],
+  screenshot_get_hotkey: () => "PrintScreen",
+  "plugin:dialog|open": () => null,
+  "plugin:dialog|save": () => null,
+  "plugin:event|listen": () => Math.floor(Math.random() * 1e6),
+  "plugin:event|unlisten": () => null,
+  "plugin:event|emit": () => null,
+  "plugin:event|emit_to": () => null,
+};
+
+/** Commandes qui n'ont pas de sens hors du PC. */
+const DESKTOP = /^(web_|overlay_|screenshot_(region|capture|copy|upload|set_hotkey|save|delete|read)|project_run|project_open_editor|launch_path|open_system_tool|oauth_listen|clipboard_set_paused|read_text_file|write_text_file)/;
+
+let cb = 1;
+(window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+  metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+  transformCallback: () => cb++,
+  unregisterCallback: () => {},
+  convertFileSrc: (p: string) => p,
+  async invoke(cmd: string, args: Record<string, unknown> = {}) {
+    if (cmd === "open_url") return null;
+    if (handlers[cmd]) return handlers[cmd](args);
+    if (DESKTOP.test(cmd)) throw DESKTOP_ONLY;
+    return null;
+  },
+};
+
+(window as unknown as { __TAURI_EVENT_PLUGIN_INTERNALS__: unknown }).__TAURI_EVENT_PLUGIN_INTERNALS__ = {
+  unregisterListener: () => {},
+};
+
+// Premier lancement de la démo : quelques apps en plus et un exemple de projet.
+try {
+  if (!localStorage.getItem("essentials.demo.seeded")) {
+    localStorage.setItem("essentials.demo.seeded", "1");
+    localStorage.setItem("essentials.apps.installed", JSON.stringify(["systeme", "fichiers", "organisation", "claude", "captures", "spotify", "social"]));
+    localStorage.setItem("essentials.data.tasks", JSON.stringify([
+      { id: "t1", text: "Tester l'app sur Windows", done: false, date: new Date().toISOString().slice(0, 10) },
+      { id: "t2", text: "Choisir la licence (MIT ou GPL)", done: false },
+      { id: "t3", text: "Installer l'app GitHub Claude", done: true },
+    ]));
+    localStorage.setItem("essentials.data.claude.projects", JSON.stringify([{
+      id: "p1", name: "EssentialsApp", path: "C:\\Projets\\EssentialsApp", command: "npm run tauri dev", claudeLinks: [],
+      status: "en-cours", progress: 55, notes: "- Fait : apps, modules, thèmes, captures\n- À faire : tests Windows, pilotes", time: [], running: null,
+      color: "#4f8cff", createdAt: Date.now(),
+    }]));
+  }
+} catch {
+  /* stockage indisponible : la démo marche quand même */
+}

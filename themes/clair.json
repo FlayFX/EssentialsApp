@@ -1,0 +1,24 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "clair",
+  "name": "Clair",
+  "author": "EssentialsApp",
+  "version": "1.0.0",
+  "description": "Un thème lumineux et sobre.",
+  "mode": "light",
+  "colors": {
+    "bg": "#f4f5f8",
+    "sidebar": "#ffffff",
+    "surface": "#ffffff",
+    "border": "#e1e4eb",
+    "text": "#1c2030",
+    "muted": "#6b7285",
+    "accent": "#3a6ff7",
+    "accentText": "#ffffff",
+    "ok": "#1fa971",
+    "warn": "#d98a00",
+    "danger": "#e04848"
+  },
+  "radius": 12,
+  "wallpaper": "linear-gradient(160deg, #eef2ff 0%, #f4f5f8 50%)"
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Fenêtres de l'app (pas les pages web du navigateur multi-vues)",
+  "windows": [
+    "main",
+    "overlay",
+    "clipboard-popup",
+    "capture-overlay"
+  ],
+  "permissions": [
+    "core:default",
+    "opener:default",
+    "dialog:default"
+  ]
+}

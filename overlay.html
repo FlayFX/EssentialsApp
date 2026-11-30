@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>EssentialsApp Overlay</title>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; pointer-events: none; user-select: none; }
+      #crosshair { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); line-height: 0; }
+      #stats { position: fixed; padding: 6px 10px; border-radius: 6px; font-family: Consolas, "Courier New", monospace; font-weight: 600; white-space: pre; text-shadow: 0 0 3px #000; }
+      #stats.bg { background: rgba(0, 0, 0, 0.45); }
+      .top-left { top: 12px; left: 12px; } .top-right { top: 12px; right: 12px; }
+      .bottom-left { bottom: 12px; left: 12px; } .bottom-right { bottom: 12px; right: 12px; }
+    </style>
+    <script type="module" src="/src/overlay.ts"></script>
+  </head>
+  <body>
+    <div id="crosshair"></div>
+    <div id="stats"></div>
+  </body>
+</html>
