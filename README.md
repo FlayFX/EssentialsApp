@@ -30,7 +30,7 @@ It is built from three simple pieces:
 | **Theme** | Colours, corners, font and wallpaper, as a JSON file | Themes page |
 
 - **Floating top bar** with a global search (`Ctrl+K`): apps, modules, setups, folders and recent files.
-- **5 themes** (Nuit by default, Carbone, Violet, Ambre, Clair) and your own.
+- **2 themes**: Sombre (default) and Clair, plus any theme you create or import.
 - **Customize everything**: floating bar, or a bar on the left, right, top or bottom; choose and order the apps it shows; interface size, spacing, font, accent, corners, module transparency and blur, your own wallpapers, start page, export / import of all settings.
 - **Home** and **Desk** are free-form grids: drag, stretch, and save up to 5 layouts each. The Desk uses a finer grid and stays empty until you fill it.
 - The **Library** lets you install and remove apps and modules. Community modules are added after review.

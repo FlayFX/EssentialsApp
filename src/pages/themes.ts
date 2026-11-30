@@ -27,7 +27,27 @@ const COLOR_LABELS: Record<keyof ThemeDefinition["colors"], string> = {
   ok: "Succès",
   warn: "Avertissement",
   danger: "Danger",
+  bar: "Barre flottante",
+  barText: "Texte de la barre",
+  barMuted: "Icônes de la barre",
+  barChip: "Recherche (barre)",
+  player: "Lecteur de musique",
+  playerText: "Texte du lecteur",
+  playerMuted: "Texte secondaire du lecteur",
+  playerChip: "Détails du lecteur",
+  note: "Pense-bête",
+  noteText: "Texte du pense-bête",
+  chip: "Boutons doux",
 };
+
+/** Couleur de repli d'une couleur facultative absente du thème. */
+const FALLBACK: Partial<Record<keyof ThemeDefinition["colors"], keyof ThemeDefinition["colors"]>> = {
+  bar: "sidebar", barText: "text", barMuted: "muted", barChip: "border",
+  player: "surface", playerText: "text", playerMuted: "muted", playerChip: "border",
+  note: "warn", noteText: "text", chip: "border",
+};
+const colorOf = (t: ThemeDefinition, k: keyof ThemeDefinition["colors"]): string =>
+  t.colors[k] ?? t.colors[FALLBACK[k]!] ?? "#888888";
 
 const FONTS = [
   ["", "Par défaut"],
@@ -160,7 +180,7 @@ export function renderThemes(page: HTMLElement): Cleanup {
           <h2>Couleurs</h2>
           <div class="color-grid">${(Object.keys(COLOR_LABELS) as (keyof ThemeDefinition["colors"])[])
             .map(
-              (k) => `<label class="color-field"><input type="color" data-color="${k}" value="${toHex(t.colors[k])}" /><span>${COLOR_LABELS[k]}</span></label>`,
+              (k) => `<label class="color-field"><input type="color" data-color="${k}" value="${toHex(colorOf(t, k))}" /><span>${COLOR_LABELS[k]}</span></label>`,
             )
             .join("")}</div>
         </section>

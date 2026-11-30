@@ -16,7 +16,7 @@ Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en
 ## Interface
 
 - **Barre flottante en haut** avec une recherche globale (`Ctrl+K`) : apps, modules, setups, dossiers et fichiers récents.
-- **5 thèmes** : Nuit (par défaut), Carbone, Violet, Ambre et Clair, plus les tiens.
+- **2 thèmes** : Sombre (par défaut) et Clair, plus ceux que tu crées ou importes.
 - **Accueil** prêt à l'emploi : boutons Setup, lecteur Spotify, pense-bête, accès à tes fichiers. Le **Bureau** reste vide tant que tu ne l'as pas rempli.
 
 ## Apps

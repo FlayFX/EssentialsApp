@@ -98,6 +98,50 @@
         "danger": {
           "type": "string",
           "description": "Couleur CSS (ex : #4f8cff, rgb(...))"
+        },
+        "bar": {
+          "type": "string",
+          "description": "Facultatif. Fond de la barre flottante"
+        },
+        "barText": {
+          "type": "string",
+          "description": "Facultatif. Texte de la barre flottante"
+        },
+        "barMuted": {
+          "type": "string",
+          "description": "Facultatif. Icônes non actives de la barre"
+        },
+        "barChip": {
+          "type": "string",
+          "description": "Facultatif. Champ de recherche dans la barre"
+        },
+        "player": {
+          "type": "string",
+          "description": "Facultatif. Fond du lecteur de musique"
+        },
+        "playerText": {
+          "type": "string",
+          "description": "Facultatif. Texte du lecteur"
+        },
+        "playerMuted": {
+          "type": "string",
+          "description": "Facultatif. Texte secondaire du lecteur"
+        },
+        "playerChip": {
+          "type": "string",
+          "description": "Facultatif. Pochette vide et barre de progression du lecteur"
+        },
+        "note": {
+          "type": "string",
+          "description": "Facultatif. Fond du pense-bête"
+        },
+        "noteText": {
+          "type": "string",
+          "description": "Facultatif. Texte du pense-bête"
+        },
+        "chip": {
+          "type": "string",
+          "description": "Facultatif. Fond des boutons doux (setups, raccourcis fichiers)"
         }
       }
     },

@@ -1,6 +1,7 @@
 import type { EssentialsModule, ModuleContext } from "../../core/types";
 import { esc, every, pageHeader } from "../../core/ui";
 import { api, disconnect, isConnected, onSpotifyChanged, renderConnect } from "../../shared/spotify";
+import { icon } from "../../core/icons";
 
 interface Image { url: string }
 interface Playback {
@@ -17,14 +18,14 @@ const time = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms 
 
 function cover(p: Playback | null): string {
   const img = p?.item?.album?.images?.[0]?.url ?? p?.item?.show?.images?.[0]?.url;
-  return img ? `<img class="sp-cover" src="${esc(img)}" alt="" />` : `<div class="sp-cover sp-empty">🎧</div>`;
+  return img ? `<img class="sp-cover" src="${esc(img)}" alt="" />` : `<div class="sp-cover sp-empty">${icon("spotify", 34)}</div>`;
 }
 
 const controls = (p: Playback | null, extra: boolean) => `<div class="sp-controls">
   ${extra ? `<button class="icon-btn ${p?.shuffle_state ? "on" : ""}" data-c="shuffle" title="Aléatoire">🔀</button>` : ""}
-  <button class="icon-btn" data-c="prev" title="Précédent">⏮</button>
-  <button class="sp-play" data-c="toggle" title="Lecture / pause">${p?.is_playing ? "⏸" : "▶"}</button>
-  <button class="icon-btn" data-c="next" title="Suivant">⏭</button>
+  <button class="sp-btn" data-c="prev" title="Précédent" aria-label="Précédent">${icon("prev", 16)}</button>
+  <button class="sp-play" data-c="toggle" title="Lecture / pause" aria-label="${p?.is_playing ? "Pause" : "Lecture"}">${icon(p?.is_playing ? "pause" : "play", 18)}</button>
+  <button class="sp-btn" data-c="next" title="Suivant" aria-label="Suivant">${icon("next", 16)}</button>
   ${extra ? `<button class="icon-btn ${p?.repeat_state !== "off" ? "on" : ""}" data-c="repeat" title="Répéter">🔁</button>` : ""}
 </div>`;
 
@@ -54,7 +55,7 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
     const title = p?.item ? esc(p.item.name) : "Rien en cours de lecture";
     const artist = p?.item ? esc(p.item.artists?.map((a) => a.name).join(", ") ?? p.item.show?.name ?? "") : "Lance Spotify sur un appareil";
     const pct = p?.item ? (p.progress_ms / p.item.duration_ms) * 100 : 0;
-    const progress = p?.item ? `<div class="sp-progress"><span>${time(p.progress_ms)}</span><div class="meter"><div style="width:${pct}%;background:#1db954"></div></div><span>${time(p.item.duration_ms)}</span></div>` : "";
+    const progress = p?.item ? `<div class="sp-progress"><span>${time(p.progress_ms)}</span><div class="sp-bar"><div style="width:${pct}%"></div></div><span>${time(p.item.duration_ms)}</span></div>` : "";
     const body =
       size === "small"
         ? `<div class="sp-small">${cover(p)}<div class="grow"><div class="sp-title ellipsis">${title}</div><div class="sub ellipsis">${artist}</div></div>${controls(p, false)}</div>`
@@ -95,6 +96,15 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
 
   const mount = () => {
     if (!isConnected()) {
+      if (size === "medium" || size === "large") {
+        // Même allure que le lecteur, avec un bouton pour connecter Spotify.
+        el.innerHTML = `<div class="sp sp-${size} sp-off"><div class="sp-cover sp-empty">${icon("spotify", 34)}</div><div class="sp-info">
+          <div class="sp-title">Spotify</div><div class="sub">Connecte ton compte pour voir et piloter ta musique ici.</div>
+          <div class="sp-bar"><div style="width:0"></div></div>
+          <button class="btn sp-connect">Connecter Spotify</button></div></div>`;
+        el.querySelector<HTMLElement>(".sp-connect")!.onclick = () => ctx.openModule("spotify-player");
+        return () => {};
+      }
       renderConnect(el, ctx, size !== "full");
       return () => {};
     }

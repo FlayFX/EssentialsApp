@@ -130,6 +130,18 @@ export interface ThemeDefinition {
     ok: string;
     warn: string;
     danger: string;
+    /** Couleurs facultatives : sans elles, l'app les déduit des couleurs ci-dessus. */
+    bar?: string;
+    barText?: string;
+    barMuted?: string;
+    barChip?: string;
+    player?: string;
+    playerText?: string;
+    playerMuted?: string;
+    playerChip?: string;
+    note?: string;
+    noteText?: string;
+    chip?: string;
   };
   radius: number;
   font?: string;

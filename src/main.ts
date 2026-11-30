@@ -35,10 +35,11 @@ let route = "home";
 let cleanup: (() => void) | null = null;
 
 const HOME_DEFAULTS: Omit<WidgetItem, "id">[] = [
-  { module: "mood-launcher", x: 0, y: 0, w: 8, h: 2 },
-  { module: "spotify-player", x: 8, y: 0, w: 4, h: 5 },
-  { module: "notes", x: 0, y: 2, w: 4, h: 3 },
-  { module: "explorer", x: 4, y: 2, w: 4, h: 3 },
+  { module: "mood-launcher", x: 0, y: 0, w: 6, h: 2 },
+  { module: "spotify-player", x: 6, y: 0, w: 3, h: 5 },
+  { module: "notes", x: 9, y: 0, w: 3, h: 2 },
+  { module: "explorer", x: 0, y: 2, w: 6, h: 3 },
+  { module: "system", x: 9, y: 2, w: 3, h: 3 },
 ];
 
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. */
@@ -58,7 +59,8 @@ function renderDesk(el: HTMLElement): Cleanup {
 
 /** En-tête des pages Accueil / Bureau : date + titre. */
 function hello(title: string): string {
-  const d = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const now = new Date();
+  const d = `${now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · ${now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
   return `<div class="hello"><span class="hello-date">${esc(d)}</span><span class="home-greeting">${esc(title)}</span></div>`;
 }
 

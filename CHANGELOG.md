@@ -6,7 +6,7 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 ### Added
 - New design: floating top bar (default), Sora font, rounded cards, line icons instead of emoji in the navigation.
 - Global search (`Ctrl+K`) in the bar: pages, apps, modules, setups, folders and recent files, keyboard navigation.
-- 5 new themes: Nuit (default), Carbone, Violet, Ambre, Clair.
+- 2 themes matching the mockup: Sombre (default) and Clair. Themes can now set optional colours for the floating bar, the music player, the sticky note and soft buttons.
 - **Sticky note** module (Pense-bête) and a new **My files** home module (This PC, Downloads, Documents, Pictures, recent files).
 - Default Home: setup buttons, Spotify player, sticky note and files. The Desk stays empty until you add modules, with a clear empty state.
 ### Changed

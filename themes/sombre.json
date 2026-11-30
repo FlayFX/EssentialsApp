@@ -1,10 +1,10 @@
 {
   "$schema": "./theme.schema.json",
-  "id": "nuit",
-  "name": "Nuit",
+  "id": "sombre",
+  "name": "Sombre",
   "author": "EssentialsApp",
   "version": "2.0.0",
-  "description": "Bleu nuit et orange. Le thème par défaut.",
+  "description": "La même maquette en version sombre : bleu nuit et orange.",
   "mode": "dark",
   "colors": {
     "bg": "#0e1424",
@@ -17,9 +17,20 @@
     "accentText": "#1a0c02",
     "ok": "#3ecf8e",
     "warn": "#f5b13d",
-    "danger": "#ff6b6b"
+    "danger": "#ff6b6b",
+    "bar": "#18223a",
+    "barText": "#f2f5fa",
+    "barMuted": "#c9d1e2",
+    "barChip": "#22304f",
+    "player": "#18223a",
+    "playerText": "#f2f5fa",
+    "playerMuted": "#9aa6bf",
+    "playerChip": "#22304f",
+    "note": "#3a3320",
+    "noteText": "#f7edc6",
+    "chip": "#1f2a44"
   },
-  "radius": 18,
+  "radius": 22,
   "font": "\"Sora Variable\", \"Segoe UI\", system-ui, sans-serif",
   "wallpaper": "#0e1424"
 }

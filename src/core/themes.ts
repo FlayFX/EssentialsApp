@@ -15,7 +15,7 @@ export const BUILTIN_THEMES: ThemeDefinition[] = Object.entries(files)
 
 const CUSTOM_KEY = "themes.custom";
 const CURRENT_KEY = "themes.current";
-const DEFAULT_ID = "nuit";
+const DEFAULT_ID = "sombre";
 
 export function customThemes(): ThemeDefinition[] {
   return load<ThemeDefinition[]>(CUSTOM_KEY, []);
@@ -41,7 +41,25 @@ export function currentTheme(): ThemeDefinition {
   return getTheme(load(CURRENT_KEY, DEFAULT_ID));
 }
 
-const COLOR_VARS: Record<keyof ThemeDefinition["colors"], string> = {
+type RequiredColor = Exclude<keyof ThemeDefinition["colors"], OptionalColor>;
+type OptionalColor = "bar" | "barText" | "barMuted" | "barChip" | "player" | "playerText" | "playerMuted" | "playerChip" | "note" | "noteText" | "chip";
+
+/** Couleurs facultatives d'un thème (sinon déduites dans styles.css). */
+const OPTIONAL_VARS: Record<OptionalColor, string> = {
+  bar: "--bar",
+  barText: "--bar-text",
+  barMuted: "--bar-muted",
+  barChip: "--bar-chip",
+  player: "--player",
+  playerText: "--player-text",
+  playerMuted: "--player-muted",
+  playerChip: "--player-chip",
+  note: "--note",
+  noteText: "--note-text",
+  chip: "--chip",
+};
+
+const COLOR_VARS: Record<RequiredColor, string> = {
   bg: "--bg",
   sidebar: "--sidebar",
   surface: "--surface",
@@ -59,7 +77,12 @@ const COLOR_VARS: Record<keyof ThemeDefinition["colors"], string> = {
 export function applyTheme(t: ThemeDefinition): void {
   const root = document.documentElement.style;
   for (const [key, cssVar] of Object.entries(COLOR_VARS)) {
-    root.setProperty(cssVar, t.colors[key as keyof ThemeDefinition["colors"]]);
+    root.setProperty(cssVar, t.colors[key as RequiredColor]);
+  }
+  for (const [key, cssVar] of Object.entries(OPTIONAL_VARS)) {
+    const v = t.colors[key as OptionalColor];
+    if (v) root.setProperty(cssVar, v);
+    else root.removeProperty(cssVar);
   }
   root.setProperty("--radius", `${t.radius}px`);
   root.setProperty("--font", t.font || `"Segoe UI", system-ui, -apple-system, Roboto, sans-serif`);
@@ -100,6 +123,10 @@ export function validateTheme(t: unknown): string | null {
   for (const k of Object.keys(COLOR_VARS)) {
     const v = (th.colors as Record<string, unknown>)[k];
     if (typeof v !== "string" || !CSS.supports("color", v)) return `Couleur « ${k} » invalide.`;
+  }
+  for (const k of Object.keys(OPTIONAL_VARS)) {
+    const v = (th.colors as Record<string, unknown>)[k];
+    if (v !== undefined && (typeof v !== "string" || !CSS.supports("color", v))) return `Couleur « ${k} » invalide.`;
   }
   // Pas d'url() : un thème ne doit pas pouvoir charger de ressource externe.
   const text = JSON.stringify(t);
