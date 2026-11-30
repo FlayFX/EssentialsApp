@@ -1,5 +1,7 @@
 # Créer un module EssentialsApp
 
+Un **module** est un conteneur : il a une vue complète et/ou jusqu'à 3 widgets. Il peut vivre dans une ou plusieurs **apps** (les onglets de la barre latérale, voir [APPS.md](APPS.md)) ou seul, sur l'accueil. Sur l'accueil, l'utilisateur peut placer le widget de n'importe quel module installé.
+
 Un module est un dossier `src/modules/<id>/` avec un fichier `index.ts`. Ce fichier exporte par défaut un objet `EssentialsModule`.
 L'app découvre ce dossier automatiquement : il n'y a rien à enregistrer ailleurs. Le module apparaît alors dans la **Bibliothèque**, et chaque utilisateur choisit de l'installer ou non.
 
@@ -7,10 +9,14 @@ L'app découvre ce dossier automatiquement : il n'y a rien à enregistrer ailleu
 
 | Vue | Obligatoire | Où elle s'affiche |
 |---|---|---|
-| `page` | oui | En plein écran, depuis le menu latéral |
+| `full` | non* | Sous-onglet de l'app, ou page seule pour un module autonome |
 | `widgets.small` | non | Sur l'accueil, en petit format (3 × 2 cases) |
 | `widgets.medium` | non | Sur l'accueil, en format moyen (6 × 3 cases) |
 | `widgets.large` | non | Sur l'accueil, en grand format (6 × 5 cases) |
+
+\* Un module doit fournir au moins `full` ou un widget.
+
+`apps: ["claude"]` place le module dans l'app « Projets Claude » quand elle est installée. Sans `apps`, le module est **autonome** : sa vue complète apparaît dans la section « Modules » du menu.
 
 L'utilisateur peut étirer un widget comme il veut. L'app choisit alors la variante la plus adaptée à la place disponible, puis l'affiche à nouveau. Pour un rendu fluide à l'intérieur d'une variante, le conteneur `.widget-body` est un *container* CSS : tu peux utiliser les unités `cqw` / `cqh` et les `@container` queries.
 
@@ -29,15 +35,16 @@ const module: EssentialsModule = {
   version: "1.0.0",
   author: "TonPseudo",
   category: "autre",
+  apps: [],                    // apps qui l'incluent ; vide = autonome
   permissions: [],             // voir plus bas
 
-  page: (el, ctx) => {
+  full: (el, ctx) => {
     const count = ctx.storage.get("clicks", 0);
     el.innerHTML = pageHeader("Bonjour", "Mon premier module") +
       `<button class="btn">Cliqué ${count} fois</button>`;
     el.querySelector("button")!.onclick = () => {
       ctx.storage.set("clicks", count + 1);
-      ctx.navigate("hello");   // ré-affiche la page
+      ctx.openModule("hello"); // ré-affiche la vue
     };
   },
 
@@ -64,8 +71,9 @@ Une vue (page ou widget) peut renvoyer une fonction de **nettoyage**, éventuell
 | `ctx.invoke(cmd, args)` | Appelle une commande native, refusée si la permission n'est pas déclarée |
 | `ctx.storage.get(key, défaut)` / `set(key, valeur)` | Stockage persistant propre au module |
 | `ctx.toast(message, erreur?)` | Affiche une notification |
-| `ctx.navigate(moduleId)` | Ouvre la page d'un module |
-| `ctx.view` | `"page"`, `"small"`, `"medium"` ou `"large"` |
+| `ctx.openModule(moduleId)` | Ouvre la vue complète d'un module (dans son app si elle est installée) |
+| `ctx.view` | `"full"`, `"small"`, `"medium"` ou `"large"` |
+| `ctx.appId` | App dans laquelle la vue est affichée (vide sur l'accueil) |
 | `ctx.platform` | `"windows"`, `"macos"` ou `"linux"` |
 
 Utilitaires disponibles dans `src/core/ui.ts` : `esc` (échappement HTML, à utiliser **toujours** sur les données affichées), `fmtBytes`, `fmtDate`, `meter`, `pageHeader`, `modal`, `every`.
@@ -83,8 +91,15 @@ Un module ne peut appeler une commande native que s'il déclare la permission co
 | `fs.recent` | `user_folders`, `recent_files` |
 | `fs.images` | `list_images` |
 | `fs.dialog` | `read_text_file`, `write_text_file` |
-| `apps.launch` | `launch_path` |
+| `apps.launch` | `launch_path`, `open_url` |
+| `apps.run` | `project_run`, `project_open_editor` |
 | `overlay` | `overlay_show`, `overlay_hide` |
+| `clipboard` | `clipboard_*` |
+| `web` | `web_*` (pages web natives du navigateur multi-vues) |
+| `dev.git` | `project_git_summary` |
+| `claude.local` | `claude_status`, `claude_sessions`, `claude_session_messages` |
+
+Pour partager des données entre plusieurs modules d'une même app, place le code commun dans `src/shared/` (exemples : `shared/tasks.ts`, `shared/claude.ts`).
 
 Besoin d'une nouvelle capacité native ? Ajoute une commande Rust dans `src-tauri/src/`, enregistre-la dans `lib.rs` et associe-la à une permission. Ces modifications sont relues avec une attention particulière.
 

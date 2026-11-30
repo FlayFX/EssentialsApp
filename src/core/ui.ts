@@ -34,10 +34,16 @@ export function fmtDate(secs: number): string {
 }
 
 export function toast(msg: string, error = false): void {
+  let box = document.getElementById("toasts");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "toasts";
+    document.body.appendChild(box);
+  }
   const el = document.createElement("div");
   el.className = `toast${error ? " error" : ""}`;
   el.textContent = msg;
-  document.body.appendChild(el);
+  box.appendChild(el);
   setTimeout(() => el.remove(), 4000);
 }
 

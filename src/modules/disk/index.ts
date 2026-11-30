@@ -204,9 +204,10 @@ const module: EssentialsModule = {
   icon: "💽",
   version: "1.0.0",
   author: "EssentialsApp",
+  apps: ["systeme", "fichiers"],
   category: "fichiers",
   permissions: ["system.info", "fs.scan"],
-  page,
+  full: page,
   widgets: {
     small: async (el, ctx) => {
       const disks = await ctx.invoke<Disk[]>("list_disks");

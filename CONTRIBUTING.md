@@ -4,6 +4,7 @@ Merci de vouloir participer ! EssentialsApp est open source et pensé pour que c
 
 ## Ce que tu peux proposer
 
+- **Une app** : voir [docs/APPS.md](docs/APPS.md)
 - **Un module** : voir [docs/MODULES.md](docs/MODULES.md)
 - **Un thème** : voir [docs/THEMES.md](docs/THEMES.md)
 - Des corrections de bugs, des traductions, des améliorations

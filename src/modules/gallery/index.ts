@@ -82,10 +82,11 @@ const module: EssentialsModule = {
   icon: "🖼️",
   version: "1.0.0",
   author: "EssentialsApp",
+  apps: ["fichiers"],
   category: "médias",
   permissions: ["fs.images", "fs.recent"],
 
-  page: async (el, ctx) => {
+  full: async (el, ctx) => {
     const draw = async () => {
       const dir = await folder(ctx);
       el.innerHTML =

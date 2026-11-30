@@ -48,10 +48,11 @@ const module: EssentialsModule = {
   icon: "📁",
   version: "1.0.0",
   author: "EssentialsApp",
+  apps: ["fichiers"],
   category: "fichiers",
   permissions: ["fs.recent", "apps.launch"],
 
-  page: async (el, ctx) => {
+  full: async (el, ctx) => {
     const [folders, files] = await Promise.all([
       ctx.invoke<Folder[]>("user_folders"),
       ctx.invoke<FileEntry[]>("recent_files", { limit: 100 }),

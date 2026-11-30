@@ -1,0 +1,199 @@
+//! Navigateur multi-vues : de vraies pages web (webviews natives) placées
+//! par-dessus les cases de la grille de l'interface.
+//!
+//! L'interface envoie la position et la taille de chaque case (en pixels
+//! logiques, relatives à la fenêtre) ; chaque vue est une webview enfant de
+//! la fenêtre principale, sans accès aux commandes de l'app.
+
+use tauri::webview::WebviewBuilder;
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
+
+/// Sous Linux, Tauri empile les webviews enfants dans une boîte verticale au
+/// lieu de les positionner. On place donc l'interface dans un `gtk::Overlay`
+/// et les pages web dans un `gtk::Fixed` posé par-dessus, où l'on peut les
+/// placer au pixel près. (Windows et macOS positionnent nativement.)
+#[cfg(target_os = "linux")]
+pub mod linux {
+    use gtk::prelude::*;
+    use std::cell::RefCell;
+
+    thread_local! {
+        static FIXED: RefCell<Option<gtk::Fixed>> = const { RefCell::new(None) };
+    }
+
+    /// À appeler une fois, avec la webview de l'interface.
+    pub fn setup(main: &tauri::Webview) {
+        let _ = main.with_webview(|pv| {
+            let wv = pv.inner();
+            let Some(parent) = wv.parent().and_then(|p| p.downcast::<gtk::Box>().ok()) else {
+                return;
+            };
+            parent.remove(&wv);
+            let overlay = gtk::Overlay::new();
+            overlay.add(&wv);
+            let fixed = gtk::Fixed::new();
+            overlay.add_overlay(&fixed);
+            overlay.set_overlay_pass_through(&fixed, true);
+            parent.pack_start(&overlay, true, true, 0);
+            overlay.show_all();
+            FIXED.with(|f| *f.borrow_mut() = Some(fixed));
+        });
+    }
+
+    /// Place une page web à (x, y) avec la taille donnée (pixels logiques).
+    pub fn place(wv: &tauri::Webview, x: f64, y: f64, w: f64, h: f64) {
+        let _ = wv.with_webview(move |pv| {
+            let widget = pv.inner();
+            FIXED.with(|f| {
+                let Some(fixed) = f.borrow().clone() else {
+                    return;
+                };
+                let in_fixed = widget
+                    .parent()
+                    .is_some_and(|p| p == *fixed.upcast_ref::<gtk::Widget>());
+                if in_fixed {
+                    fixed.move_(&widget, x as i32, y as i32);
+                } else {
+                    if let Some(p) = widget
+                        .parent()
+                        .and_then(|p| p.downcast::<gtk::Container>().ok())
+                    {
+                        p.remove(&widget);
+                    }
+                    fixed.put(&widget, x as i32, y as i32);
+                }
+                widget.set_size_request(w.max(1.0) as i32, h.max(1.0) as i32);
+                widget.show();
+            });
+        });
+    }
+}
+
+fn label(id: &str) -> String {
+    let clean: String = id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .take(40)
+        .collect();
+    format!("web-{clean}")
+}
+
+fn parse_url(url: &str) -> Result<Url, String> {
+    let url = url.trim();
+    let full = if url.contains("://") {
+        url.to_string()
+    } else if url.contains('.') && !url.contains(' ') {
+        format!("https://{url}")
+    } else {
+        format!("https://duckduckgo.com/?q={}", url.replace(' ', "+"))
+    };
+    let parsed = Url::parse(&full).map_err(|e| format!("Adresse invalide : {e}"))?;
+    match parsed.scheme() {
+        "http" | "https" => Ok(parsed),
+        s => Err(format!("Protocole non autorisé : {s}")),
+    }
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub fn web_open(
+    app: AppHandle,
+    id: String,
+    url: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<String, String> {
+    let url = parse_url(&url)?;
+    let lbl = label(&id);
+    if let Some(wv) = app.get_webview(&lbl) {
+        wv.navigate(url.clone()).map_err(|e| e.to_string())?;
+        return Ok(url.to_string());
+    }
+    let window = app
+        .get_window("main")
+        .ok_or("Fenêtre principale introuvable")?;
+    window
+        .add_child(
+            WebviewBuilder::new(&lbl, WebviewUrl::External(url.clone())),
+            LogicalPosition::new(x, y),
+            LogicalSize::new(width.max(1.0), height.max(1.0)),
+        )
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    if let Some(wv) = app.get_webview(&lbl) {
+        linux::place(&wv, x, y, width, height);
+    }
+    Ok(url.to_string())
+}
+
+#[tauri::command]
+pub fn web_bounds(
+    app: AppHandle,
+    id: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    let Some(wv) = app.get_webview(&label(&id)) else {
+        return Ok(());
+    };
+    #[cfg(target_os = "linux")]
+    {
+        linux::place(&wv, x, y, width, height);
+        return Ok(());
+    }
+    #[allow(unreachable_code)]
+    wv.set_position(LogicalPosition::new(x, y))
+        .map_err(|e| e.to_string())?;
+    wv.set_size(LogicalSize::new(width.max(1.0), height.max(1.0)))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn web_reload(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
+    for id in ids {
+        if let Some(wv) = app.get_webview(&label(&id)) {
+            wv.reload().map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn web_zoom(app: AppHandle, id: String, zoom: f64) -> Result<(), String> {
+    match app.get_webview(&label(&id)) {
+        Some(wv) => wv
+            .set_zoom(zoom.clamp(0.25, 3.0))
+            .map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+/// Affiche ou masque des vues (masquées quand on quitte la page ou qu'une
+/// fenêtre modale doit passer au-dessus).
+#[tauri::command]
+pub fn web_visible(app: AppHandle, ids: Vec<String>, visible: bool) -> Result<(), String> {
+    for id in ids {
+        if let Some(wv) = app.get_webview(&label(&id)) {
+            if visible {
+                wv.show().map_err(|e| e.to_string())?;
+            } else {
+                wv.hide().map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn web_close(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
+    for id in ids {
+        if let Some(wv) = app.get_webview(&label(&id)) {
+            wv.close().map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}

@@ -1,8 +1,11 @@
-import { createContext, getModule, installedModules, onModulesChanged, setNavigate } from "./core/registry";
+import {
+  createContext, getModule, installedApps, installedModules, onRegistryChanged, setNavigate,
+} from "./core/registry";
 import { applyTheme, currentTheme } from "./core/themes";
 import type { Cleanup } from "./core/types";
 import { esc } from "./core/ui";
-import { renderHome } from "./pages/home";
+import { renderApp } from "./pages/app";
+import { renderBoard, type WidgetItem } from "./pages/board";
 import { renderLibrary } from "./pages/library";
 import { renderThemes } from "./pages/themes";
 
@@ -11,51 +14,81 @@ applyTheme(currentTheme());
 const page = document.getElementById("page")!;
 const nav = document.getElementById("nav")!;
 const navBottom = document.getElementById("nav-bottom")!;
-let current = "home";
+
+/**
+ * Routes :
+ *   home · library · themes
+ *   app:<appId>[:<onglet>]   onglet = "overview" ou id d'un module
+ *   module:<moduleId>        vue complète d'un module autonome
+ */
+let route = "home";
 let cleanup: (() => void) | null = null;
 
-const CORE_PAGES: Record<string, { label: string; icon: string; render: (el: HTMLElement) => Cleanup }> = {
-  home: { label: "Accueil", icon: "⌂", render: renderHome },
-  library: { label: "Bibliothèque", icon: "▦", render: renderLibrary },
-  themes: { label: "Thèmes", icon: "◐", render: renderThemes },
-};
+const HOME_DEFAULTS: Omit<WidgetItem, "id">[] = [
+  { module: "clock", x: 0, y: 0, w: 3, h: 2 },
+  { module: "system", x: 3, y: 0, w: 6, h: 2 },
+  { module: "cleaner", x: 9, y: 0, w: 3, h: 2 },
+  { module: "launcher", x: 0, y: 2, w: 7, h: 4 },
+  { module: "tasks", x: 7, y: 2, w: 5, h: 4 },
+  { module: "clipboard", x: 0, y: 6, w: 6, h: 3 },
+];
 
-function drawNav() {
-  const btn = (id: string, icon: string, label: string) =>
-    `<button data-page="${id}" class="${id === current ? "active" : ""}" title="${esc(label)}">
-      <span class="icon">${esc(icon)}</span><span class="label">${esc(label)}</span></button>`;
-  nav.innerHTML =
-    btn("home", CORE_PAGES.home.icon, CORE_PAGES.home.label) +
-    `<div class="nav-sep">Modules</div>` +
-    installedModules().map((m) => btn(m.id, m.icon, m.name)).join("");
-  navBottom.innerHTML =
-    btn("library", CORE_PAGES.library.icon, CORE_PAGES.library.label) +
-    btn("themes", CORE_PAGES.themes.icon, CORE_PAGES.themes.label);
-  document.querySelectorAll<HTMLElement>(".sidebar [data-page]").forEach((b) => {
-    b.onclick = () => navigate(b.dataset.page!);
-  });
+function greeting(): string {
+  const h = new Date().getHours();
+  return `<span class="home-greeting">${h < 6 ? "Bonne nuit" : h < 18 ? "Bonjour" : "Bonsoir"}</span>`;
 }
 
-async function navigate(id: string) {
+function drawNav() {
+  const top = route.split(":").slice(0, 2).join(":");
+  const btn = (id: string, icon: string, label: string) =>
+    `<button data-route="${id}" class="${id === top ? "active" : ""}" title="${esc(label)}">
+      <span class="icon">${esc(icon)}</span><span class="label">${esc(label)}</span></button>`;
+  const standalone = installedModules().filter((m) => !m.apps?.length && m.full);
+  nav.innerHTML =
+    btn("home", "⌂", "Accueil") +
+    `<div class="nav-sep">Apps</div>` +
+    installedApps().map((a) => btn(`app:${a.id}`, a.icon, a.name)).join("") +
+    (standalone.length ? `<div class="nav-sep">Modules</div>` + standalone.map((m) => btn(`module:${m.id}`, m.icon, m.name)).join("") : "");
+  navBottom.innerHTML = btn("library", "▦", "Bibliothèque") + btn("themes", "◐", "Thèmes");
+  document.querySelectorAll<HTMLElement>(".sidebar [data-route]").forEach((b) => (b.onclick = () => navigate(b.dataset.route!)));
+}
+
+async function navigate(to: string) {
   cleanup?.();
   cleanup = null;
   page.innerHTML = "";
   page.className = "";
   page.scrollTop = 0;
-
-  const core = CORE_PAGES[id];
-  const mod = core ? undefined : getModule(id);
-  current = core || mod ? id : "home";
+  route = to;
   drawNav();
 
+  const [kind, id, tab] = to.split(":");
+  let result: Cleanup | Promise<Cleanup>;
   try {
-    const result = core
-      ? core.render(page)
-      : await mod!.page(page, createContext(mod!, "page"));
-    // Si l'utilisateur a changé de page pendant le chargement, on nettoie aussitôt.
-    if (typeof result === "function") {
-      if (current === id) cleanup = result;
-      else result();
+    switch (kind) {
+      case "library":
+        result = renderLibrary(page);
+        break;
+      case "themes":
+        result = renderThemes(page);
+        break;
+      case "app":
+        result = renderApp(page, id, tab);
+        break;
+      case "module": {
+        const m = getModule(id);
+        result = m?.full ? m.full(page, createContext(m, "full")) : undefined;
+        break;
+      }
+      default:
+        page.classList.add("home");
+        result = renderBoard(page, { id: "home", title: greeting(), modules: installedModules, defaults: HOME_DEFAULTS });
+    }
+    const c = await result;
+    if (typeof c === "function") {
+      // Si on a changé de page pendant le chargement, on nettoie aussitôt.
+      if (route === to) cleanup = c;
+      else c();
     }
   } catch (e) {
     page.innerHTML += `<p class="error">Erreur : ${esc(String(e))}</p>`;
@@ -63,8 +96,7 @@ async function navigate(id: string) {
 }
 
 setNavigate(navigate);
-onModulesChanged(drawNav);
-
+onRegistryChanged(drawNav);
 document.getElementById("collapse")!.onclick = () => document.body.classList.toggle("nav-collapsed");
 
 navigate("home");

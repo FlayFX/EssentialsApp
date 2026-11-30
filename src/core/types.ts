@@ -1,18 +1,41 @@
 /**
- * Contrat public d'un module EssentialsApp.
- * Documentation complète : docs/MODULES.md
+ * Contrats publics d'EssentialsApp.
+ *
+ * - Une APP est un onglet de la barre latérale. Elle regroupe des modules :
+ *   une « vue d'ensemble » (grille de widgets) + un sous-onglet par module
+ *   qui a une vue complète.
+ * - Un MODULE est un conteneur. Il peut avoir une vue complète et jusqu'à
+ *   3 widgets (petit / moyen / grand). Un module peut vivre dans une ou
+ *   plusieurs apps, ou seul (uniquement sur l'accueil).
+ * - L'ACCUEIL accepte les widgets de n'importe quel module installé.
+ *
+ * Documentation : docs/MODULES.md et docs/APPS.md
  */
 
 export type WidgetSize = "small" | "medium" | "large";
+export type ViewKind = WidgetSize | "full";
 
-/** Fonction appelée pour nettoyer (timers, écouteurs…) quand la vue disparaît. */
+/** Fonction de nettoyage (timers, écouteurs…) appelée quand la vue disparaît. */
 export type Cleanup = void | (() => void);
 
-/** Affiche une vue (page ou widget) dans `el`. */
+/** Affiche une vue (complète ou widget) dans `el`. */
 export type RenderFn = (el: HTMLElement, ctx: ModuleContext) => Cleanup | Promise<Cleanup>;
 
-export interface ModuleManifest {
-  /** Identifiant unique, en minuscules avec tirets (ex : "disk-viewer"). */
+export type Platform = "windows" | "macos" | "linux";
+
+export type Category =
+  | "système"
+  | "productivité"
+  | "fichiers"
+  | "jeu"
+  | "médias"
+  | "web"
+  | "développement"
+  | "appareils"
+  | "autre";
+
+interface Manifest {
+  /** Identifiant unique, a-z 0-9 et tirets (= nom du dossier / fichier). */
   id: string;
   name: string;
   description: string;
@@ -20,25 +43,31 @@ export interface ModuleManifest {
   icon: string;
   version: string;
   author: string;
-  category: "système" | "productivité" | "fichiers" | "jeu" | "médias" | "appareils" | "autre";
-  /** Systèmes supportés. Absent = tous. */
+  category: Category;
   platforms?: Platform[];
-  /** Commandes natives que le module a le droit d'appeler (voir core/permissions.ts). */
-  permissions?: Permission[];
-  /** "stable" ou "preview" (en développement). */
+  /** "preview" = en développement. */
   status?: "stable" | "preview";
-  /** Installé par défaut au premier lancement. */
+  /** Installé au premier lancement. */
   default?: boolean;
 }
 
-export interface EssentialsModule extends ModuleManifest {
-  /** Vue pleine page (accessible depuis la barre latérale). */
-  page: RenderFn;
-  /** Variantes widget pour la page d'accueil. */
+export interface EssentialsModule extends Manifest {
+  /** Apps dans lesquelles ce module apparaît par défaut. Vide = module autonome (accueil). */
+  apps?: string[];
+  /** Commandes natives autorisées (voir core/permissions.ts). */
+  permissions?: Permission[];
+  /** Vue complète (sous-onglet de l'app, ou page seule pour un module autonome). */
+  full?: RenderFn;
+  /** Variantes widget, pour l'accueil et la vue d'ensemble des apps. */
   widgets?: Partial<Record<WidgetSize, RenderFn>>;
 }
 
-export type Platform = "windows" | "macos" | "linux";
+export interface AppDefinition extends Manifest {
+  /** Modules ajoutés à l'app quand on l'installe. L'utilisateur peut en ajouter / retirer. */
+  modules: string[];
+  /** Sous-onglet ouvert par défaut : "overview" ou l'id d'un module. */
+  defaultTab?: string;
+}
 
 export type Permission =
   | "system.info"
@@ -49,14 +78,20 @@ export type Permission =
   | "fs.images"
   | "fs.dialog"
   | "apps.launch"
-  | "overlay";
+  | "apps.run"
+  | "overlay"
+  | "clipboard"
+  | "web"
+  | "dev.git"
+  | "claude.local";
 
 export interface ModuleContext {
-  /** Identifiant du module qui reçoit ce contexte. */
   moduleId: string;
-  /** Taille courante quand la vue est un widget, sinon "page". */
-  view: WidgetSize | "page";
-  /** Appel d'une commande native ; refusé si la permission n'est pas déclarée. */
+  /** Vue courante. */
+  view: ViewKind;
+  /** App dans laquelle la vue est affichée (undefined sur l'accueil). */
+  appId?: string;
+  /** Appel natif ; refusé si la permission n'est pas déclarée. */
   invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
   /** Stockage persistant propre au module. */
   storage: {
@@ -64,9 +99,8 @@ export interface ModuleContext {
     set(key: string, value: unknown): void;
   };
   toast(message: string, error?: boolean): void;
-  /** Ouvre la page d'un module. */
-  navigate(moduleId: string): void;
-  /** Le système d'exploitation courant. */
+  /** Ouvre la vue complète d'un module (dans son app si elle est installée). */
+  openModule(moduleId: string): void;
   platform: Platform;
 }
 
@@ -90,10 +124,7 @@ export interface ThemeDefinition {
     warn: string;
     danger: string;
   };
-  /** Arrondi des coins en px. */
   radius: number;
-  /** Police CSS (doit être installée sur le système). */
   font?: string;
-  /** Fond de la page d'accueil : couleur, dégradé CSS ou rien. */
   wallpaper?: string;
 }

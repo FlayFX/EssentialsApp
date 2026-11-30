@@ -87,3 +87,12 @@ pub fn open_system_tool(id: String) -> Result<(), String> {
 pub fn launch_path(path: String) -> Result<(), String> {
     tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())
 }
+
+/// Ouvre une adresse web dans le navigateur par défaut (http/https uniquement).
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("Seules les adresses http(s) peuvent être ouvertes.".into());
+    }
+    tauri_plugin_opener::open_url(&url, None::<&str>).map_err(|e| e.to_string())
+}

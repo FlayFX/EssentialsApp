@@ -22,9 +22,10 @@ const module: EssentialsModule = {
   icon: "🕒",
   version: "1.0.0",
   author: "EssentialsApp",
+  apps: ["organisation"],
   category: "productivité",
   default: true,
-  page: (el) => {
+  full: (el) => {
     el.innerHTML = `<div class="clock-page"></div>`;
     return clockView(el.querySelector(".clock-page")!, true);
   },

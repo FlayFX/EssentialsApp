@@ -1,96 +1,77 @@
 /**
- * Page d'accueil : un HUD entièrement personnalisable.
- * Chaque module peut y placer un widget (petit / moyen / grand) que l'on peut
- * déplacer et étirer librement ; la variante affichée s'adapte à la taille.
- * 5 dispositions peuvent être sauvegardées.
+ * Grille de widgets personnalisable, utilisée par l'accueil et par la vue
+ * d'ensemble de chaque app : déplacer, étirer, ajouter, retirer, et 5
+ * dispositions sauvegardées. La variante d'un widget (petit / moyen / grand)
+ * suit la place qu'il occupe réellement.
  */
 
 import { GridStack, type GridItemHTMLElement, type GridStackNode } from "gridstack";
 import "gridstack/dist/gridstack.min.css";
-import { createContext, getModule, installedModules, isInstalled } from "../core/registry";
+import { createContext, getModule } from "../core/registry";
 import { load, save } from "../core/storage";
 import type { Cleanup, EssentialsModule, WidgetSize } from "../core/types";
 import { esc, modal, toast } from "../core/ui";
 
-export interface WidgetItem {
+export interface WidgetItem { id: string; module: string; x: number; y: number; w: number; h: number }
+interface LayoutSlot { name: string; savedAt: number; items: WidgetItem[] }
+
+export interface BoardOptions {
+  /** Identifiant de stockage : "home" ou "app.<id>". */
   id: string;
-  module: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
+  /** Modules dont on peut ajouter les widgets. */
+  modules: () => EssentialsModule[];
+  /** Disposition initiale (les modules absents sont ignorés). */
+  defaults: Omit<WidgetItem, "id">[];
+  /** App qui contient la grille (transmise aux widgets). */
+  appId?: string;
+  /** HTML affiché à gauche de la barre d'outils. */
+  title?: string;
 }
 
-interface LayoutSlot {
-  name: string;
-  savedAt: number;
-  items: WidgetItem[];
-}
-
-const CURRENT_KEY = "home.layout";
-const SLOTS_KEY = "home.slots";
 const SLOT_COUNT = 5;
-
-/** Taille initiale (en cases d'une grille de 12 colonnes) de chaque format. */
 export const SIZE_PRESETS: Record<WidgetSize, { w: number; h: number }> = {
   small: { w: 3, h: 2 },
   medium: { w: 6, h: 3 },
   large: { w: 6, h: 5 },
 };
-
 const SIZE_LABELS: Record<WidgetSize, string> = { small: "Petit", medium: "Moyen", large: "Grand" };
 const SIZE_ORDER: WidgetSize[] = ["small", "medium", "large"];
 
-const DEFAULT_LAYOUT: Omit<WidgetItem, "id">[] = [
-  { module: "clock", x: 0, y: 0, w: 3, h: 2 },
-  { module: "system", x: 3, y: 0, w: 6, h: 2 },
-  { module: "cleaner", x: 9, y: 0, w: 3, h: 2 },
-  { module: "launcher", x: 0, y: 2, w: 7, h: 4 },
-  { module: "planner", x: 7, y: 2, w: 5, h: 4 },
-];
-
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-function currentLayout(): WidgetItem[] {
-  const saved = load<WidgetItem[] | null>(CURRENT_KEY, null);
-  if (saved) return saved;
-  return DEFAULT_LAYOUT.map((i) => ({ ...i, id: uid() }));
-}
-
-/** Choisit la variante à afficher selon la place réellement occupée. */
+/** Choisit la variante adaptée à la place réellement occupée. */
 function variantFor(m: EssentialsModule, w: number, h: number): WidgetSize | null {
   const available = SIZE_ORDER.filter((s) => m.widgets?.[s]);
-  if (available.length === 0) return null;
+  if (!available.length) return null;
   const area = w * h;
   const ideal: WidgetSize = area <= 8 ? "small" : area <= 20 ? "medium" : "large";
   if (available.includes(ideal)) return ideal;
-  // Sinon la plus grande variante qui tient, ou à défaut la plus petite.
   const idx = SIZE_ORDER.indexOf(ideal);
   const smaller = available.filter((s) => SIZE_ORDER.indexOf(s) < idx);
   return smaller.length ? smaller[smaller.length - 1] : available[0];
 }
 
-export function renderHome(page: HTMLElement): Cleanup {
+export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
+  const LAYOUT_KEY = `board.${opts.id}.layout`;
+  const SLOTS_KEY = `board.${opts.id}.slots`;
   let editing = false;
   const cleanups = new Map<string, () => void>();
   const variants = new Map<string, WidgetSize>();
+  const allowed = () => new Set(opts.modules().filter((m) => m.widgets).map((m) => m.id));
 
-  page.classList.add("home");
-  page.innerHTML = `
-    <div class="home-toolbar">
-      <div class="home-greeting"></div>
-      <div class="home-actions">
-        <button class="btn secondary edit-only" id="add-widget">＋ Ajouter un widget</button>
-        <button class="btn secondary" id="layouts">Dispositions</button>
-        <button class="btn" id="toggle-edit">Personnaliser</button>
+  host.classList.add("board");
+  host.innerHTML = `
+    <div class="board-toolbar">
+      <div class="board-title">${opts.title ?? ""}</div>
+      <div class="board-actions">
+        <button class="btn secondary edit-only" data-b="add">＋ Ajouter un widget</button>
+        <button class="btn secondary" data-b="slots">Dispositions</button>
+        <button class="btn" data-b="edit">Personnaliser</button>
       </div>
     </div>
     <div class="grid-stack"></div>
-    <div class="home-empty">Ton accueil est vide. Clique sur « Personnaliser » puis « Ajouter un widget ».</div>`;
-
-  const hour = new Date().getHours();
-  page.querySelector(".home-greeting")!.textContent =
-    hour < 6 ? "Bonne nuit" : hour < 18 ? "Bonjour" : "Bonsoir";
+    <div class="board-empty">Rien ici pour l'instant. Clique sur « Personnaliser » puis « Ajouter un widget ».</div>`;
+  const $ = (b: string) => host.querySelector<HTMLButtonElement>(`[data-b="${b}"]`)!;
 
   const grid = GridStack.init(
     {
@@ -103,18 +84,17 @@ export function renderHome(page: HTMLElement): Cleanup {
       columnOpts: { breakpoints: [{ w: 640, c: 1 }, { w: 1000, c: 6 }], layout: "moveScale" },
       resizable: { handles: "se,e,s,sw,w" },
     },
-    page.querySelector<HTMLElement>(".grid-stack")!,
+    host.querySelector<HTMLElement>(".grid-stack")!,
   )!;
 
-  const updateEmpty = () =>
-    page.classList.toggle("is-empty", grid.getGridItems().length === 0);
+  const updateEmpty = () => host.classList.toggle("is-empty", grid.getGridItems().length === 0);
 
   function persist() {
     const items: WidgetItem[] = grid.getGridItems().map((el) => {
       const n = el.gridstackNode!;
       return { id: String(n.id), module: el.dataset.module!, x: n.x!, y: n.y!, w: n.w!, h: n.h! };
     });
-    save(CURRENT_KEY, items);
+    save(LAYOUT_KEY, items);
     updateEmpty();
   }
 
@@ -124,8 +104,7 @@ export function renderHome(page: HTMLElement): Cleanup {
     const m = getModule(el.dataset.module!);
     if (!m) return;
     const variant = variantFor(m, n.w!, n.h!);
-    if (!variant) return;
-    if (!force && variants.get(id) === variant) return;
+    if (!variant || (!force && variants.get(id) === variant)) return;
     variants.set(id, variant);
     cleanups.get(id)?.();
     cleanups.delete(id);
@@ -135,13 +114,13 @@ export function renderHome(page: HTMLElement): Cleanup {
       <div class="widget widget-${variant}">
         <div class="widget-head">
           <span class="widget-title"><span class="widget-icon">${esc(m.icon)}</span>${esc(m.name)}</span>
-          <button class="icon-btn widget-open" title="Ouvrir en plein écran">⤢</button>
+          ${m.full ? `<button class="icon-btn widget-open" title="Ouvrir en grand">⤢</button>` : ""}
           <button class="icon-btn widget-remove" title="Retirer">×</button>
         </div>
         <div class="widget-body"></div>
       </div>`;
-    content.querySelector<HTMLElement>(".widget-open")!.onclick = () =>
-      createContext(m, "page").navigate(m.id);
+    const ctx = createContext(m, variant, opts.appId);
+    content.querySelector<HTMLElement>(".widget-open")?.addEventListener("click", () => ctx.openModule(m.id));
     content.querySelector<HTMLElement>(".widget-remove")!.onclick = () => {
       cleanups.get(id)?.();
       cleanups.delete(id);
@@ -149,36 +128,41 @@ export function renderHome(page: HTMLElement): Cleanup {
       persist();
     };
     try {
-      const c = await m.widgets![variant]!(
-        content.querySelector<HTMLElement>(".widget-body")!,
-        createContext(m, variant),
-      );
-      if (typeof c === "function") cleanups.set(id, c);
+      const c = await m.widgets![variant]!(content.querySelector<HTMLElement>(".widget-body")!, ctx);
+      if (typeof c === "function") {
+        // Le widget a pu être retiré ou redessiné pendant son chargement.
+        if (variants.get(id) === variant && el.isConnected) cleanups.set(id, c);
+        else c();
+      }
     } catch (e) {
-      content.querySelector(".widget-body")!.innerHTML =
-        `<p class="error">Erreur : ${esc(String(e))}</p>`;
+      content.querySelector(".widget-body")!.innerHTML = `<p class="error">Erreur : ${esc(String(e))}</p>`;
     }
   }
 
-  function addItem(item: WidgetItem) {
-    const el = grid.addWidget({ id: item.id, x: item.x, y: item.y, w: item.w, h: item.h, minW: 2, minH: 1 });
+  function addItem(item: Omit<WidgetItem, "id"> & { id?: string }, auto = false) {
+    const el = grid.addWidget({
+      id: item.id ?? uid(), x: auto ? undefined : item.x, y: auto ? undefined : item.y,
+      w: item.w, h: item.h, minW: 2, minH: 1, autoPosition: auto,
+    });
     if (!el) return;
     el.dataset.module = item.module;
     renderWidget(el, true);
   }
 
-  function loadItems(items: WidgetItem[]) {
+  function loadItems(items: Omit<WidgetItem, "id">[]) {
     cleanups.forEach((c) => c());
     cleanups.clear();
     variants.clear();
     grid.removeAll(true, false);
+    const ok = allowed();
     grid.batchUpdate();
-    items.filter((i) => isInstalled(i.module) && getModule(i.module)?.widgets).forEach(addItem);
+    items.filter((i) => ok.has(i.module)).forEach((i) => addItem({ ...i, id: uid() }));
     grid.batchUpdate(false);
     updateEmpty();
   }
 
-  loadItems(currentLayout());
+  const legacy = opts.id === "home" ? load<WidgetItem[] | null>("home.layout", null) : null;
+  loadItems(load<WidgetItem[] | null>(LAYOUT_KEY, legacy) ?? opts.defaults);
 
   grid.on("resizestop", (_e, el) => {
     renderWidget(el as GridItemHTMLElement);
@@ -189,63 +173,48 @@ export function renderHome(page: HTMLElement): Cleanup {
     persist();
   });
 
-  // ---- Mode édition ----
-  const toggleBtn = page.querySelector<HTMLButtonElement>("#toggle-edit")!;
-  toggleBtn.onclick = () => {
+  $("edit").onclick = () => {
     editing = !editing;
     grid.setStatic(!editing);
-    page.classList.toggle("editing", editing);
-    toggleBtn.textContent = editing ? "Terminer" : "Personnaliser";
+    host.classList.toggle("editing", editing);
+    $("edit").textContent = editing ? "Terminer" : "Personnaliser";
     if (!editing) persist();
   };
 
-  // ---- Ajouter un widget ----
-  page.querySelector<HTMLElement>("#add-widget")!.onclick = () => {
-    const mods = installedModules().filter((m) => m.widgets);
+  $("add").onclick = () => {
+    const mods = opts.modules().filter((m) => m.widgets);
     const { el, close } = modal(
       "Ajouter un widget",
       mods.length === 0
         ? `<p class="muted">Aucun module installé ne propose de widget. Va dans la Bibliothèque.</p>`
         : `<div class="picker">${mods
-            .map(
-              (m) => `<div class="picker-row">
+            .map((m) => `<div class="picker-row">
                 <span class="picker-icon">${esc(m.icon)}</span>
                 <div class="grow"><strong>${esc(m.name)}</strong><div class="sub">${esc(m.description)}</div></div>
-                ${SIZE_ORDER.filter((s) => m.widgets![s])
-                  .map((s) => `<button class="chip" data-m="${m.id}" data-s="${s}">${SIZE_LABELS[s]}</button>`)
-                  .join("")}
-              </div>`,
-            )
+                ${SIZE_ORDER.filter((s) => m.widgets![s]).map((s) => `<button class="chip" data-m="${m.id}" data-s="${s}">${SIZE_LABELS[s]}</button>`).join("")}
+              </div>`)
             .join("")}</div>`,
     );
     el.querySelectorAll<HTMLElement>("[data-m]").forEach((b) => {
       b.onclick = () => {
-        const size = SIZE_PRESETS[b.dataset.s as WidgetSize];
-        const el = grid.addWidget({ id: uid(), w: size.w, h: size.h, minW: 2, minH: 1, autoPosition: true });
-        if (el) {
-          el.dataset.module = b.dataset.m!;
-          renderWidget(el, true);
-          persist();
-        }
+        addItem({ module: b.dataset.m!, x: 0, y: 0, ...SIZE_PRESETS[b.dataset.s as WidgetSize] }, true);
+        persist();
         close();
       };
     });
   };
 
-  // ---- Dispositions sauvegardées ----
-  page.querySelector<HTMLElement>("#layouts")!.onclick = () => openSlots();
+  $("slots").onclick = () => openSlots();
 
   function openSlots() {
-    const slots = load<(LayoutSlot | null)[]>(SLOTS_KEY, []);
+    const slots = load<(LayoutSlot | null)[]>(SLOTS_KEY, opts.id === "home" ? load("home.slots", []) : []);
     const rows = Array.from({ length: SLOT_COUNT }, (_, i) => {
       const s = slots[i];
       return `<div class="slot-row">
         <span class="slot-num">${i + 1}</span>
-        <div class="grow">
-          ${s
-            ? `<strong>${esc(s.name)}</strong><div class="sub">${s.items.length} widgets · ${new Date(s.savedAt).toLocaleString("fr-FR")}</div>`
-            : `<span class="muted">Emplacement vide</span>`}
-        </div>
+        <div class="grow">${s
+          ? `<strong>${esc(s.name)}</strong><div class="sub">${s.items.length} widgets · ${new Date(s.savedAt).toLocaleString("fr-FR")}</div>`
+          : `<span class="muted">Emplacement vide</span>`}</div>
         ${s ? `<button class="chip" data-load="${i}">Charger</button><button class="chip" data-rename="${i}">Renommer</button>` : ""}
         <button class="chip" data-save="${i}">${s ? "Remplacer" : "Enregistrer ici"}</button>
         ${s ? `<button class="chip danger" data-del="${i}">Supprimer</button>` : ""}
@@ -253,28 +222,26 @@ export function renderHome(page: HTMLElement): Cleanup {
     }).join("");
     const { el, close } = modal(
       "Dispositions",
-      `<p class="muted">Enregistre jusqu'à ${SLOT_COUNT} dispositions de ton accueil et passe de l'une à l'autre.</p>${rows}`,
+      `<p class="muted">Enregistre jusqu'à ${SLOT_COUNT} dispositions et passe de l'une à l'autre.</p>${rows}`,
     );
     const write = (s: (LayoutSlot | null)[]) => save(SLOTS_KEY, s);
+    const reopen = () => (close(), openSlots());
 
     el.querySelectorAll<HTMLElement>("[data-save]").forEach((b) => {
       b.onclick = () => {
         const i = Number(b.dataset.save);
         persist();
-        const name = slots[i]?.name ?? `Disposition ${i + 1}`;
-        slots[i] = { name, savedAt: Date.now(), items: load<WidgetItem[]>(CURRENT_KEY, []) };
+        slots[i] = { name: slots[i]?.name ?? `Disposition ${i + 1}`, savedAt: Date.now(), items: load<WidgetItem[]>(LAYOUT_KEY, []) };
         write(slots);
         toast(`Disposition enregistrée dans l'emplacement ${i + 1}`);
-        close();
-        openSlots();
+        reopen();
       };
     });
     el.querySelectorAll<HTMLElement>("[data-load]").forEach((b) => {
       b.onclick = () => {
         const s = slots[Number(b.dataset.load)]!;
-        const items = s.items.map((i) => ({ ...i, id: uid() }));
-        save(CURRENT_KEY, items);
-        loadItems(items);
+        loadItems(s.items);
+        persist();
         toast(`« ${s.name} » chargée`);
         close();
       };
@@ -290,8 +257,7 @@ export function renderHome(page: HTMLElement): Cleanup {
         const commit = () => {
           slots[i]!.name = input.value.trim() || slots[i]!.name;
           write(slots);
-          close();
-          openSlots();
+          reopen();
         };
         input.onkeydown = (e) => e.key === "Enter" && commit();
         input.onblur = commit;
@@ -301,8 +267,7 @@ export function renderHome(page: HTMLElement): Cleanup {
       b.onclick = () => {
         slots[Number(b.dataset.del)] = null;
         write(slots);
-        close();
-        openSlots();
+        reopen();
       };
     });
   }
@@ -310,6 +275,6 @@ export function renderHome(page: HTMLElement): Cleanup {
   return () => {
     cleanups.forEach((c) => c());
     grid.destroy(false);
-    page.classList.remove("home", "editing", "is-empty");
+    host.classList.remove("board", "editing", "is-empty");
   };
 }

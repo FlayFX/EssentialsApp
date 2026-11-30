@@ -71,11 +71,12 @@ const module: EssentialsModule = {
   icon: "🚀",
   version: "1.0.0",
   author: "EssentialsApp",
+  apps: ["gaming"],
   category: "productivité",
   permissions: ["apps.launch"],
   default: true,
 
-  page: (el, ctx) => {
+  full: (el, ctx) => {
     const draw = () => {
       el.innerHTML =
         pageHeader("Lanceur", "Tes applications, jeux et dossiers favoris en un clic") +

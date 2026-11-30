@@ -2,7 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { crosshairSvg, EVENT_NAME, loadConfig, type OverlayConfig } from "./modules/gaming/overlay-config";
+import { crosshairSvg, EVENT_NAME, loadConfig, type OverlayConfig } from "./shared/overlay";
 
 interface Stats { cpu_usage: number; mem_total: number; mem_used: number }
 

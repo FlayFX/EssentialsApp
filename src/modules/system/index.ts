@@ -41,11 +41,12 @@ const module: EssentialsModule = {
   icon: "📊",
   version: "1.0.0",
   author: "EssentialsApp",
+  apps: ["systeme"],
   category: "système",
   permissions: ["system.info"],
   default: true,
 
-  page: async (el, ctx) => {
+  full: async (el, ctx) => {
     const info = await ctx.invoke<Info>("system_info");
     el.innerHTML =
       pageHeader("Système", "Vue d'ensemble de ton ordinateur") +

@@ -37,11 +37,12 @@ const module: EssentialsModule = {
   icon: "🧹",
   version: "1.0.0",
   author: "EssentialsApp",
+  apps: ["systeme"],
   category: "système",
   permissions: ["fs.clean", "system.tools"],
   default: true,
 
-  page: async (el, ctx) => {
+  full: async (el, ctx) => {
     const draw = async () => {
       el.innerHTML =
         pageHeader("Nettoyage & optimisation", "Libère de l'espace et garde ton PC en forme") +

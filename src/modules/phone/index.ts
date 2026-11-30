@@ -8,9 +8,10 @@ const module: EssentialsModule = {
   icon: "📱",
   version: "0.1.0",
   author: "EssentialsApp",
+  apps: ["telephone"],
   category: "appareils",
   status: "preview",
-  page: (el) => {
+  full: (el) => {
     el.innerHTML =
       pageHeader("Téléphone", "En développement") +
       `<section class="panel soon"><span class="badge">En développement</span>

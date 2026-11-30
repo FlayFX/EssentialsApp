@@ -2,28 +2,26 @@
 
 Boîte à outils tout-en-un et modulaire pour PC : **Windows** en priorité, puis **macOS** et **Linux**.
 
-- **Modulaire** : installe seulement les modules que tu veux depuis la Bibliothèque intégrée.
-- **Accueil personnalisable** : place les widgets de tes modules, déplace-les, étire-les, et garde jusqu'à 5 dispositions.
+- **Apps et modules** : une app est un onglet qui regroupe des modules (des conteneurs). Tu installes ce que tu veux depuis la Bibliothèque, et tu ajoutes ou retires les modules d'une app.
+- **Accueil personnalisable** : place les widgets de n'importe quel module, déplace-les, étire-les, et garde jusqu'à 5 dispositions. La vue d'ensemble de chaque app fonctionne de la même façon.
 - **Thèmes** : 5 thèmes inclus, un éditeur intégré, et l'import / export de fichiers.
-- **Open source** : chacun peut créer et proposer ses modules et ses thèmes.
+- **Open source** : chacun peut créer et proposer ses apps, ses modules et ses thèmes.
 
-Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en Rust. L'app est légère et rapide.
+Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en Rust.
 
-## Modules
+## Apps
 
-| Module | Page | Widgets | État |
-|---|---|---|---|
-| 📊 Système | ✅ | S · M · L | ✅ |
-| 🧹 Nettoyage & optimisation | ✅ | S · M | ✅ (pilotes, démarrage : à venir) |
-| 💽 Disque (carte de l'espace occupé) | ✅ | S · M | ✅ |
-| 🚀 Lanceur | ✅ | S · M · L | ✅ |
-| 📁 Explorateur (dossiers, fichiers récents) | ✅ | S · M · L | ✅ |
-| 🎮 Outils de jeu (viseur, infos à l'écran) | ✅ | S | ✅ (compteur FPS : à venir) |
-| ✅ Tâches & calendrier | ✅ | S · M · L | ✅ |
-| 🖼️ Galerie | ✅ | S · M · L | ✅ |
-| 🕒 Horloge | ✅ | S · M | ✅ |
-| ✳️ Projets Claude | – | – | 🔜 |
-| 📱 Téléphone (Android) | – | – | 🔜 |
+| App | Modules | État |
+|---|---|---|
+| 🛠️ Système & optimisation | Système · Nettoyage & optimisation · Disque | ✅ (pilotes, démarrage : à venir) |
+| 📁 Fichiers | Explorateur · Galerie · Disque | ✅ |
+| 🗓️ Organisation | Tâches · Calendrier · Horloge | ✅ |
+| 🎮 Gaming | Lanceur · Viseur · Infos à l'écran | ✅ (compteur FPS : à venir) |
+| ✳️ Projets Claude | Projets (lancement) · Suivi (temps, avancée, Git) · Conversations (Claude Code, claude.ai) · Chat (API Claude) | ✅ |
+| 🌐 Navigateur multi-vues | Multi-vues web (1 à 9 pages, actualisation groupée ou automatique, sessions) | ✅ |
+| 📱 Téléphone | Téléphone (Android) | 🔜 |
+
+Modules autonomes (pour l'accueil) : 📋 **Presse-papiers** (historique comme Windows + V, raccourci **Ctrl+Maj+V**).
 
 ## Télécharger
 
@@ -44,10 +42,13 @@ npm run tauri build    # produit l'installateur
 
 ```
 src/
-  core/            Registre des modules, thèmes, permissions, stockage, UI
-  pages/           Accueil (HUD), Bibliothèque, Thèmes
+  core/            Registre des apps et modules, thèmes, permissions, stockage, UI
+  pages/           Grille de widgets (accueil / vue d'ensemble), page d'app, Bibliothèque, Thèmes
+  apps/<id>.ts     Une app par fichier (découvertes automatiquement)
   modules/<id>/    Un dossier par module (découverts automatiquement)
+  shared/          Code partagé entre modules
   overlay.ts       Fenêtre transparente des outils de jeu
+  clipboard-popup.ts  Petite fenêtre Ctrl+Maj+V
 themes/            Thèmes JSON (découverts automatiquement) + schéma
 src-tauri/src/     Commandes natives en Rust
 docs/              Guides pour créer modules et thèmes
@@ -55,6 +56,7 @@ docs/              Guides pour créer modules et thèmes
 
 ## Contribuer
 
+- Créer une app : [docs/APPS.md](docs/APPS.md)
 - Créer un module : [docs/MODULES.md](docs/MODULES.md)
 - Créer un thème : [docs/THEMES.md](docs/THEMES.md)
 - Règles générales : [CONTRIBUTING.md](CONTRIBUTING.md)
