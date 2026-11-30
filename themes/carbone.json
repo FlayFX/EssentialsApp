@@ -1,0 +1,25 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "carbone",
+  "name": "Carbone",
+  "author": "EssentialsApp",
+  "version": "2.0.0",
+  "description": "Presque noir et cyan, ambiance PC gamer.",
+  "mode": "dark",
+  "colors": {
+    "bg": "#0b0d10",
+    "sidebar": "#14181e",
+    "surface": "#14181e",
+    "border": "#2a313c",
+    "text": "#e9eef4",
+    "muted": "#8e99a8",
+    "accent": "#3ddcff",
+    "accentText": "#04161c",
+    "ok": "#3ecf8e",
+    "warn": "#f5b13d",
+    "danger": "#ff6b6b"
+  },
+  "radius": 18,
+  "font": "\"Sora Variable\", \"Segoe UI\", system-ui, sans-serif",
+  "wallpaper": "#0b0d10"
+}

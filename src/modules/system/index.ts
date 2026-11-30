@@ -36,7 +36,7 @@ function gauges(el: HTMLElement, ctx: ModuleContext, withDisks: boolean) {
 
 const module: EssentialsModule = {
   id: "system",
-  name: "Système",
+  name: "Moniteur",
   description: "Processeur, mémoire, disques et infos de ton PC en temps réel.",
   icon: "📊",
   version: "1.0.0",
@@ -49,7 +49,7 @@ const module: EssentialsModule = {
   full: async (el, ctx) => {
     const info = await ctx.invoke<Info>("system_info");
     el.innerHTML =
-      pageHeader("Système", "Vue d'ensemble de ton ordinateur") +
+      pageHeader("Moniteur", "Vue d'ensemble de ton ordinateur") +
       `<div class="grid">
         <div class="card"><div class="label">Système</div><div class="value">${esc(info.os)} ${esc(info.os_version)}</div><div class="sub">${esc(info.host)}</div></div>
         <div class="card"><div class="label">Processeur</div><div class="value" data-cpu>–</div><div data-cpu-m></div><div class="sub">${esc(info.cpu)} · ${info.cores} cœurs</div></div>

@@ -1,0 +1,25 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "ambre",
+  "name": "Ambre",
+  "author": "EssentialsApp",
+  "version": "2.0.0",
+  "description": "Graphite chaud et ambre, plus doux pour le soir.",
+  "mode": "dark",
+  "colors": {
+    "bg": "#17161a",
+    "sidebar": "#222026",
+    "surface": "#222026",
+    "border": "#34313a",
+    "text": "#f3efe8",
+    "muted": "#b5afa6",
+    "accent": "#ffb547",
+    "accentText": "#1e1405",
+    "ok": "#62d39a",
+    "warn": "#ffb547",
+    "danger": "#ff6b5e"
+  },
+  "radius": 18,
+  "font": "\"Sora Variable\", \"Segoe UI\", system-ui, sans-serif",
+  "wallpaper": "#17161a"
+}

@@ -4,7 +4,7 @@ import { bindSettings, DEFAULT_CONFIG, loadConfig, overlayButton, saveConfig, se
 
 const module: EssentialsModule = {
   id: "game-stats",
-  name: "Infos à l'écran",
+  name: "Compteur FPS",
   description: "Heure, processeur et mémoire affichés dans un coin de l'écran pendant tes parties.",
   icon: "📈",
   version: "1.0.0",
@@ -17,7 +17,7 @@ const module: EssentialsModule = {
     let stop = () => {};
     const draw = () => {
       el.innerHTML =
-        pageHeader("Infos à l'écran", "Ce qui s'affiche dans un coin pendant le jeu", `<button class="btn" id="ov"></button>`) +
+        pageHeader("Compteur FPS", "Ce qui s'affiche dans un coin pendant le jeu", `<button class="btn" id="ov"></button>`) +
         `<div class="gaming">
           <section class="panel">
             ${settingsForm("stats", [

@@ -52,7 +52,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     let info: Info | null = null;
     let url = "";
     el.innerHTML =
-      pageHeader("Téléchargeur vidéo", "YouTube, TikTok, X, Twitch, Vimeo et plus de 1 000 sites, enregistrés sur ton PC",
+      pageHeader("Téléchargeur", "YouTube, TikTok, X, Twitch, Vimeo et plus de 1 000 sites, enregistrés sur ton PC",
         `<button class="btn secondary" id="folder">📁 Dossier</button>`) +
       `<form class="row dl-form" id="form"><input class="input grow" name="url" placeholder="Colle le lien d'une vidéo…" autocomplete="off" />
         <button class="btn">Analyser</button></form>
@@ -112,7 +112,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "video-downloader",
-  name: "Téléchargeur vidéo",
+  name: "Téléchargeur",
   description: "Enregistre sur ton PC des vidéos ou leur audio depuis YouTube, TikTok, X, Twitch et plus de 1 000 sites (yt-dlp).",
   icon: "⬇️",
   version: "1.0.0",

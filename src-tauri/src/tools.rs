@@ -88,6 +88,23 @@ pub fn launch_path(path: String) -> Result<(), String> {
     tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Ouvre « Ce PC » (Windows), la racine du disque ailleurs.
+#[tauri::command]
+pub fn open_this_pc() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg("::{20D04FE0-3AEA-1069-A2D8-08002B30309D}")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        tauri_plugin_opener::open_path("/", None::<&str>).map_err(|e| e.to_string())
+    }
+}
+
 /// Ouvre une adresse web dans le navigateur par défaut (http/https uniquement).
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), String> {

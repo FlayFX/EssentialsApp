@@ -67,7 +67,7 @@ function stepFields(s: MoodStep, i: number, monitors: Monitor[]): string {
         <option value="home">Accueil</option><option value="desk" ${s.route === "desk" ? "selected" : ""}>Bureau</option>
         ${installedApps().map((a) => `<option value="app:${a.id}" ${s.route === `app:${a.id}` ? "selected" : ""}>${esc(a.icon)} ${esc(a.name)}</option>`).join("")}</select></div>`;
     default:
-      return `<p class="sub">Toutes les fenêtres qui ne font pas partie de ce mood (étapes précédentes) seront réduites.</p>`;
+      return `<p class="sub">Toutes les fenêtres qui ne font pas partie de ce setup (étapes précédentes) seront réduites.</p>`;
   }
 }
 
@@ -85,7 +85,7 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
   const draw = () => {
     el.innerHTML =
       pageHeader(`${mood.icon} ${mood.name}`, `${mood.steps.length} étape${mood.steps.length > 1 ? "s" : ""}`,
-        `<button class="btn secondary" id="back">← Mes moods</button>
+        `<button class="btn secondary" id="back">← Mes setups</button>
          <button class="btn secondary" id="save">💾 Enregistrer</button>
          <button class="btn" id="run" style="background:${mood.color}">▶ Lancer</button>`) +
       `<div class="mood-editor">
@@ -99,7 +99,7 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
           <div class="field"><span>Raccourci clavier</span><div class="row"><b>${esc(prettyKey(mood.hotkey))}</b>
             <button class="chip" id="hotkey">${mood.hotkey ? "Changer" : "Ajouter"}</button>${mood.hotkey ? `<button class="chip" id="nokey">Retirer</button>` : ""}</div></div>
           <label class="check"><input type="checkbox" id="startup" ${mood.onStartup ? "checked" : ""} /> Lancer au démarrage d'EssentialsApp</label>
-          ${isNew ? "" : `<button class="btn danger small mt" id="delete">Supprimer ce mood</button>`}
+          ${isNew ? "" : `<button class="btn danger small mt" id="delete">Supprimer ce setup</button>`}
         </section>
         <section class="panel">
           <h2>Ce qui s'ouvre où</h2>
@@ -127,7 +127,7 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
   const bind = () => {
     const $ = <T extends HTMLElement>(s: string) => el.querySelector<T>(s);
     $("#back")!.onclick = back;
-    $("#save")!.onclick = () => (save(), ctx.toast("Mood enregistré"));
+    $("#save")!.onclick = () => (save(), ctx.toast("Setup enregistré"));
     $("#run")!.onclick = () => (save(), runMood(mood));
     $<HTMLInputElement>("#name")!.oninput = (e) => (mood.name = (e.target as HTMLInputElement).value);
     $<HTMLInputElement>("#icon")!.onchange = (e) => ((mood.icon = (e.target as HTMLInputElement).value || "✨"), draw());
@@ -223,14 +223,14 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     stopEditor?.();
     const moods = getMoods();
     el.innerHTML =
-      pageHeader("Mood Auto", "Un clic pour préparer ton PC : les bonnes apps, sur les bons écrans, le reste rangé",
-        `<button class="btn" id="new">＋ Nouveau mood</button>`) +
+      pageHeader("Setups", "Un clic pour préparer ton PC : les bonnes apps, sur les bons écrans, le reste rangé",
+        `<button class="btn" id="new">＋ Nouveau setup</button>`) +
       (moods.length ? `<div class="mood-grid">${moods.map((m) => `<article class="mood-card" style="--mood:${m.color}">
           <div class="mood-head"><span class="mood-icon">${esc(m.icon)}</span><div class="grow"><h3>${esc(m.name)}</h3>
             <span class="sub">${m.steps.length} étapes${m.hotkey ? ` · ${esc(prettyKey(m.hotkey))}` : ""}${m.onStartup ? " · au démarrage" : ""}</span></div></div>
           <div class="mood-steps-mini">${m.steps.slice(0, 6).map((s) => `<span>${STEP_INFO[s.kind][0]} ${esc(stepTitle(s))}</span>`).join("")}</div>
           <div class="row"><button class="btn small mood-run" data-run="${m.id}">▶ Lancer</button><span class="grow"></span><button class="chip" data-edit="${m.id}">✎ Modifier</button></div>
-        </article>`).join("")}</div>` : `<section class="panel"><p>Aucun mood pour l'instant. Pars d'un modèle :</p></section>`) +
+        </article>`).join("")}</div>` : `<section class="panel"><p>Aucun setup pour l'instant. Pars d'un modèle :</p></section>`) +
       `<h2 class="mt">Modèles</h2><div class="mood-grid">${templates().map((t, i) => `<article class="mood-card template" style="--mood:${t.color}">
         <div class="mood-head"><span class="mood-icon">${t.icon}</span><div class="grow"><h3>${esc(t.name)}</h3><span class="sub">${t.steps.length} étapes · à adapter</span></div></div>
         <div class="mood-steps-mini">${t.steps.map((s) => `<span>${STEP_INFO[s.kind][0]} ${esc(stepTitle(s))}</span>`).join("")}</div>
@@ -249,7 +249,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "moods",
-  name: "Moods",
+  name: "Éditeur de setups",
   description: "Crée des scénarios façon Raccourcis iOS : lance tes apps, place chaque fenêtre sur le bon écran, range le reste.",
   icon: "🪄",
   version: "1.0.0",

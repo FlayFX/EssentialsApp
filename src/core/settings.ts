@@ -7,7 +7,7 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { load, save } from "./storage";
 
-export type NavPosition = "left" | "right" | "top" | "bottom";
+export type NavPosition = "float" | "left" | "right" | "top" | "bottom";
 export type NavStyle = "full" | "icons" | "labels";
 
 export interface UiSettings {
@@ -61,7 +61,7 @@ export interface UiSettings {
 }
 
 export const DEFAULT_SETTINGS: UiSettings = {
-  nav: { position: "left", style: "full", size: 1, order: [], hidden: [], showHome: true, showDesk: true, showSectionTitle: true },
+  nav: { position: "float", style: "full", size: 1, order: [], hidden: [], showHome: true, showDesk: true, showSectionTitle: true },
   density: "normal",
   fontScale: 1,
   font: "",
@@ -146,7 +146,7 @@ export function applySettings(s: UiSettings = getSettings()) {
   if (s.radius !== null) root.setProperty("--radius", `${s.radius}px`);
 
   const b = document.body.classList;
-  for (const p of ["left", "right", "top", "bottom"]) b.toggle(`nav-${p}`, s.nav.position === p);
+  for (const p of ["float", "left", "right", "top", "bottom"]) b.toggle(`nav-${p}`, s.nav.position === p);
   for (const st of ["full", "icons", "labels"]) b.toggle(`nav-style-${st}`, s.nav.style === st);
   b.toggle("no-anim", !s.animations);
   b.toggle("mod-no-border", !s.modules.border);

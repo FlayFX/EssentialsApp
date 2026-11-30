@@ -20,6 +20,7 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   read_text_file: "fs.dialog",
   write_text_file: "fs.dialog",
   launch_path: "apps.launch",
+  open_this_pc: "apps.launch",
   open_url: "apps.launch",
   project_run: "apps.run",
   project_open_editor: "apps.run",

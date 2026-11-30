@@ -1,5 +1,6 @@
 import type { EssentialsModule, ModuleContext } from "../../core/types";
 import { esc, fmtDate, pageHeader } from "../../core/ui";
+import { icon } from "../../core/icons";
 
 interface Folder { id: string; label: string; path: string }
 interface FileEntry { name: string; path: string; modified: number; size: number }
@@ -41,10 +42,36 @@ function bindOpen(el: HTMLElement, ctx: ModuleContext) {
   el.querySelectorAll<HTMLElement>("[data-path]").forEach((b) => (b.onclick = () => open(ctx, b.dataset.path!)));
 }
 
+/** Accès rapide : Ce PC + les dossiers les plus utilisés. */
+const QUICK: [string, string, string][] = [
+  ["pc", "Ce PC", ""],
+  ["downloads", "Téléchargements", "downloader"],
+  ["documents", "Documents", "documents"],
+  ["pictures", "Images", "pictures"],
+];
+
+function quickHtml(folders: Folder[]): string {
+  return `<div class="quick-files">${QUICK.map(([id, label, ico]) => {
+    if (id === "pc") return `<button class="quick-file" data-pc="1">${icon("pc", 18)}<span class="ellipsis">${label}</span></button>`;
+    const f = folders.find((x) => x.id === id);
+    return f ? `<button class="quick-file" data-path="${esc(f.path)}" title="${esc(f.path)}">${icon(ico, 18)}<span class="ellipsis">${label}</span></button>` : "";
+  }).join("")}</div>`;
+}
+
+async function quickWidget(el: HTMLElement, ctx: ModuleContext, recentCount: number) {
+  const [folders, files] = await Promise.all([
+    ctx.invoke<Folder[]>("user_folders"),
+    recentCount ? ctx.invoke<FileEntry[]>("recent_files", { limit: recentCount }) : Promise.resolve([] as FileEntry[]),
+  ]);
+  el.innerHTML = quickHtml(folders) + (recentCount ? `<div class="quick-recent-title">Récents</div>${recentHtml(files)}` : "");
+  bindOpen(el, ctx);
+  el.querySelector<HTMLElement>("[data-pc]")?.addEventListener("click", () => ctx.invoke("open_this_pc").catch((e) => ctx.toast(String(e), true)));
+}
+
 const module: EssentialsModule = {
   id: "explorer",
-  name: "Explorateur",
-  description: "Tes dossiers personnels et fichiers récents, à portée de clic.",
+  name: "Mes fichiers",
+  description: "Ce PC, Téléchargements, Documents et tes fichiers récents, à portée de clic.",
   icon: "📁",
   version: "1.0.0",
   author: "EssentialsApp",
@@ -58,11 +85,12 @@ const module: EssentialsModule = {
       ctx.invoke<FileEntry[]>("recent_files", { limit: 100 }),
     ]);
     el.innerHTML =
-      pageHeader("Explorateur", "Accès rapide à tes dossiers et fichiers récents") +
-      `<section class="panel"><h2>Dossiers</h2>${foldersHtml(folders)}</section>
+      pageHeader("Mes fichiers", "Accès rapide à tes dossiers et fichiers récents") +
+      `<section class="panel"><h2>Accès rapide</h2>${quickHtml(folders)}</section><section class="panel"><h2>Dossiers</h2>${foldersHtml(folders)}</section>
       <section class="panel"><div class="row"><h2>Fichiers récents</h2>
         <input class="input search" id="q" placeholder="Rechercher…" /></div><div id="recent">${recentHtml(files)}</div></section>`;
     bindOpen(el, ctx);
+    el.querySelector<HTMLElement>("[data-pc]")?.addEventListener("click", () => ctx.invoke("open_this_pc").catch((e) => ctx.toast(String(e), true)));
     const q = el.querySelector<HTMLInputElement>("#q")!;
     q.oninput = () => {
       const s = q.value.toLowerCase();
@@ -73,22 +101,9 @@ const module: EssentialsModule = {
   },
 
   widgets: {
-    small: async (el, ctx) => {
-      el.innerHTML = foldersHtml((await ctx.invoke<Folder[]>("user_folders")).slice(1, 5));
-      bindOpen(el, ctx);
-    },
-    medium: async (el, ctx) => {
-      el.innerHTML = recentHtml(await ctx.invoke<FileEntry[]>("recent_files", { limit: 8 }));
-      bindOpen(el, ctx);
-    },
-    large: async (el, ctx) => {
-      const [folders, files] = await Promise.all([
-        ctx.invoke<Folder[]>("user_folders"),
-        ctx.invoke<FileEntry[]>("recent_files", { limit: 15 }),
-      ]);
-      el.innerHTML = foldersHtml(folders) + `<div class="mt">${recentHtml(files)}</div>`;
-      bindOpen(el, ctx);
-    },
+    small: (el, ctx) => quickWidget(el, ctx, 0),
+    medium: (el, ctx) => quickWidget(el, ctx, 3),
+    large: (el, ctx) => quickWidget(el, ctx, 8),
   },
 };
 

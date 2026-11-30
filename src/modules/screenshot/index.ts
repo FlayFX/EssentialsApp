@@ -240,7 +240,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "screenshot",
-  name: "Captures d'écran",
+  name: "Captures",
   description: "Appuie sur Impr. écran (ou la touche de ton choix) : zone ou écran entier, annotations, copie, enregistrement et lien de partage temporaire.",
   icon: "📸",
   version: "2.0.0",

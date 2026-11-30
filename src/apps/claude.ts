@@ -2,7 +2,7 @@ import type { AppDefinition } from "../core/types";
 
 const app: AppDefinition = {
   id: "claude",
-  name: "Projets Claude",
+  name: "Claude",
   description: "Lance tes apps créées avec Claude, suis le temps passé et l’avancée, relis tes conversations et discute avec Claude.",
   icon: "✳️",
   version: "1.0.0",

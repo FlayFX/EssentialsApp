@@ -8,7 +8,7 @@ const app: AppDefinition = {
   version: "1.0.0",
   author: "EssentialsApp",
   category: "médias",
-  default: false,
+  default: true,
   modules: ["spotify-player", "spotify-library", "spotify-web"],
   defaultTab: "spotify-player",
 };

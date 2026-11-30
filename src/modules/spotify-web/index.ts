@@ -2,7 +2,7 @@ import { webModule } from "../../shared/webmodule";
 
 export default webModule({
   id: "spotify-web",
-  name: "Spotify Web",
+  name: "Spotify (site)",
   icon: "🎧",
   description: "Le lecteur web de Spotify, intégré à l'app.",
   url: "https://open.spotify.com",

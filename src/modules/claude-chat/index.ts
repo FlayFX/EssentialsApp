@@ -86,7 +86,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     const chat = active();
     const projects = getProjects();
     el.innerHTML =
-      pageHeader("Chat", `Discute avec Claude (${MODEL})`, `<button class="btn secondary" id="connect">${key ? "✅ Connecté" : "🔑 Connexion"}</button>
+      pageHeader("Chat Claude", `Discute avec Claude (${MODEL})`, `<button class="btn secondary" id="connect">${key ? "✅ Connecté" : "🔑 Connexion"}</button>
         <button class="btn" id="new">＋ Nouvelle conversation</button>`) +
       `<div class="chat-layout">
         <aside class="panel chat-list">${chats.length
@@ -224,7 +224,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "claude-chat",
-  name: "Chat",
+  name: "Chat Claude",
   description: "Discute avec Claude directement dans l'app, avec le contexte de ton projet. Nécessite une clé API Anthropic.",
   icon: "✳️",
   version: "1.0.0",

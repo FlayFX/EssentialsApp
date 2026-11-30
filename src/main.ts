@@ -8,6 +8,10 @@ import { applySettings, getSettings, navApps, onSettingsChanged } from "./core/s
 import { applyTheme, currentTheme } from "./core/themes";
 import type { Cleanup } from "./core/types";
 import { esc } from "./core/ui";
+import { icon } from "./core/icons";
+import { attachSearch } from "./shared/search";
+import "@fontsource-variable/sora";
+import "@fontsource/jetbrains-mono/500.css";
 import { renderApp } from "./pages/app";
 import { renderBoard, type WidgetItem } from "./pages/board";
 import { renderLibrary } from "./pages/library";
@@ -31,52 +35,55 @@ let route = "home";
 let cleanup: (() => void) | null = null;
 
 const HOME_DEFAULTS: Omit<WidgetItem, "id">[] = [
-  { module: "clock", x: 0, y: 0, w: 3, h: 2 },
-  { module: "system", x: 3, y: 0, w: 6, h: 2 },
-  { module: "cleaner", x: 9, y: 0, w: 3, h: 2 },
-  { module: "launcher", x: 0, y: 2, w: 7, h: 4 },
-  { module: "tasks", x: 7, y: 2, w: 5, h: 4 },
-  { module: "clipboard", x: 0, y: 6, w: 6, h: 3 },
+  { module: "mood-launcher", x: 0, y: 0, w: 8, h: 2 },
+  { module: "spotify-player", x: 8, y: 0, w: 4, h: 5 },
+  { module: "notes", x: 0, y: 2, w: 4, h: 3 },
+  { module: "explorer", x: 4, y: 2, w: 4, h: 3 },
 ];
 
-/** Bureau : espace vide façon HUD pour composer ses modules librement. */
+/** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. */
 function renderDesk(el: HTMLElement): Cleanup {
-  const title = `<div class="desk-title"><span class="desk-name">Bureau</span><span class="desk-clock" id="desk-clock"></span></div>`;
-  const stop = renderBoard(el, { id: "desk", title, modules: installedModules, defaults: [], scale: 2 });
-  const clock = () => {
-    const c = el.querySelector("#desk-clock");
-    if (c) c.textContent = new Date().toLocaleString("fr-FR", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  };
-  clock();
-  const t = setInterval(clock, 1000);
-  return () => {
-    clearInterval(t);
-    if (typeof stop === "function") stop();
-  };
+  return renderBoard(el, {
+    id: "desk",
+    title: hello("Bureau"),
+    modules: installedModules,
+    defaults: [],
+    scale: 2,
+    empty: {
+      title: "Ton Bureau est vide",
+      text: "Place ici les modules que tu veux, où tu veux, à la taille que tu veux. Rien ne s'affiche tant que tu ne l'as pas personnalisé.",
+    },
+  });
+}
+
+/** En-tête des pages Accueil / Bureau : date + titre. */
+function hello(title: string): string {
+  const d = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  return `<div class="hello"><span class="hello-date">${esc(d)}</span><span class="home-greeting">${esc(title)}</span></div>`;
 }
 
 function greeting(): string {
   const { home } = getSettings();
   if (!home.greeting) return "";
-  if (home.title) return `<span class="home-greeting">${esc(home.title)}</span>`;
+  if (home.title) return hello(home.title);
   const h = new Date().getHours();
-  return `<span class="home-greeting">${h < 6 ? "Bonne nuit" : h < 18 ? "Bonjour" : "Bonsoir"}</span>`;
+  return hello(h < 6 ? "Bonne nuit" : h < 18 ? "Bonjour" : "Bonsoir");
 }
 
 function drawNav() {
   const top = route.split(":").slice(0, 2).join(":");
-  const btn = (id: string, icon: string, label: string) =>
-    `<button data-route="${id}" class="${id === top ? "active" : ""}" title="${esc(label)}">
-      <span class="icon">${esc(icon)}</span><span class="label">${esc(label)}</span></button>`;
+  const btn = (id: string, ico: string, label: string) =>
+    `<button data-route="${id}" class="${id === top ? "active" : ""}" title="${esc(label)}" aria-label="${esc(label)}"${id === top ? ' aria-current="page"' : ""}>
+      <span class="icon">${ico}</span><span class="label">${esc(label)}</span></button>`;
   // Seules les apps sont dans le menu (celles choisies dans « Personnaliser »).
   const s = getSettings();
   nav.innerHTML =
-    (s.nav.showHome ? btn("home", "⌂", "Accueil") : "") +
-    (s.nav.showDesk ? btn("desk", "◈", "Bureau") : "") +
+    (s.nav.showHome ? btn("home", icon("home"), "Accueil") : "") +
+    (s.nav.showDesk ? btn("desk", icon("desk"), "Bureau") : "") +
     `<div class="nav-sep">Apps</div>` +
-    navApps(installedApps(), s).map((a) => btn(`app:${a.id}`, a.icon, a.name)).join("");
+    navApps(installedApps(), s).map((a) => btn(`app:${a.id}`, icon(a.id, 20, esc(a.icon)), a.name)).join("");
   navBottom.innerHTML =
-    btn("library", "▦", "Bibliothèque") + btn("themes", "◐", "Thèmes") + btn("customize", "✎", "Personnaliser");
+    btn("library", icon("library"), "Bibliothèque") + btn("themes", icon("themes"), "Thèmes") + btn("customize", icon("customize"), "Personnaliser");
   document.querySelectorAll<HTMLElement>(".sidebar [data-route]").forEach((b) => (b.onclick = () => navigate(b.dataset.route!)));
 }
 
@@ -130,6 +137,7 @@ async function navigate(to: string) {
 }
 
 setNavigate(navigate);
+attachSearch(document.getElementById("search") as HTMLInputElement, navigate);
 onRegistryChanged(drawNav);
 document.getElementById("collapse")!.onclick = () => document.body.classList.toggle("nav-collapsed");
 

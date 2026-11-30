@@ -13,26 +13,32 @@ Boîte à outils tout-en-un et modulaire pour PC : **Windows** en priorité, pui
 
 Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en Rust.
 
+## Interface
+
+- **Barre flottante en haut** avec une recherche globale (`Ctrl+K`) : apps, modules, setups, dossiers et fichiers récents.
+- **5 thèmes** : Nuit (par défaut), Carbone, Violet, Ambre et Clair, plus les tiens.
+- **Accueil** prêt à l'emploi : boutons Setup, lecteur Spotify, pense-bête, accès à tes fichiers. Le **Bureau** reste vide tant que tu ne l'as pas rempli.
+
 ## Apps
 
 | App | Modules | État |
 |---|---|---|
-| 🛠️ Système & optimisation | Système · Nettoyage · Pilotes (liste, mises à jour, sauvegarde) · Démarrage & alimentation · Disque | ✅ |
-| 📁 Fichiers | Explorateur · Galerie · Disque | ✅ |
-| 🗓️ Organisation | Tâches · Calendrier · Horloge | ✅ |
-| 🎮 Gaming | Lanceur · Viseur · Infos à l'écran | ✅ (compteur FPS : à venir) |
-| ✳️ Projets Claude | Projets (lancement) · Suivi (temps, avancée, Git) · Conversations (Claude Code, claude.ai) · Chat (API Claude) | ✅ |
-| 🌐 Navigateur multi-vues | Multi-vues web (1 à 9 pages, actualisation groupée ou automatique, sessions) | ✅ |
+| 🛠️ Performance | Moniteur · Nettoyeur · Pilotes (liste, mises à jour, sauvegarde) · Démarrage & énergie · Carte du disque | ✅ |
+| 📁 Fichiers | Mes fichiers (Ce PC, Téléchargements, Documents, récents) · Galerie · Carte du disque | ✅ |
+| 🗓️ Agenda | Tâches · Pense-bête · Calendrier · Horloge | ✅ |
+| 🎮 Gaming | Lanceur · Viseur · Compteur FPS (affichage) | ✅ (FPS en jeu : à venir) |
+| ✳️ Claude | Projets Claude · Temps & avancement (Git) · Conversations (Claude Code, claude.ai) · Chat Claude (API) | ✅ |
+| 🌐 Multi-vues | Multi-vues (1 à 9 pages, actualisation groupée ou automatique, sessions) | ✅ |
 | 💬 Discord | Discord (client complet ; sur l'accueil, un salon épinglé) | ✅ |
-| 🌍 Réseaux sociaux | X · YouTube · TikTok · Instagram · Facebook · Snapchat (+ Reddit, Twitch, LinkedIn, Threads, Bluesky, WhatsApp dans la Bibliothèque) | ✅ |
-| 🎧 Spotify | Lecteur Spotify (API : titre en cours, contrôles, appareils) · Bibliothèque Spotify (playlists, recherche) · Spotify Web | ✅ |
-| ◧ Écran partagé | 2 à 4 apps ou pages web côte à côte, séparateurs ajustables | ✅ |
-| 📸 Captures d'écran | **Impr. écran** (touche au choix) : zone ou écran entier façon Lightshot, annotations façon Greenshot (flèche, formes, texte, numéros, floutage, recadrage), copie, enregistrement, lien temporaire | ✅ |
-| 🪄 Mood Auto | Des scénarios en un clic (comme Raccourcis sur iOS) : lance apps et jeux, place chaque fenêtre sur l’écran et la zone choisis, réduit ou ferme le reste, raccourcis clavier | ✅ |
-| 🎨 Retouche photo | Réglages, filtres, recadrage, rotation, taille, dessin et texte, export PNG/JPEG/WebP | ✅ |
-| 🎞️ Éditeur vidéo | Découpe, coupe en deux, ordre, vitesse, volume ; export MP4, WebM, GIF ou MP3 (FFmpeg) | ✅ |
-| ⬇️ Téléchargeur vidéo | Vidéo ou audio depuis YouTube, TikTok, X, Twitch et plus de 1 000 sites (yt-dlp) | ✅ |
-| 🎥 Enregistrement & clips | Enregistre l’écran, garde les dernières secondes en clip avec un raccourci (Alt+F10) | ✅ |
+| 🌍 Social | X · YouTube · TikTok · Instagram · Facebook · Snapchat (+ Reddit, Twitch, LinkedIn, Threads, Bluesky, WhatsApp dans la Bibliothèque) | ✅ |
+| 🎧 Spotify | En écoute (API : titre en cours, contrôles, appareils) · Playlists (et recherche) · Spotify (site) | ✅ |
+| ◧ Côte à côte | 2 à 4 apps ou pages web côte à côte, séparateurs ajustables | ✅ |
+| 📸 Captures | **Impr. écran** (touche au choix) : zone ou écran entier façon Lightshot, annotations façon Greenshot (flèche, formes, texte, numéros, floutage, recadrage), copie, enregistrement, lien temporaire | ✅ |
+| 🪄 Setups | Des scénarios en un clic (comme Raccourcis sur iOS) : lance apps et jeux, place chaque fenêtre sur l’écran et la zone choisis, réduit ou ferme le reste, raccourcis clavier | ✅ |
+| 🎨 Photo | Réglages, filtres, recadrage, rotation, taille, dessin et texte, export PNG/JPEG/WebP | ✅ |
+| 🎞️ Montage | Découpe, coupe en deux, ordre, vitesse, volume ; export MP4, WebM, GIF ou MP3 (FFmpeg) | ✅ |
+| ⬇️ Téléchargeur | Vidéo ou audio depuis YouTube, TikTok, X, Twitch et plus de 1 000 sites (yt-dlp) | ✅ |
+| 🎥 Enregistreur | Enregistre l’écran, garde les dernières secondes en clip avec un raccourci (Alt+F10) | ✅ |
 | 📱 Téléphone | Écran Android affiché et contrôlé (scrcpy), batterie, stockage, USB ou Wi-Fi | ✅ |
 
 Modules autonomes (pour l'accueil) : 📋 **Presse-papiers** (historique comme Windows + V, raccourci **Ctrl+Maj+V**).

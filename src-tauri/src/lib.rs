@@ -174,6 +174,7 @@ pub fn run() {
             tools::list_system_tools,
             tools::open_system_tool,
             tools::launch_path,
+            tools::open_this_pc,
             tools::open_url,
             web::web_open,
             web::web_bounds,

@@ -57,6 +57,7 @@ const FONTS: [string, string][] = [
 
 /** Styles prêts à l'emploi, point de départ avant d'ajuster. */
 const PRESETS: { name: string; desc: string; apply: (s: UiSettings) => void }[] = [
+  { name: "Flottante", desc: "Barre flottante en haut (par défaut)", apply: (s) => Object.assign(s.nav, { position: "float", style: "full" }) },
   { name: "Classique", desc: "Barre à gauche, tout visible", apply: (s) => Object.assign(s.nav, { position: "left", style: "full" }) },
   { name: "Compact", desc: "Icônes seules, interface serrée", apply: (s) => (Object.assign(s.nav, { position: "left", style: "icons" }), (s.density = "compact")) },
   { name: "Barre en haut", desc: "Navigation horizontale", apply: (s) => Object.assign(s.nav, { position: "top", style: "full" }) },
@@ -80,8 +81,8 @@ export function renderCustomize(page: HTMLElement): Cleanup {
 
       <div class="customize">
         <section class="panel"><h2>Barre de navigation</h2>
-          <div class="nav-pos">${(["left", "top", "right", "bottom"] as const).map((p) => `<button class="nav-pos-btn ${s.nav.position === p ? "active" : ""}" data-pos="${p}">
-            <span class="np np-${p}"><i></i></span>${{ left: "Gauche", top: "Haut", right: "Droite", bottom: "Bas" }[p]}</button>`).join("")}</div>
+          <div class="nav-pos">${(["float", "left", "top", "right", "bottom"] as const).map((p) => `<button class="nav-pos-btn ${s.nav.position === p ? "active" : ""}" data-pos="${p}">
+            <span class="np np-${p}"><i></i></span>${{ float: "Flottante", left: "Gauche", top: "Haut", right: "Droite", bottom: "Bas" }[p]}</button>`).join("")}</div>
           ${field(s, { path: "nav.style", label: "Affichage", type: "select", options: [["full", "Icônes et noms"], ["icons", "Icônes seules"], ["labels", "Noms seuls"]] })}
           ${field(s, { path: "nav.size", label: "Taille des boutons", type: "range", min: 0.8, max: 1.4, step: 0.05 })}
           ${field(s, { path: "nav.showHome", label: "Afficher « Accueil »", type: "check" })}

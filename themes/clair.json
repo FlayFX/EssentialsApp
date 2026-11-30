@@ -3,22 +3,23 @@
   "id": "clair",
   "name": "Clair",
   "author": "EssentialsApp",
-  "version": "1.0.0",
-  "description": "Un thème lumineux et sobre.",
+  "version": "2.0.0",
+  "description": "Blanc cassé et orange brûlé, pour ceux qui préfèrent le clair.",
   "mode": "light",
   "colors": {
-    "bg": "#f4f5f8",
+    "bg": "#f3f4f7",
     "sidebar": "#ffffff",
     "surface": "#ffffff",
-    "border": "#e1e4eb",
-    "text": "#1c2030",
-    "muted": "#6b7285",
-    "accent": "#3a6ff7",
+    "border": "#d8dce4",
+    "text": "#12151c",
+    "muted": "#555d6e",
+    "accent": "#c8460e",
     "accentText": "#ffffff",
-    "ok": "#1fa971",
-    "warn": "#d98a00",
-    "danger": "#e04848"
+    "ok": "#1a8a5a",
+    "warn": "#b36b00",
+    "danger": "#d13b3b"
   },
-  "radius": 12,
-  "wallpaper": "linear-gradient(160deg, #eef2ff 0%, #f4f5f8 50%)"
+  "radius": 18,
+  "font": "\"Sora Variable\", \"Segoe UI\", system-ui, sans-serif",
+  "wallpaper": "#f3f4f7"
 }

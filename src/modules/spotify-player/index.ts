@@ -100,7 +100,7 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
     }
     el.innerHTML =
       size === "full"
-        ? pageHeader("Lecteur Spotify", "Contrôle ce que tu écoutes, sur n'importe quel appareil", `<button class="btn secondary" id="logout">Se déconnecter</button>`) +
+        ? pageHeader("En écoute", "Contrôle ce que tu écoutes, sur n'importe quel appareil", `<button class="btn secondary" id="logout">Se déconnecter</button>`) +
           `<div class="planner"><section class="panel"><div class="sp-root"></div></section>
            <section class="panel"><h2>Appareils</h2><div id="devices"></div></section></div>`
         : `<div class="sp-root"></div>`;
@@ -120,7 +120,7 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
 
 const module: EssentialsModule = {
   id: "spotify-player",
-  name: "Lecteur Spotify",
+  name: "En écoute",
   description: "Titre en cours, lecture / pause, morceau suivant, volume et appareils. Pilote ton app Spotify.",
   icon: "🎧",
   version: "1.0.0",

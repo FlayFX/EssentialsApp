@@ -642,7 +642,7 @@ body.has-wall-desk #page.desk::before {
 .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .preset { display: flex; flex-direction: column; gap: 2px; text-align: left; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 10px 12px; color: var(--text); font: inherit; cursor: pointer; }
 .preset:hover { border-color: var(--accent); }
-.nav-pos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.nav-pos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
 .nav-pos-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 10px 4px; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 .nav-pos-btn.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
 .np { width: 46px; height: 32px; border: 1px solid var(--muted); border-radius: 4px; position: relative; }
@@ -651,6 +651,7 @@ body.has-wall-desk #page.desk::before {
 .np-right i { right: 0; top: 0; bottom: 0; width: 10px; }
 .np-top i { left: 0; right: 0; top: 0; height: 7px; }
 .np-bottom i { left: 0; right: 0; bottom: 0; height: 7px; }
+.np-float i { left: 15%; right: 15%; top: 3px; height: 6px; border-radius: 4px; }
 .nav-apps { display: flex; flex-direction: column; gap: 4px; }
 .nav-app { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm); }
 .nav-app.off { opacity: 0.5; }
@@ -754,3 +755,159 @@ body.has-wall-desk #page.desk::before {
 .ve-layout { margin-bottom: 16px; }
 .photo-drop .btn { font-size: 14px; }
 .photo-side .tabs { flex-wrap: wrap; }
+
+/* =====================================================================
+   Design v0.8 : barre flottante en haut, cartes arrondies, Sora.
+   Les couleurs viennent du thème (themes/*.json), rien n'est codé en dur.
+   ===================================================================== */
+:root { --mono: "JetBrains Mono", Consolas, monospace; --soft: color-mix(in srgb, var(--text) 6%, var(--surface)); --shadow: 0 12px 32px rgba(0, 0, 0, 0.28); }
+:root[data-mode="light"] { --shadow: 0 10px 28px rgba(18, 21, 28, 0.08); }
+body { font-family: var(--font); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+kbd { font: 500 11px var(--mono); color: var(--muted); background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 8px; padding: 4px 8px; white-space: nowrap; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 16%, transparent); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Logo */
+.brand-dot { width: 24px; height: 24px; border-radius: 8px; background: var(--accent); flex-shrink: 0; }
+.brand { font-size: 17px; }
+
+/* Recherche (dans toutes les positions de barre) */
+.nav-search {
+  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 8px 0 14px;
+  background: var(--soft); border: 1px solid transparent; border-radius: 14px; color: var(--muted); flex-shrink: 0; cursor: text;
+}
+.nav-search:focus-within { border-color: var(--accent); }
+.nav-search input { all: unset; flex: 1; min-width: 0; color: var(--text); font: 500 14px var(--font); }
+.nav-search input::placeholder { color: var(--muted); }
+.sidebar > .nav-search { margin-bottom: 8px; }
+body.nav-style-icons:not(.nav-float) .nav-search, body.nav-collapsed:not(.nav-float) .nav-search { display: none; }
+.search-panel {
+  position: fixed; z-index: 150; background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+  box-shadow: var(--shadow); padding: 6px; max-height: min(60vh, 520px); overflow-y: auto;
+}
+.search-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 12px; border-radius: 12px; cursor: pointer; }
+.search-row.sel, .search-row:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.search-ico { width: 32px; height: 32px; border-radius: 10px; background: var(--soft); display: grid; place-items: center; flex-shrink: 0; color: var(--text); }
+.search-label { display: block; font-weight: 600; }
+.search-hint { display: block; font-size: 12px; color: var(--muted); }
+.search-kind { font: 500 11px var(--mono); color: var(--muted); text-transform: uppercase; }
+.search-empty { color: var(--muted); padding: 14px; margin: 0; }
+.ico { display: block; flex-shrink: 0; }
+
+/* ---------- Barre flottante (position par défaut) ---------- */
+body.nav-float { flex-direction: column; }
+body.nav-float .sidebar {
+  flex-direction: row; align-items: center; gap: 4px; flex-shrink: 0;
+  width: min(1360px, calc(100% - 40px)); margin: 14px auto 0; padding: 8px;
+  border: 1px solid var(--border); border-radius: 24px; box-shadow: var(--shadow);
+  overflow: visible; z-index: 20;
+}
+body.nav-float .brand { padding: 0 6px 0 8px; }
+body.nav-float .brand .label, body.nav-float #collapse, body.nav-float .version, body.nav-float .nav-sep { display: none; }
+body.nav-float #nav { order: 1; flex: 0 0.12 auto; min-width: 140px; flex-direction: row; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+body.nav-float #nav::-webkit-scrollbar { display: none; }
+body.nav-float .nav-search { order: 2; flex: 1 1 200px; min-width: 170px; margin: 0 4px 0 auto; }
+body.nav-float #nav-bottom { order: 3; flex-direction: row; border: none; padding: 0 0 0 6px; margin-left: 2px; border-left: 1px solid var(--border); border-radius: 0; }
+body.nav-float .sidebar nav button { height: 44px; width: 44px; padding: 0; justify-content: center; border-radius: 16px; gap: 8px; flex-shrink: 0; box-sizing: border-box; }
+body.nav-float .sidebar nav button.active { width: auto; padding: 0 16px 0 12px; }
+body.nav-float .sidebar nav button .label { display: none; }
+body.nav-float .sidebar nav button.active .label { display: inline; font-weight: 600; }
+body.nav-float .sidebar .icon { width: auto; display: grid; place-items: center; }
+body.nav-float #page { flex: 1; min-height: 0; }
+.sidebar nav button { font-weight: 500; }
+.sidebar nav button .icon { display: grid; place-items: center; }
+.sidebar nav button.active { box-shadow: none; }
+
+/* ---------- Pages ---------- */
+#page { padding: calc(24px * var(--space)) max(20px, calc((100% - 1360px) / 2)); }
+#page.home, #page.desk { padding: calc(22px * var(--space)) max(20px, calc((100% - 1360px) / 2)); background: var(--bg); }
+.page-header h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.board-toolbar { align-items: flex-end; margin-bottom: 14px; }
+.hello { display: flex; flex-direction: column; gap: 2px; }
+.hello-date { color: var(--muted); font-size: 13px; text-transform: capitalize; }
+.home-greeting { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; }
+.panel, .card, .lib-card, .modal { border-radius: var(--radius); }
+.panel h2 { font-size: 15px; }
+
+/* Boutons */
+.btn { border-radius: 12px; padding: 10px 18px; font-weight: 600; }
+.btn.small { border-radius: 10px; padding: 7px 12px; }
+.btn.secondary { background: var(--soft); color: var(--text); }
+.chip { padding: 6px 12px; }
+.input { border-radius: 12px; padding: 9px 12px; background: var(--soft); border-color: transparent; }
+.tabs .tab, .app-tabs .tab { padding: 8px 14px; font-weight: 500; }
+.tab.active { background: var(--accent); color: var(--accent-text); }
+
+/* Modules sur l'Accueil et le Bureau */
+.widget { border-radius: var(--radius); border-color: var(--border); }
+.widget-head { padding: 14px 16px 0; }
+.widget-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; }
+.widget-icon { display: none; }
+.widget-body { padding: 10px 16px 16px; }
+.board.editing .grid-stack { background-image: radial-gradient(color-mix(in srgb, var(--text) 16%, transparent) 1px, transparent 1px); }
+
+/* État vide (Bureau neuf, grille vidée) */
+.board.is-empty .board-empty {
+  display: grid; place-items: center; min-height: 62vh; padding: 24px;
+  border: 2px dashed var(--border); border-radius: calc(var(--radius) + 6px);
+  background-image: radial-gradient(color-mix(in srgb, var(--text) 12%, transparent) 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+}
+.board.is-empty .grid-stack { min-height: 0; }
+.board-empty-card { max-width: 460px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; background: var(--bg); padding: 28px; border-radius: var(--radius); }
+.board-empty-card h2 { font-size: 24px; color: var(--text); }
+.board-empty-card p { margin: 0; color: var(--muted); line-height: 1.55; }
+.board.editing.is-empty .board-empty { display: none; }
+
+/* Bureau : même design que l'Accueil (l'ancien style HUD est retiré) */
+#page.desk { background: var(--bg); }
+.desk .widget { border-radius: var(--radius); border: 1px solid var(--border); box-shadow: none; background: color-mix(in srgb, var(--surface) var(--module-alpha), transparent); }
+.desk .widget::before, .desk .widget::after { display: none; }
+.desk .widget-title { color: var(--muted); letter-spacing: 0.1em; }
+.desk .board-empty { color: var(--muted); padding-top: 24px; letter-spacing: 0; }
+
+/* Pense-bête */
+.note-sticky { height: 100%; display: flex; }
+.note-sticky textarea {
+  all: unset; box-sizing: border-box; flex: 1; width: 100%; padding: 14px 16px; border-radius: 6px 16px 16px 16px;
+  background: color-mix(in srgb, var(--warn) 20%, var(--surface)); color: var(--text);
+  font: 500 15px/1.6 var(--font); white-space: pre-wrap; overflow-y: auto;
+}
+:root[data-mode="light"] .note-sticky textarea { background: color-mix(in srgb, var(--warn) 30%, #fff); }
+.note-sticky textarea::placeholder { color: var(--muted); }
+.note-full { height: 60vh; }
+
+/* Mes fichiers */
+.quick-files { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.quick-file { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--soft); color: var(--text); font: 600 13px var(--font); cursor: pointer; text-align: left; min-width: 0; }
+.quick-file:hover { border-color: var(--accent); }
+.quick-recent-title { color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; margin: 14px 0 4px; }
+.file-row { border-radius: 10px; }
+.file-row:hover { background: var(--soft); }
+
+/* Setups (boutons) */
+.mood-btn { border-radius: 14px; min-height: 52px; font-weight: 600; }
+.mood-btn .ellipsis { max-width: 100%; }
+.mood-buttons:not(.big) { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+/* Lecteur Spotify : la couleur d'accent du thème */
+.sp-play { background: var(--accent); color: var(--accent-text); width: 48px; height: 48px; }
+.sp-controls .icon-btn.on { color: var(--accent); }
+.sp-cover { border-radius: 14px; }
+
+/* Page d'une app */
+.app-tabs { background: var(--bg); border-bottom: none; padding: 16px max(20px, calc((100% - 1360px) / 2)) 4px; position: static; }
+.app-name { font-size: 18px; }
+.app-content { padding: 16px max(20px, calc((100% - 1360px) / 2)) 24px; }
+
+/* Petits écrans : la barre flottante passe sur deux lignes */
+@media (max-width: 760px) {
+  body.nav-float .sidebar { flex-wrap: wrap; margin-top: 8px; border-radius: 20px; }
+  body.nav-float .nav-search { order: 0; flex: 1 1 100%; margin: 0 0 4px; }
+  body.nav-float .nav-search kbd { display: none; }
+  body.nav-float .brand { display: none; }
+  body.nav-float #nav { flex: 1 1 0; }
+  .home-greeting { font-size: 24px; }
+}

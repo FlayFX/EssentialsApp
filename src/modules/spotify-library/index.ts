@@ -29,7 +29,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
   const draw = async () => {
     if (!isConnected()) return renderConnect(el, ctx, false);
     el.innerHTML =
-      pageHeader("Bibliothèque Spotify", "Tes playlists et la recherche") +
+      pageHeader("Playlists", "Tes playlists et la recherche") +
       `<form class="row" id="search"><input class="input grow" name="q" placeholder="Rechercher un titre, un artiste…" /><button class="btn">Rechercher</button></form>
       <div id="results" class="mt"></div>
       <h2 class="mt">Mes playlists</h2><div id="pl"><div class="loading">Chargement…</div></div>`;
@@ -58,7 +58,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "spotify-library",
-  name: "Bibliothèque Spotify",
+  name: "Playlists",
   description: "Tes playlists Spotify et la recherche de titres, à lancer en un clic.",
   icon: "📚",
   version: "1.0.0",

@@ -1,4 +1,4 @@
-/** Données et exécution des moods (Mood Auto), partagées par ses modules et l'app. */
+/** Données et exécution des moods (app Setups), partagées par ses modules et l'app. */
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -102,7 +102,7 @@ let running: string | null = null;
 
 /** Lance un mood ; la progression arrive par l'événement « mood-step ». */
 export async function runMood(mood: Mood): Promise<void> {
-  if (running) return toast("Un mood est déjà en cours.", true);
+  if (running) return toast("Un setup est déjà en cours.", true);
   running = mood.id;
   toast(`${mood.icon} ${mood.name} : c'est parti`);
   const steps = mood.steps.map((s) => ({
@@ -178,5 +178,5 @@ export function templates(): Omit<Mood, "id">[] {
 
 export const newMood = (t?: Omit<Mood, "id">): Mood => ({
   id: uid(),
-  ...(t ? structuredClone(t) : { name: "Nouveau mood", icon: "✨", color: "#4f8cff", steps: [] }),
+  ...(t ? structuredClone(t) : { name: "Nouveau setup", icon: "✨", color: "#4f8cff", steps: [] }),
 });

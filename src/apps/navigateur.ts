@@ -2,7 +2,7 @@ import type { AppDefinition } from "../core/types";
 
 const app: AppDefinition = {
   id: "navigateur",
-  name: "Navigateur multi-vues",
+  name: "Multi-vues",
   description: "Plusieurs pages web en grille, actualisées ensemble : streams, tableaux de bord, suivi en temps réel.",
   icon: "🌐",
   version: "1.0.0",

@@ -138,7 +138,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "split-view",
-  name: "Écran partagé",
+  name: "Côte à côte",
   description: "Affiche 2 à 4 apps ou pages web côte à côte, par exemple Discord à gauche et le navigateur à droite.",
   icon: "◧",
   version: "1.0.0",

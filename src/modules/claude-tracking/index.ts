@@ -24,12 +24,12 @@ async function full(el: HTMLElement, ctx: ModuleContext) {
   const draw = async () => {
     const p = current();
     if (!p) {
-      el.innerHTML = pageHeader("Suivi", "Temps passé et avancée de tes projets") +
+      el.innerHTML = pageHeader("Temps & avancement", "Temps passé et avancée de tes projets") +
         `<p class="muted">Crée d'abord un projet dans le module « Projets ».</p>`;
       return;
     }
     el.innerHTML =
-      pageHeader("Suivi", "Temps passé et avancée de tes projets", projectPicker(p.id)) +
+      pageHeader("Temps & avancement", "Temps passé et avancée de tes projets", projectPicker(p.id)) +
       `<div class="grid">
         <div class="card"><div class="label">Temps chronométré</div><div class="value" id="tracked">${fmtDuration(trackedMs(p))}</div>
           <button class="btn small ${p.running ? "danger" : ""}" id="timer">${p.running ? "⏹ Arrêter le chrono" : "⏱ Démarrer le chrono"}</button></div>
@@ -125,7 +125,7 @@ function summaryRows(list: Project[]): string {
 
 const module: EssentialsModule = {
   id: "claude-tracking",
-  name: "Suivi",
+  name: "Temps & avancement",
   description: "Temps passé (chrono + estimation depuis Git), progression, statut et résumé de l'avancée de chaque projet.",
   icon: "📈",
   version: "1.0.0",

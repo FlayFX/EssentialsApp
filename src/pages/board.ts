@@ -27,6 +27,8 @@ export interface BoardOptions {
   appId?: string;
   /** HTML affiché à gauche de la barre d'outils. */
   title?: string;
+  /** Message affiché quand la grille est vide (titre, texte). */
+  empty?: { title: string; text: string };
   /** Finesse de la grille : 1 = 12 colonnes de 90 px, 2 = 24 colonnes de 45 px (Bureau). */
   scale?: 1 | 2;
 }
@@ -74,7 +76,11 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
       </div>
     </div>
     <div class="grid-stack"></div>
-    <div class="board-empty">Espace vide. Clique sur « Personnaliser » puis « Ajouter un module » pour composer ton espace.</div>`;
+    <div class="board-empty"><div class="board-empty-card">
+      <h2>${esc(opts.empty?.title ?? "Espace vide")}</h2>
+      <p>${esc(opts.empty?.text ?? "Ajoute des modules pour composer ton espace.")}</p>
+      <button class="btn" data-b="empty-add">Ajouter un module</button>
+    </div></div>`;
   const $ = (b: string) => host.querySelector<HTMLButtonElement>(`[data-b="${b}"]`)!;
 
   const grid = GridStack.init(
@@ -184,6 +190,12 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
     host.classList.toggle("editing", editing);
     $("edit").textContent = editing ? "Terminer" : "Personnaliser";
     if (!editing) persist();
+  };
+
+  // Bouton de l'état vide : passe en édition puis ouvre la liste des modules.
+  $("empty-add").onclick = () => {
+    if (!editing) $("edit").click();
+    $("add").click();
   };
 
   $("add").onclick = () => {

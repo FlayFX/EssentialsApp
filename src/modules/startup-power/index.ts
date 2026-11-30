@@ -33,7 +33,7 @@ async function full(el: HTMLElement, ctx: ModuleContext) {
       ctx.invoke<PowerPlan[]>("power_plans").catch((e) => String(e)),
     ]);
     el.innerHTML =
-      pageHeader("Démarrage & alimentation", "Ce qui se lance avec Windows, et le mode de performance du PC") +
+      pageHeader("Démarrage & énergie", "Ce qui se lance avec Windows, et le mode de performance du PC") +
       `<section class="panel"><h2>⚡ Plan d'alimentation</h2>
         ${typeof plans === "string" ? `<p class="error">${esc(plans)}</p>` : plansHtml(plans)}
         <button class="chip mt" data-settings="powersleep">Plus de réglages d'alimentation</button></section>
@@ -56,7 +56,7 @@ async function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "startup-power",
-  name: "Démarrage & alimentation",
+  name: "Démarrage & énergie",
   description: "Programmes lancés avec Windows et changement du plan d'alimentation (performances, équilibré, économie) en un clic.",
   icon: "⚡",
   version: "1.0.0",

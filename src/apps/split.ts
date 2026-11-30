@@ -2,7 +2,7 @@ import type { AppDefinition } from "../core/types";
 
 const app: AppDefinition = {
   id: "split",
-  name: "Écran partagé",
+  name: "Côte à côte",
   description: "Deux à quatre apps ou pages web côte à côte, avec des séparateurs ajustables.",
   icon: "◧",
   version: "1.0.0",

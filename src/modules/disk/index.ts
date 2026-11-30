@@ -199,7 +199,7 @@ async function page(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "disk",
-  name: "Disque",
+  name: "Carte du disque",
   description: "Carte visuelle de l'occupation de tes disques, pour trouver ce qui prend de la place.",
   icon: "💽",
   version: "1.0.0",

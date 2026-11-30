@@ -296,7 +296,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "web-grid",
-  name: "Multi-vues web",
+  name: "Multi-vues",
   description: "Plusieurs pages web en grille (1 à 9), actualisées ensemble ou automatiquement. Idéal pour suivre plusieurs streams ou tableaux de bord.",
   icon: "🌐",
   version: "1.0.0",

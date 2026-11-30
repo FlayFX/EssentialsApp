@@ -2,7 +2,7 @@ import type { AppDefinition } from "../core/types";
 
 const app: AppDefinition = {
   id: "photo",
-  name: "Retouche photo",
+  name: "Photo",
   description: "Réglages, filtres, recadrage, dessin et texte, export PNG, JPEG ou WebP.",
   icon: "🎨",
   version: "1.0.0",

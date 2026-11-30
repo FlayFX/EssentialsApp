@@ -8,14 +8,20 @@
     <script type="module" src="/src/demo/main-demo.ts" defer></script>
   </head>
   <body>
-    <aside class="sidebar">
+    <aside class="sidebar" id="bar">
       <div class="brand">
-        <button class="icon-btn" id="collapse" title="Réduire le menu">☰</button>
-        <span class="label">Essentials<span>App</span></span>
+        <button class="icon-btn" id="collapse" title="Réduire le menu" aria-label="Réduire le menu">☰</button>
+        <span class="brand-dot" aria-hidden="true"></span><span class="label">Essentials</span>
       </div>
-      <nav id="nav"></nav>
-      <nav id="nav-bottom"></nav>
-      <div class="version label">v0.7.0</div>
+      <label class="nav-search">
+        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M21 21l-5-5" /></svg>
+        <span class="sr-only">Rechercher</span>
+        <input id="search" type="search" placeholder="Rechercher…  apps, fichiers, setups" autocomplete="off" spellcheck="false" />
+        <kbd>Ctrl K</kbd>
+      </label>
+      <nav id="nav" aria-label="Apps"></nav>
+      <nav id="nav-bottom" aria-label="Réglages"></nav>
+      <div class="version label">v0.8.0</div>
     </aside>
     <main id="page"></main>
   </body>

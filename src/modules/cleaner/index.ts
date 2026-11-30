@@ -32,7 +32,7 @@ async function quickWidget(el: HTMLElement, ctx: ModuleContext, detailed: boolea
 
 const module: EssentialsModule = {
   id: "cleaner",
-  name: "Nettoyage & optimisation",
+  name: "Nettoyeur",
   description: "Supprime les fichiers inutiles et accède aux outils d'optimisation du système.",
   icon: "🧹",
   version: "1.0.0",
@@ -45,7 +45,7 @@ const module: EssentialsModule = {
   full: async (el, ctx) => {
     const draw = async () => {
       el.innerHTML =
-        pageHeader("Nettoyage & optimisation", "Libère de l'espace et garde ton PC en forme") +
+        pageHeader("Nettoyeur", "Libère de l'espace et garde ton PC en forme") +
         `<div class="loading">Analyse en cours…</div>`;
       const [results, tools] = await Promise.all([
         ctx.invoke<ScanResult[]>("scan_junk"),
@@ -53,7 +53,7 @@ const module: EssentialsModule = {
       ]);
       const total = results.reduce((a, r) => a + r.bytes, 0);
       el.innerHTML =
-        pageHeader("Nettoyage & optimisation", "Libère de l'espace et garde ton PC en forme") +
+        pageHeader("Nettoyeur", "Libère de l'espace et garde ton PC en forme") +
         `<p class="note">Par sécurité, seuls les fichiers non modifiés depuis plus de 24 h sont supprimés.</p>
         <section class="panel">
           <h2>Fichiers inutiles</h2>

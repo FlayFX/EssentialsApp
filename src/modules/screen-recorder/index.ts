@@ -64,7 +64,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
       const keys = await ctx.invoke<Record<string, string>>("hotkey_get_all").catch(() => ({} as Record<string, string>));
       const o = opts(ctx);
       el.innerHTML =
-        pageHeader("Enregistrement d'écran & clips", "Filme ton écran ou garde les dernières secondes d'une partie en un raccourci",
+        pageHeader("Enregistreur", "Filme ton écran ou garde les dernières secondes d'une partie en un raccourci",
           `<button class="btn secondary" id="folder">📁 Dossier</button>`) +
         `<div class="rec-grid">
           <section class="panel rec-card ${s.recording ? "live" : ""}">
@@ -128,7 +128,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "screen-recorder",
-  name: "Enregistrement d'écran",
+  name: "Enregistreur",
   description: "Enregistre ton écran (avec ou sans son) et garde les dernières secondes en clip avec un raccourci, comme ShadowPlay.",
   icon: "🎥",
   version: "1.0.0",

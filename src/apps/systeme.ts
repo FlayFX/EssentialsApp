@@ -2,7 +2,7 @@ import type { AppDefinition } from "../core/types";
 
 const app: AppDefinition = {
   id: "systeme",
-  name: "Système & optimisation",
+  name: "Performance",
   description: "Surveille ton PC, nettoie les fichiers inutiles et vois ce qui occupe ton disque.",
   icon: "🛠️",
   version: "1.0.0",

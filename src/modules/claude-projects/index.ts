@@ -88,7 +88,7 @@ const sorted = () =>
 
 const module: EssentialsModule = {
   id: "claude-projects",
-  name: "Projets",
+  name: "Projets Claude",
   description: "Tes apps et projets créés avec Claude : lance-les en un clic, ouvre le dossier, le code ou la conversation.",
   icon: "🚀",
   version: "1.0.0",
@@ -101,7 +101,7 @@ const module: EssentialsModule = {
     live(el, ctx, () => {
       const list = sorted();
       el.innerHTML =
-        pageHeader("Projets", `${list.length} projet${list.length > 1 ? "s" : ""}`, `<button class="btn" data-new>＋ Nouveau projet</button>`) +
+        pageHeader("Projets Claude", `${list.length} projet${list.length > 1 ? "s" : ""}`, `<button class="btn" data-new>＋ Nouveau projet</button>`) +
         (list.length ? `<div class="proj-grid">${list.map((p) => card(p, false)).join("")}</div>` : empty);
     }),
 
