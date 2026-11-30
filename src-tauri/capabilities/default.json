@@ -6,6 +6,7 @@
     "main",
     "overlay",
     "clipboard-popup",
+    "quicksearch",
     "capture-overlay"
   ],
   "permissions": [

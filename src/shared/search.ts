@@ -7,6 +7,9 @@
  * 2. Les fichiers du PC, façon Everything : le cœur natif garde en mémoire
  *    le nom de chaque fichier (voir src-tauri/src/finder.rs).
  *
+ * 3. « claude ta question » (ou « ? ta question ») : réponse courte de Claude
+ *    juste sous la barre, et un bouton pour la réponse détaillée dans l'app.
+ *
  * Clavier : ↑ ↓ pour choisir, Entrée pour ouvrir, Ctrl+Entrée pour montrer
  * un fichier dans son dossier, Échap pour fermer.
  */
@@ -23,6 +26,7 @@ import { esc, fmtBytes, toast } from "../core/ui";
 import { getMoods, runMood } from "./moods";
 import { getTasks } from "./tasks";
 import { checkForUpdates } from "./updater";
+import { askShort, claudeError, claudeKey, formatAnswer, queueDetailed } from "./claude-ai";
 
 interface Item {
   kind: string;
@@ -34,6 +38,8 @@ interface Item {
   run: () => void;
   /** Ctrl+Entrée (fichiers : montrer dans le dossier). */
   alt?: () => void;
+  /** Ne ferme pas la recherche (question à Claude). */
+  keep?: boolean;
 }
 
 interface FoundFile { name: string; path: string; dir: boolean; size: number | null; modified: number | null }
@@ -179,9 +185,13 @@ export const openSearch = () => openPalette();
  * fond assombri, résultats juste en dessous. Le champ de la barre de
  * navigation ne fait que l'ouvrir.
  */
-export function attachSearch(trigger: HTMLInputElement, navigate: (r: string) => void): () => void {
+export function attachSearch(
+  trigger: HTMLInputElement | null,
+  navigate: (r: string) => void,
+  opts: { standalone?: boolean; onClose?: () => void } = {},
+): () => void {
   const wrap = document.createElement("div");
-  wrap.className = "palette-backdrop";
+  wrap.className = `palette-backdrop${opts.standalone ? " standalone" : ""}`;
   wrap.hidden = true;
   wrap.innerHTML = `<div class="palette" role="dialog" aria-label="Recherche">
       <label class="palette-input">
@@ -190,18 +200,23 @@ export function attachSearch(trigger: HTMLInputElement, navigate: (r: string) =>
         <input type="text" placeholder="Rechercher une app, un setup, une action, un fichier…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-results" />
         <kbd>Échap</kbd>
       </label>
+      <div class="claude-answer" hidden></div>
       <div class="palette-results" id="palette-results" role="listbox"></div>
     </div>`;
   document.body.appendChild(wrap);
   const input = wrap.querySelector<HTMLInputElement>("input")!;
   const panel = wrap.querySelector<HTMLElement>(".palette-results")!;
 
+  const answerBox = wrap.querySelector<HTMLElement>(".claude-answer")!;
+
   // Le champ de la barre de navigation sert seulement à ouvrir la recherche.
-  trigger.readOnly = true;
-  trigger.addEventListener("focus", () => (trigger.blur(), openPalette()));
-  trigger.addEventListener("mousedown", (e) => (e.preventDefault(), openPalette()));
+  if (trigger) {
+    trigger.readOnly = true;
+    trigger.addEventListener("focus", () => (trigger.blur(), openPalette()));
+    trigger.addEventListener("mousedown", (e) => (e.preventDefault(), openPalette()));
+  }
   const showKey = () => {
-    const k = trigger.parentElement?.querySelector("kbd");
+    const k = trigger?.parentElement?.querySelector("kbd");
     if (k) k.textContent = pretty(appShortcut("search")).replace(/ \+ /g, " ");
   };
   showKey();
@@ -213,6 +228,53 @@ export function attachSearch(trigger: HTMLInputElement, navigate: (r: string) =>
   let sel = 0;
   let seq = 0;
   let fileTimer = 0;
+
+  // ---- Claude dans la recherche ----
+  let claudeAbort: AbortController | null = null;
+  let asked = "";
+  const claudeQuery = () => /^(?:claude\b|\?)\s*(.*)$/i.exec(input.value.trim())?.[1]?.trim() ?? null;
+
+  const drawAnswer = (q: string, html: string, busy: boolean) => {
+    answerBox.hidden = false;
+    answerBox.innerHTML = `<div class="claude-q"><span class="claude-mark">${ico("claude", "✳️")}</span><span class="ellipsis">${esc(q)}</span>${busy ? `<span class="claude-dots" aria-label="Claude écrit"><i></i><i></i><i></i></span>` : ""}</div>
+      <div class="claude-text">${html || `<span class="muted">Claude réfléchit…</span>`}</div>
+      <div class="claude-actions">${busy ? `<button class="chip" data-stop>Arrêter</button>` : ""}<span class="grow"></span>
+        <button class="btn small" data-detail>Réponse détaillée dans l'app Claude ↗</button></div>`;
+    answerBox.querySelector<HTMLElement>("[data-stop]")?.addEventListener("click", () => claudeAbort?.abort());
+    answerBox.querySelector<HTMLElement>("[data-detail]")!.onclick = () => openDetailed(q);
+  };
+  const openDetailed = (q: string) => {
+    claudeAbort?.abort();
+    queueDetailed(q);
+    close();
+    navigate("app:claude:claude-chat");
+  };
+  const ask = async (q: string) => {
+    if (!claudeKey()) {
+      close();
+      navigate("app:claude:claude-chat");
+      return;
+    }
+    claudeAbort?.abort();
+    const ctl = (claudeAbort = new AbortController());
+    asked = q;
+    drawAnswer(q, "", true);
+    try {
+      const text = await askShort(q, (t) => !ctl.signal.aborted && drawAnswer(q, formatAnswer(t), true), ctl.signal);
+      if (!ctl.signal.aborted || text) drawAnswer(q, formatAnswer(text), false);
+    } catch (e) {
+      if (ctl.signal.aborted) {
+        if (asked === q && !answerBox.hidden) drawAnswer(q, answerBox.querySelector(".claude-text")?.innerHTML ?? "", false);
+      } else drawAnswer(q, `<span class="error">${esc(claudeError(e))}</span>`, false);
+    }
+  };
+  const claudeRow = (): Item | null => {
+    const q = claudeQuery();
+    if (q === null) return null;
+    if (!claudeKey()) return { kind: "Claude", label: "Connecter mon compte Claude", hint: "Pour poser tes questions à Claude depuis la recherche", icon: ico("claude", "✳️"), run: () => navigate("app:claude:claude-chat") };
+    if (!q) return { kind: "Claude", label: "Pose ta question à Claude…", hint: "Tape ta question après « claude », puis Entrée", icon: ico("claude", "✳️"), keep: true, run: () => input.focus() };
+    return { kind: "Claude", label: `Demander à Claude : ${q}`, hint: "Entrée : réponse courte ici · Ctrl+Entrée : réponse détaillée dans l'app", icon: ico("claude", "✳️"), keep: true, run: () => ask(q), alt: () => openDetailed(q) };
+  };
 
   const rows = () => [...appHits, ...(files?.results.map(fileItem) ?? [])];
 
@@ -235,7 +297,7 @@ export function attachSearch(trigger: HTMLInputElement, navigate: (r: string) =>
       (appHits.length ? `<div class="search-section">${q ? "Dans l'app" : "Suggestions"}</div>${appHits.map((r, i) => rowHtml(r, i)).join("")}` : "") +
       (q && fileRows.length ? `<div class="search-section">Sur le PC</div>${fileRows.map((r, i) => rowHtml(r, appHits.length + i)).join("")}` : "") +
       (!all.length && q ? `<p class="search-empty">Rien trouvé pour « ${esc(q)} ».</p>` : "") +
-      `<div class="search-foot"><span>${esc(status || "Apps, onglets, setups, actions, réglages, tâches, pense-bête, presse-papiers et fichiers du PC")}</span><span><kbd>↑↓</kbd> <kbd>Entrée</kbd> ouvrir · <kbd>Ctrl+Entrée</kbd> dossier · <kbd>ext:pdf</kbd></span></div>`;
+      `<div class="search-foot"><span>${esc(status || "Apps, setups, actions, réglages, fichiers du PC… et « claude ta question »")}</span><span><kbd>↑↓</kbd> <kbd>Entrée</kbd> ouvrir · <kbd>Ctrl+Entrée</kbd> dossier · <kbd>ext:pdf</kbd></span></div>`;
     panel.querySelectorAll<HTMLElement>("[data-i]").forEach((b) => {
       b.onmousedown = (e) => e.preventDefault();
       b.onclick = (e) => pick(Number(b.dataset.i), e.ctrlKey);
@@ -262,7 +324,8 @@ export function attachSearch(trigger: HTMLInputElement, navigate: (r: string) =>
   };
 
   const update = () => {
-    appHits = searchApp(index, input.value);
+    const c = claudeRow();
+    appHits = c ? [c, ...searchApp(index, input.value.replace(/^\?\s*/, "")).slice(0, 5)] : searchApp(index, input.value);
     sel = 0;
     draw();
     searchFiles();
@@ -274,6 +337,9 @@ export function attachSearch(trigger: HTMLInputElement, navigate: (r: string) =>
     document.body.classList.add("palette-open");
     input.value = "";
     files = null;
+    claudeAbort?.abort();
+    answerBox.hidden = true;
+    answerBox.innerHTML = "";
     input.focus();
     index = appIndex(navigate, []);
     update();
@@ -281,13 +347,15 @@ export function attachSearch(trigger: HTMLInputElement, navigate: (r: string) =>
     const clips = await invoke<ClipEntry[]>("clipboard_history").catch(() => [] as ClipEntry[]);
     if (!wrap.hidden && clips.length) ((index = appIndex(navigate, clips)), update());
   };
-  const close = () => {
+  function close() {
     wrap.hidden = true;
     document.body.classList.remove("palette-open");
-  };
+    opts.onClose?.();
+  }
   const pick = (i: number, alt = false) => {
     const r = rows()[i];
     if (!r) return;
+    if (r.keep && !alt) return r.run();
     close();
     (alt && r.alt ? r.alt : r.run)();
   };
@@ -299,7 +367,12 @@ export function attachSearch(trigger: HTMLInputElement, navigate: (r: string) =>
     if (e.key === "ArrowDown") (sel = Math.min(sel + 1, n - 1)), draw(), e.preventDefault();
     else if (e.key === "ArrowUp") (sel = Math.max(sel - 1, 0)), draw(), e.preventDefault();
     else if (e.key === "Enter") pick(sel, e.ctrlKey || e.metaKey), e.preventDefault();
-    else if (e.key === "Escape") close(), e.preventDefault();
+    else if (e.key === "Escape") {
+      e.preventDefault();
+      // Échap : arrête d'abord Claude s'il écrit, sinon ferme.
+      if (claudeAbort && !claudeAbort.signal.aborted && !answerBox.hidden && answerBox.querySelector("[data-stop]")) claudeAbort.abort();
+      else close();
+    }
   });
   // Raccourci global (Alt+Espace par défaut) : le cœur natif met l'app devant puis demande la recherche.
   const un = listen("open-search", () => openPalette());

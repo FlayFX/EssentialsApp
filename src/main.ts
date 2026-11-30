@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
-  addModuleToApp, appModuleIds, createContext, getModule, installModule, isAppInstalled, isModuleInstalled, openModule, installedApps, installedModules, onRegistryChanged, setNavigate,
+  addModuleToApp, appModuleIds, createContext, getModule, installApp, installModule, isAppInstalled, isModuleInstalled, openModule, installedApps, installedModules, onRegistryChanged, setNavigate,
 } from "./core/registry";
 import { getMoods, runMood } from "./shared/moods";
 import { applySettings, getSettings, navApps, onSettingsChanged } from "./core/settings";
@@ -95,6 +95,12 @@ if (!load<boolean>("migrations.v090", false)) {
     save("board.home.layout", layout);
   }
   save("migrations.v090", true);
+}
+
+/** v0.10 : l'app Claude (chat + compte) et la recherche « claude … ». */
+if (!load<boolean>("migrations.v0100", false)) {
+  installApp("claude");
+  save("migrations.v0100", true);
 }
 
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. */
@@ -235,6 +241,7 @@ listen<string>("mood-hotkey", (e) => {
   if (mood) runMood(mood);
 });
 listen<string>("mood-page", (e) => navigate(e.payload));
+listen<string>("navigate-to", (e) => navigate(e.payload));
 // Étape « Lancer une playlist Spotify » d'un setup : lecture via l'API (ouvre Spotify si besoin).
 listen<{ uri: string }>("mood-spotify", (e) => {
   const uri = e.payload.uri;

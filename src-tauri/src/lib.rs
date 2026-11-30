@@ -15,12 +15,12 @@ mod optimize;
 mod overlay;
 mod phone;
 mod projects;
+mod quicksearch;
 mod screenshot;
 mod system;
 mod tools;
 mod web;
 
-use tauri::Manager;
 use tauri_plugin_global_shortcut::ShortcutState;
 
 /// La fenêtre principale est créée ici (et non dans tauri.conf.json) pour
@@ -61,15 +61,7 @@ pub fn run() {
                     }
                     use tauri::Emitter;
                     match hotkeys::action_for(app, shortcut).as_deref() {
-                        Some("search") => {
-                            // Recherche rapide : l'app passe au premier plan, barre au centre.
-                            if let Some(w) = app.get_window("main") {
-                                let _ = w.unminimize();
-                                let _ = w.show();
-                                let _ = w.set_focus();
-                            }
-                            let _ = app.emit("open-search", ());
-                        }
+                        Some("search") => quicksearch::hotkey(app),
                         Some("clipboard") => clipboard::toggle_popup(app),
                         Some("screenshot") => screenshot::hotkey_capture(app),
                         Some("clip") => media::hotkey_clip(app),
@@ -203,6 +195,9 @@ pub fn run() {
             devupdate::dev_launcher,
             devupdate::dev_launcher_status,
             finder::finder_search,
+            quicksearch::quicksearch_hide,
+            quicksearch::quicksearch_navigate,
+            quicksearch::is_fullscreen_app,
             finder::finder_status,
             finder::finder_reindex,
             finder::reveal_path,

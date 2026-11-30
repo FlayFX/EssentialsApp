@@ -6,8 +6,9 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { EssentialsModule, ModuleContext } from "../../core/types";
-import { esc, modal, pageHeader } from "../../core/ui";
+import { esc, pageHeader } from "../../core/ui";
 import { getProjects } from "../../shared/claude";
+import { connectClaude } from "../../shared/claude-ai";
 
 const MODEL = "claude-opus-5-5";
 
@@ -40,36 +41,12 @@ function textOf(m: Anthropic.Beta.BetaMessageParam): string {
 }
 
 function errorMessage(e: unknown): string {
-  if (e instanceof Anthropic.AuthenticationError) return "Clé API refusée. Vérifie-la dans « Connexion ».";
+  if (e instanceof Anthropic.AuthenticationError) return "Clé API refusée : reconnecte ton compte Claude.";
   if (e instanceof Anthropic.PermissionDeniedError) return "Cette clé n'a pas accès à ce modèle.";
   if (e instanceof Anthropic.RateLimitError) return "Trop de demandes pour le moment, réessaie dans un instant.";
   if (e instanceof Anthropic.APIConnectionError) return "Impossible de joindre l'API Anthropic (connexion Internet ?).";
   if (e instanceof Anthropic.APIError) return `Erreur de l'API (${e.status ?? "?"}) : ${e.message}`;
   return String(e);
-}
-
-function connectDialog(ctx: ModuleContext, onDone: () => void) {
-  const { el, close } = modal(
-    "Connexion à Claude",
-    `<p>Le chat utilise l'<b>API Anthropic</b> avec ta propre clé. Crée-la sur <b>console.anthropic.com</b> → API Keys.
-      L'utilisation de l'API est facturée à part de l'abonnement claude.ai.</p>
-    <label class="field"><span>Clé API</span><input class="input" type="password" id="key" placeholder="sk-ant-…" value="${esc(ctx.storage.get("apiKey", ""))}" /></label>
-    <p class="sub">La clé est enregistrée uniquement sur ce PC et n'est envoyée qu'à api.anthropic.com.</p>
-    <div class="row"><button class="chip" id="console">Ouvrir console.anthropic.com</button><span class="grow"></span>
-      <button class="btn secondary" id="forget">Oublier la clé</button><button class="btn" id="save">Enregistrer</button></div>`,
-  );
-  el.querySelector<HTMLElement>("#console")!.onclick = () =>
-    import("@tauri-apps/api/core").then(({ invoke }) => invoke("open_url", { url: "https://console.anthropic.com/settings/keys" }));
-  el.querySelector<HTMLElement>("#forget")!.onclick = () => {
-    ctx.storage.set("apiKey", "");
-    close();
-    onDone();
-  };
-  el.querySelector<HTMLElement>("#save")!.onclick = () => {
-    ctx.storage.set("apiKey", (el.querySelector("#key") as HTMLInputElement).value.trim());
-    close();
-    onDone();
-  };
 }
 
 function full(el: HTMLElement, ctx: ModuleContext) {
@@ -86,7 +63,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     const chat = active();
     const projects = getProjects();
     el.innerHTML =
-      pageHeader("Chat Claude", `Discute avec Claude (${MODEL})`, `<button class="btn secondary" id="connect">${key ? "✅ Connecté" : "🔑 Connexion"}</button>
+      pageHeader("Chat Claude", `Discute avec Claude (${MODEL})`, `<button class="btn secondary" id="connect">${key ? "✅ Compte connecté" : "🔑 Connecter mon compte Claude"}</button>
         <button class="btn" id="new">＋ Nouvelle conversation</button>`) +
       `<div class="chat-layout">
         <aside class="panel chat-list">${chats.length
@@ -100,7 +77,8 @@ function full(el: HTMLElement, ctx: ModuleContext) {
             ${chat ? `<span class="grow"></span><button class="chip danger" id="del">Supprimer</button>` : ""}</div>
           <div class="chat-log" id="log">${chat?.messages.length
             ? chat.messages.map((m) => `<div class="bubble ${m.role}">${format(textOf(m))}</div>`).join("")
-            : `<div class="chat-empty">${key ? "Pose ta question ci-dessous." : "Connecte d'abord ta clé API Anthropic avec le bouton « Connexion »."}</div>`}</div>
+            : key ? `<div class="chat-empty">Pose ta question ci-dessous.<br><span class="sub">Astuce : dans la recherche, tape « claude » puis ta question pour une réponse rapide.</span></div>`
+              : `<div class="chat-empty"><p>Connecte ton compte Claude pour discuter ici et poser des questions depuis la recherche.</p><button class="btn" id="connect2">Connecter mon compte Claude</button></div>`}</div>
           <form class="chat-input" id="form">
             <textarea class="input" name="q" rows="2" placeholder="Écris ton message… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)" ${key ? "" : "disabled"}></textarea>
             <button class="btn" id="send" ${key ? "" : "disabled"}>${busy ? "■ Stop" : "Envoyer"}</button>
@@ -110,7 +88,8 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
     const log = el.querySelector<HTMLElement>("#log")!;
     log.scrollTop = log.scrollHeight;
-    el.querySelector<HTMLElement>("#connect")!.onclick = () => connectDialog(ctx, draw);
+    el.querySelector<HTMLElement>("#connect")!.onclick = () => connectClaude(draw);
+    el.querySelector<HTMLElement>("#connect2")?.addEventListener("click", () => connectClaude(draw));
     el.querySelector<HTMLElement>("#new")!.onclick = () => ((activeId = null), draw());
     el.querySelectorAll<HTMLElement>("[data-chat]").forEach((b) => (b.onclick = () => ((activeId = b.dataset.chat!), draw())));
     el.querySelector<HTMLElement>("#del")?.addEventListener("click", () => {
