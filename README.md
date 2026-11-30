@@ -19,9 +19,20 @@ Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en
 | 🎮 Gaming | Lanceur · Viseur · Infos à l'écran | ✅ (compteur FPS : à venir) |
 | ✳️ Projets Claude | Projets (lancement) · Suivi (temps, avancée, Git) · Conversations (Claude Code, claude.ai) · Chat (API Claude) | ✅ |
 | 🌐 Navigateur multi-vues | Multi-vues web (1 à 9 pages, actualisation groupée ou automatique, sessions) | ✅ |
+| 💬 Discord | Discord (client complet ; en widget, un salon épinglé) | ✅ |
+| 🌍 Réseaux sociaux | X · YouTube · TikTok · Instagram · Facebook · Snapchat (+ Reddit, Twitch, LinkedIn, Threads, Bluesky, WhatsApp dans la Bibliothèque) | ✅ |
+| 🎧 Spotify | Lecteur Spotify (API : titre en cours, contrôles, appareils) · Bibliothèque Spotify (playlists, recherche) · Spotify Web | ✅ |
+| ◧ Écran partagé | 2 à 4 apps ou pages web côte à côte, séparateurs ajustables | ✅ |
+| 📸 Captures d'écran | Écran / fenêtre, délai, éditeur (flèches, rectangles, texte, recadrage), copie et partage (**Ctrl+Maj+S**) | ✅ |
 | 📱 Téléphone | Téléphone (Android) | 🔜 |
 
 Modules autonomes (pour l'accueil) : 📋 **Presse-papiers** (historique comme Windows + V, raccourci **Ctrl+Maj+V**).
+
+Les modules « site web » (Discord, réseaux sociaux, Spotify Web) affichent le vrai site dans une vue intégrée : en vue complète, dans l'écran partagé ou en widget sur l'accueil (version mobile du site pour les widgets). La connexion à chaque site est gardée d'une session à l'autre.
+
+### Spotify : Client ID
+
+Le lecteur utilise l'API Web Spotify (connexion PKCE, sans secret). Il faut un **Client ID** créé sur [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) avec la Redirect URI `http://127.0.0.1:43821/callback`. Les mainteneurs peuvent l'inscrire dans `DEFAULT_CLIENT_ID` (`src/shared/spotify.ts`) ; sinon chaque utilisateur le saisit dans l'app. Le contrôle de la lecture demande un compte Premium.
 
 ## Télécharger
 

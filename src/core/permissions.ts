@@ -38,10 +38,20 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   web_zoom: "web",
   web_visible: "web",
   web_close: "web",
+  web_url: "web",
+  web_back: "web",
   project_git_summary: "dev.git",
   claude_status: "claude.local",
   claude_sessions: "claude.local",
   claude_session_messages: "claude.local",
+  screenshot_dir: "screenshot",
+  screenshot_windows: "screenshot",
+  screenshot_capture: "screenshot",
+  screenshot_save_edit: "screenshot",
+  screenshot_copy: "screenshot",
+  screenshot_delete: "screenshot",
+  screenshot_read: "screenshot",
+  oauth_listen: "oauth",
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -59,4 +69,6 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   web: "Afficher des pages web",
   "dev.git": "Lire l'historique Git de tes projets",
   "claude.local": "Lire tes conversations Claude Code enregistrées sur ce PC",
+  screenshot: "Faire des captures d'écran et les enregistrer dans Images",
+  oauth: "Te connecter à un service en ligne (ex. Spotify)",
 };

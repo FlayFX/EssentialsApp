@@ -83,7 +83,9 @@ export type Permission =
   | "clipboard"
   | "web"
   | "dev.git"
-  | "claude.local";
+  | "claude.local"
+  | "screenshot"
+  | "oauth";
 
 export interface ModuleContext {
   moduleId: string;
@@ -91,6 +93,8 @@ export interface ModuleContext {
   view: ViewKind;
   /** App dans laquelle la vue est affichée (undefined sur l'accueil). */
   appId?: string;
+  /** Identifiant unique de cette instance (un même module peut être affiché plusieurs fois). */
+  instanceId: string;
   /** Appel natif ; refusé si la permission n'est pas déclarée. */
   invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
   /** Stockage persistant propre au module. */

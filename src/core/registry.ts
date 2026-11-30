@@ -140,11 +140,12 @@ export function openModule(moduleId: string): void {
 
 // ---------- Contexte fourni aux modules ----------
 
-export function createContext(m: EssentialsModule, view: ViewKind, appId?: string): ModuleContext {
+export function createContext(m: EssentialsModule, view: ViewKind, appId?: string, instanceId = "full"): ModuleContext {
   return {
     moduleId: m.id,
     view,
     appId,
+    instanceId,
     platform: PLATFORM,
     invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       const perm = COMMAND_PERMISSIONS[cmd];

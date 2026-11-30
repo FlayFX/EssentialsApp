@@ -69,6 +69,10 @@ pub mod linux {
     }
 }
 
+/// Identifiant de navigateur mobile : les sites s'affichent en version
+/// téléphone, idéale pour les petits widgets (TikTok, Instagram…).
+const MOBILE_UA: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+
 fn label(id: &str) -> String {
     let clean: String = id
         .chars()
@@ -104,6 +108,7 @@ pub fn web_open(
     y: f64,
     width: f64,
     height: f64,
+    mobile: Option<bool>,
 ) -> Result<String, String> {
     let url = parse_url(&url)?;
     let lbl = label(&id);
@@ -114,9 +119,13 @@ pub fn web_open(
     let window = app
         .get_window("main")
         .ok_or("Fenêtre principale introuvable")?;
+    let mut builder = WebviewBuilder::new(&lbl, WebviewUrl::External(url.clone()));
+    if mobile.unwrap_or(false) {
+        builder = builder.user_agent(MOBILE_UA);
+    }
     window
         .add_child(
-            WebviewBuilder::new(&lbl, WebviewUrl::External(url.clone())),
+            builder,
             LogicalPosition::new(x, y),
             LogicalSize::new(width.max(1.0), height.max(1.0)),
         )
@@ -196,4 +205,21 @@ pub fn web_close(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Adresse actuellement affichée par une vue.
+#[tauri::command]
+pub fn web_url(app: AppHandle, id: String) -> Option<String> {
+    app.get_webview(&label(&id))
+        .and_then(|wv| wv.url().ok())
+        .map(|u| u.to_string())
+}
+
+/// Page précédente.
+#[tauri::command]
+pub fn web_back(app: AppHandle, id: String) -> Result<(), String> {
+    match app.get_webview(&label(&id)) {
+        Some(wv) => wv.eval("history.back()").map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
 }

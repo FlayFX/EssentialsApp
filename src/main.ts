@@ -1,5 +1,6 @@
+import { listen } from "@tauri-apps/api/event";
 import {
-  createContext, getModule, installedApps, installedModules, onRegistryChanged, setNavigate,
+  createContext, getModule, isModuleInstalled, openModule, installedApps, installedModules, onRegistryChanged, setNavigate,
 } from "./core/registry";
 import { applyTheme, currentTheme } from "./core/themes";
 import type { Cleanup } from "./core/types";
@@ -98,5 +99,11 @@ async function navigate(to: string) {
 setNavigate(navigate);
 onRegistryChanged(drawNav);
 document.getElementById("collapse")!.onclick = () => document.body.classList.toggle("nav-collapsed");
+
+// Ctrl+Maj+S : la capture est prise par le backend, on l'ouvre dans l'éditeur.
+listen<{ path: string }>("screenshot-taken", (e) => {
+  localStorage.setItem("essentials.module.screenshot.last", JSON.stringify(e.payload.path));
+  if (isModuleInstalled("screenshot")) openModule("screenshot");
+});
 
 navigate("home");

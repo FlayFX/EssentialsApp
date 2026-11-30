@@ -2,8 +2,10 @@ mod cleaner;
 mod clipboard;
 mod disk;
 mod files;
+mod oauth;
 mod overlay;
 mod projects;
+mod screenshot;
 mod system;
 mod tools;
 mod web;
@@ -45,15 +47,22 @@ pub fn run() {
     #[cfg(not(target_os = "macos"))]
     let clip_mods = Modifiers::CONTROL | Modifiers::SHIFT;
     let clip_shortcut = Shortcut::new(Some(clip_mods), Code::KeyV);
+    // Ctrl+Maj+S : capture d'écran rapide.
+    let shot_shortcut = Shortcut::new(Some(clip_mods), Code::KeyS);
 
     tauri::Builder::default()
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_shortcut(clip_shortcut)
+                .with_shortcuts([clip_shortcut, shot_shortcut])
                 .expect("raccourci invalide")
                 .with_handler(move |app, shortcut, event| {
-                    if shortcut == &clip_shortcut && event.state() == ShortcutState::Pressed {
+                    if event.state() != ShortcutState::Pressed {
+                        return;
+                    }
+                    if shortcut == &clip_shortcut {
                         clipboard::toggle_popup(app);
+                    } else if shortcut == &shot_shortcut {
+                        screenshot::quick_capture(app);
                     }
                 })
                 .build(),
@@ -87,6 +96,7 @@ pub fn run() {
             files::list_images,
             files::read_text_file,
             files::write_text_file,
+            oauth::oauth_listen,
             overlay::overlay_show,
             overlay::overlay_hide,
             projects::project_run,
@@ -95,6 +105,13 @@ pub fn run() {
             projects::claude_status,
             projects::claude_sessions,
             projects::claude_session_messages,
+            screenshot::screenshot_dir,
+            screenshot::screenshot_windows,
+            screenshot::screenshot_capture,
+            screenshot::screenshot_save_edit,
+            screenshot::screenshot_copy,
+            screenshot::screenshot_delete,
+            screenshot::screenshot_read,
             tools::list_system_tools,
             tools::open_system_tool,
             tools::launch_path,
@@ -105,6 +122,8 @@ pub fn run() {
             web::web_zoom,
             web::web_visible,
             web::web_close,
+            web::web_url,
+            web::web_back,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

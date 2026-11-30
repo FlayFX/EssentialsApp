@@ -99,6 +99,29 @@ Un module ne peut appeler une commande native que s'il déclare la permission co
 | `dev.git` | `project_git_summary` |
 | `claude.local` | `claude_status`, `claude_sessions`, `claude_session_messages` |
 
+| `screenshot` | `screenshot_*` |
+| `oauth` | `oauth_listen` (connexion à un service en ligne) |
+
+### Module « site web » en 10 lignes
+
+Pour intégrer un site (vue complète + widgets sur l'accueil), utilise la fabrique `webModule` :
+
+```ts
+import { webModule } from "../../shared/webmodule";
+
+export default webModule({
+  id: "social-mastodon",
+  name: "Mastodon",
+  icon: "🐘",
+  description: "Ton fil Mastodon.",
+  url: "https://mastodon.social",
+  apps: ["social"],
+  mobileWidgets: true, // version mobile dans les widgets
+});
+```
+
+Pour afficher une page web dans ta propre vue, utilise `mountWebPane(element, ctx, { id, url })` (`src/shared/webpane.ts`).
+
 Pour partager des données entre plusieurs modules d'une même app, place le code commun dans `src/shared/` (exemples : `shared/tasks.ts`, `shared/claude.ts`).
 
 Besoin d'une nouvelle capacité native ? Ajoute une commande Rust dans `src-tauri/src/`, enregistre-la dans `lib.rs` et associe-la à une permission. Ces modifications sont relues avec une attention particulière.

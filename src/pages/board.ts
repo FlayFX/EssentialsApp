@@ -119,9 +119,10 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
         </div>
         <div class="widget-body"></div>
       </div>`;
-    const ctx = createContext(m, variant, opts.appId);
+    const ctx = createContext(m, variant, opts.appId, id);
     content.querySelector<HTMLElement>(".widget-open")?.addEventListener("click", () => ctx.openModule(m.id));
     content.querySelector<HTMLElement>(".widget-remove")!.onclick = () => {
+      window.dispatchEvent(new CustomEvent("widget-removed", { detail: id }));
       cleanups.get(id)?.();
       cleanups.delete(id);
       grid.removeWidget(el);
