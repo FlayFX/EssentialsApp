@@ -42,6 +42,7 @@ const HOME_DEFAULTS: Omit<WidgetItem, "id">[] = [
   { module: "notes", x: 9, y: 0, w: 3, h: 2 },
   { module: "explorer", x: 0, y: 2, w: 6, h: 3 },
   { module: "audio-mixer", x: 9, y: 2, w: 3, h: 3 },
+  { module: "spotify-library", x: 0, y: 5, w: 9, h: 3 },
 ];
 
 /**
@@ -64,6 +65,18 @@ function migrate() {
   }
 }
 migrate();
+
+/** v0.9 : les playlists Spotify (récentes, épinglées, recherche) arrivent sur l'Accueil. */
+if (!load<boolean>("migrations.v090", false)) {
+  if (isModuleInstalled("spotify-player") || isAppInstalled("spotify")) installModule("spotify-library");
+  const layout = load<WidgetItem[] | null>("board.home.layout", null);
+  if (layout && !layout.some((w) => w.module === "spotify-library")) {
+    const bottom = layout.reduce((m, w) => Math.max(m, w.y + w.h), 0);
+    layout.push({ id: `w${Date.now().toString(36)}s`, module: "spotify-library", x: 0, y: bottom, w: 9, h: 3 });
+    save("board.home.layout", layout);
+  }
+  save("migrations.v090", true);
+}
 
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. */
 function renderDesk(el: HTMLElement): Cleanup {

@@ -1,6 +1,6 @@
 import type { EssentialsModule, ModuleContext } from "../../core/types";
 import { esc, every, pageHeader } from "../../core/ui";
-import { api, disconnect, isConnected, onSpotifyChanged, renderConnect } from "../../shared/spotify";
+import { api, disconnect, isConnected, launchSpotify, onSpotifyChanged, renderConnect } from "../../shared/spotify";
 import { icon } from "../../core/icons";
 
 interface Image { url: string }
@@ -64,7 +64,9 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
             ${size !== "medium" && p?.device ? `<label class="sp-volume sub">🔊 <input type="range" min="0" max="100" value="${p.device.volume_percent ?? 50}" id="vol" /></label>
               <div class="sub">Sur : ${esc(p.device.name)}</div>` : ""}
           </div></div>`;
-    el.querySelector<HTMLElement>(".sp-root")!.innerHTML = body;
+    el.querySelector<HTMLElement>(".sp-root")!.innerHTML =
+      body + (!p?.item ? `<button class="btn secondary small sp-launch">Ouvrir Spotify</button>` : "");
+    el.querySelector<HTMLElement>(".sp-launch")?.addEventListener("click", () => launchSpotify(ctx));
     el.querySelectorAll<HTMLElement>("[data-c]").forEach((b) => (b.onclick = () => act(b.dataset.c!)));
     el.querySelector<HTMLInputElement>("#vol")?.addEventListener("change", (e) => act("volume", Number((e.target as HTMLInputElement).value)));
   }
@@ -117,7 +119,10 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
     el.querySelector<HTMLElement>("#logout")?.addEventListener("click", disconnect);
     draw();
     devices();
-    return every(3000, refresh);
+    const again = () => setTimeout(refresh, 800);
+    window.addEventListener("spotify-played", again);
+    const stopTimer = every(3000, refresh);
+    return () => (stopTimer(), window.removeEventListener("spotify-played", again));
   };
 
   let stop = mount();

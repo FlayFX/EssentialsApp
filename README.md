@@ -31,7 +31,7 @@ It is built from three simple pieces:
 
 - **Floating top bar** with a global search (`Ctrl+K`): everything in the app (apps, tabs, setups, actions, settings, tasks, notes, clipboard) plus every file on your drives, instantly, like Everything.
 - **Audio mixer** on the Home, like EarTrumpet: the volume of each app, with live levels.
-- **2 themes**: Sombre (default) and Clair, plus any theme you create or import.
+- **7 themes**: Sombre (default), Clair, Rouge, Néon, Violet, Forêt and Sable, plus any theme you create or import.
 - **Customize everything**: floating bar, or a bar on the left, right, top or bottom; choose and order the apps it shows; interface size, spacing, font, accent, corners, module transparency and blur, your own wallpapers, start page, export / import of all settings.
 - **Home** and **Desk** are free-form grids: drag, stretch, and save up to 5 layouts each. The Desk uses a finer grid and stays empty until you fill it.
 - The **Library** lets you install and remove apps and modules. Community modules are added after review.

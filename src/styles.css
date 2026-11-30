@@ -998,3 +998,29 @@ body.nav-float #page { flex: 1; min-height: 0; }
 .fs-name { font-weight: 600; max-width: 380px; overflow: hidden; text-overflow: ellipsis; }
 .fs-dir { max-width: 420px; }
 .file-row .fs-dir { max-width: 45%; }
+
+/* Playlists Spotify (Accueil) */
+.spl { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.spl-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.spl-open { display: inline-flex; align-items: center; gap: 6px; }
+.spl-search { flex: 1 1 160px; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 12px; background: var(--chip); color: var(--muted); }
+.spl-search:focus-within { outline: 2px solid var(--accent); }
+.spl-search input { all: unset; flex: 1; min-width: 0; color: var(--text); font: 500 13px var(--font); }
+.spl-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.spl-title { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+.spl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.spl-tile { position: relative; }
+.spl-play { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 14px; background: var(--chip); cursor: pointer; }
+.spl-play:hover, .spl-play:focus-visible { background: color-mix(in srgb, var(--accent) 16%, var(--chip)); }
+.spl-play img, .spl-noimg { width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: cover; display: grid; place-items: center; background: var(--border); color: var(--muted); }
+.spl-name { font-weight: 600; font-size: 13px; }
+.spl-sub { font-size: 11px; color: var(--muted); }
+.spl-pin { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 10px; border: none; display: grid; place-items: center; cursor: pointer;
+  background: color-mix(in srgb, #000 55%, transparent); color: #fff; opacity: 0; transition: opacity 0.15s; }
+.spl-tile:hover .spl-pin, .spl-pin:focus-visible, .spl-pin.on { opacity: 1; }
+.spl-pin.on { background: var(--accent); color: var(--accent-text); }
+.spl-tracks { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.spl-track { all: unset; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; font-size: 13px; cursor: pointer; }
+.spl-track:hover { background: var(--chip); }
+.spl-hint { margin: 2px 0 0; }
+.sp-launch { margin-top: 10px; }

@@ -105,6 +105,37 @@ pub fn open_this_pc() -> Result<(), String> {
     }
 }
 
+/// Lance l'app Spotify installée sur le PC (version classique ou Microsoft Store).
+#[tauri::command]
+pub fn spotify_launch() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            let exe = std::path::Path::new(&appdata).join("Spotify").join("Spotify.exe");
+            if exe.is_file() {
+                return std::process::Command::new(exe).spawn().map(|_| ()).map_err(|e| e.to_string());
+            }
+        }
+        // Version Microsoft Store : on passe par le lien spotify:
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", "spotify:"])
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").args(["-a", "Spotify"]).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("spotify")
+            .spawn()
+            .map(|_| ())
+            .or_else(|_| tauri_plugin_opener::open_url("spotify:", None::<&str>).map_err(|e| e.to_string()))
+    }
+}
+
 /// Ouvre une adresse web dans le navigateur par défaut (http/https uniquement).
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), String> {

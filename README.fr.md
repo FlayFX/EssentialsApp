@@ -17,7 +17,7 @@ Construite avec [Tauri 2](https://tauri.app) : interface en TypeScript, cœur en
 
 - **Barre flottante en haut** avec une recherche globale (`Ctrl+K`) : tout le contenu de l'app (apps, onglets, setups, actions, réglages, tâches, pense-bête, presse-papiers) et tous les fichiers de tes disques, instantanément, comme Everything.
 - **Mixeur audio** sur l'Accueil, comme EarTrumpet : le volume de chaque app, avec le niveau sonore en direct.
-- **2 thèmes** : Sombre (par défaut) et Clair, plus ceux que tu crées ou importes.
+- **7 thèmes** : Sombre (par défaut), Clair, Rouge, Néon, Violet, Forêt et Sable, plus ceux que tu crées ou importes.
 - **Accueil** prêt à l'emploi : boutons Setup, lecteur Spotify, pense-bête, accès à tes fichiers. Le **Bureau** reste vide tant que tu ne l'as pas rempli.
 
 ## Apps

@@ -5,6 +5,7 @@
  */
 
 import { getVersion } from "@tauri-apps/api/app";
+import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { checkForUpdates } from "../shared/updater";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -137,6 +138,7 @@ export function renderCustomize(page: HTMLElement): Cleanup {
           ${field(s, { path: "startPage", label: "Page ouverte au lancement", type: "select", options: [
             ["home", "Accueil"], ["desk", "Bureau"], ...apps.map((a) => [`app:${a.id}`, `${a.icon} ${a.name}`] as [string, string]),
           ] })}
+          <label class="check"><input type="checkbox" id="autostart" /> Lancer EssentialsApp au démarrage de l'ordinateur</label>
         </section>
 
         <section class="panel"><h2>Mises à jour</h2>
@@ -148,6 +150,12 @@ export function renderCustomize(page: HTMLElement): Cleanup {
 
     bind(s, ordered.map((a) => a.id));
     page.querySelector<HTMLElement>("#check-update")!.onclick = () => checkForUpdates(true);
+    const auto = page.querySelector<HTMLInputElement>("#autostart")!;
+    isEnabled().then((on) => (auto.checked = on)).catch(() => (auto.disabled = true));
+    auto.onchange = () =>
+      (auto.checked ? enable() : disable())
+        .then(() => toast(auto.checked ? "EssentialsApp se lancera au démarrage" : "Lancement au démarrage désactivé"))
+        .catch((e) => ((auto.checked = !auto.checked), toast(String(e), true)));
     getVersion().then((v) => (page.querySelector("#app-version")!.textContent = v)).catch(() => (page.querySelector("#app-version")!.textContent = "démo"));
   }
 

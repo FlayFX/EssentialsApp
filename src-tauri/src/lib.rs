@@ -84,6 +84,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(system::SysState::default())
@@ -181,6 +182,7 @@ pub fn run() {
             tools::open_system_tool,
             tools::launch_path,
             tools::open_this_pc,
+            tools::spotify_launch,
             finder::finder_search,
             finder::finder_status,
             finder::finder_reindex,

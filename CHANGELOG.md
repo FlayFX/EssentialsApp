@@ -7,6 +7,9 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 - **Automatic updates**: the app checks GitHub Releases at startup and every 6 hours, downloads the signed update, installs it and restarts. Can be turned off in Customize → Updates, with a "Check now" button (also in the Ctrl+K search).
 - Windows: a single per-user setup `.exe` (NSIS, no administrator rights needed, so updates install silently).
 - Release workflow: pushing a `v*` tag builds, signs and publishes the release with `latest.json`.
+- 5 more themes: Rouge, Néon, Violet, Forêt, Sable.
+- Spotify on the Home: open the Spotify app from EssentialsApp, last 3 playlists played, search, pinned playlists. Playing starts Spotify on the PC if no device is active.
+- Option to start EssentialsApp with the computer (Customize → Home and startup).
 
 ## [0.8.0]
 ### Added

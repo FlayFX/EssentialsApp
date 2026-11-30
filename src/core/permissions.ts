@@ -27,6 +27,7 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   write_text_file: "fs.dialog",
   launch_path: "apps.launch",
   open_this_pc: "apps.launch",
+  spotify_launch: "apps.launch",
   open_url: "apps.launch",
   project_run: "apps.run",
   project_open_editor: "apps.run",

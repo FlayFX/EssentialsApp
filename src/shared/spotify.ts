@@ -13,7 +13,7 @@ const PORT = 43821;
 export const REDIRECT_URI = `http://127.0.0.1:${PORT}/callback`;
 const SCOPES = [
   "user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing",
-  "playlist-read-private", "playlist-read-collaborative", "user-library-read",
+  "playlist-read-private", "playlist-read-collaborative", "user-library-read", "user-read-recently-played",
 ].join(" ");
 
 interface Tokens { access: string; refresh: string; expires: number }
@@ -97,6 +97,38 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     throw new Error(msg);
   }
   return j as T;
+}
+
+/** Lance l'app Spotify du PC. */
+export const launchSpotify = (ctx: ModuleContext) => ctx.invoke("spotify_launch").catch((e) => ctx.toast(String(e), true));
+
+interface Device { id: string; is_active: boolean; name: string }
+
+/**
+ * Lance une lecture (playlist, album, titres). S'il n'y a aucun appareil
+ * actif, on prend le premier disponible ; s'il n'y en a aucun, on ouvre
+ * l'app Spotify du PC et on attend qu'elle apparaisse (12 s max).
+ */
+export async function playOn(ctx: ModuleContext, body: unknown): Promise<void> {
+  const play = (device?: string) => api(`/me/player/play${device ? `?device_id=${encodeURIComponent(device)}` : ""}`, { method: "PUT", body });
+  const devices = async () => (await api<{ devices: Device[] }>("/me/player/devices").catch(() => null))?.devices ?? [];
+  try {
+    let list = await devices();
+    if (!list.length) {
+      ctx.toast("Ouverture de Spotify…");
+      await ctx.invoke("spotify_launch");
+      for (let i = 0; i < 12 && !list.length; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        list = await devices();
+      }
+      if (!list.length) throw new Error("Spotify ne répond pas : ouvre-le puis réessaie.");
+    }
+    const active = list.find((d) => d.is_active);
+    await play(active ? undefined : list[0].id);
+    window.dispatchEvent(new Event("spotify-played"));
+  } catch (e) {
+    ctx.toast(e instanceof Error ? e.message : String(e), true);
+  }
 }
 
 export function onSpotifyChanged(fn: () => void): () => void {
