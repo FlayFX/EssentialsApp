@@ -2,14 +2,14 @@ import type { AppDefinition } from "../core/types";
 
 const app: AppDefinition = {
   id: "systeme",
-  name: "Performance",
-  description: "Surveille ton PC, nettoie les fichiers inutiles et vois ce qui occupe ton disque.",
+  name: "Maintenance PC",
+  description: "Surveille ton PC, ferme ce qui bloque, teste ta connexion, vérifie si un service est en panne et fais le ménage.",
   icon: "🛠️",
   version: "1.0.0",
   author: "EssentialsApp",
   category: "système",
   default: true,
-  modules: ["system", "cleaner", "drivers", "startup-power", "disk"],
+  modules: ["system", "taskmgr", "speedtest", "status", "cleaner", "drivers", "startup-power", "disk"],
   defaultTab: "system",
 };
 

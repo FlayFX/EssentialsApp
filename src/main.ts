@@ -121,6 +121,17 @@ if (!load<boolean>("migrations.social2", false)) {
   save("migrations.social2", true);
 }
 
+/** Maintenance PC : gestionnaire de tâches, test de débit et état des services ajoutés aux installations existantes. */
+if (!load<boolean>("migrations.maintenance", false)) {
+  if (isAppInstalled("systeme")) {
+    for (const m of ["taskmgr", "speedtest", "status"]) {
+      installModule(m);
+      if (!appModuleIds("systeme").includes(m)) addModuleToApp("systeme", m);
+    }
+  }
+  save("migrations.maintenance", true);
+}
+
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
 function renderDesk(el: HTMLElement, deskId = lastDesk()): Cleanup {
   const desk = getDesks().find((d) => d.id === deskId) ?? getDesks()[0];

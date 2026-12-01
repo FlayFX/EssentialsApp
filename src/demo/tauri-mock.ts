@@ -41,6 +41,88 @@ let clip = [
   { id: 1, text: "npm run tauri dev", at: Date.now() - 3_600_000, pinned: false },
 ];
 
+
+// ---------- Maintenance PC : gestionnaire de tâches, test de débit, état des services ----------
+const killed: number[] = [];
+const DEMO_APPS: [string, string, string, number, number, number, boolean, boolean][] = [
+  // exe, titre, chemin, instances, CPU max, Mo, fenêtre, Windows
+  ["chrome", "Google Chrome", "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", 18, 9, 2300, true, false],
+  ["Discord", "Discord", "C:\\Users\\Demo\\AppData\\Local\\Discord\\app-1.0.9\\Discord.exe", 6, 3, 620, true, false],
+  ["Spotify", "Spotify", "C:\\Users\\Demo\\AppData\\Roaming\\Spotify\\Spotify.exe", 5, 2, 410, true, false],
+  ["Code", "Visual Studio Code", "C:\\Users\\Demo\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe", 9, 4, 1200, true, false],
+  ["VALORANT-Win64-Shipping", "VALORANT", "C:\\Riot Games\\VALORANT\\live\\VALORANT-Win64-Shipping.exe", 1, 28, 3100, true, false],
+  ["essentialsapp", "EssentialsApp", "C:\\Program Files\\EssentialsApp\\essentialsapp.exe", 1, 1.5, 180, true, false],
+  ["explorer", "Explorateur Windows", "C:\\Windows\\explorer.exe", 1, 0.8, 150, true, true],
+  ["steamwebhelper", "Steam Client WebHelper", "C:\\Program Files (x86)\\Steam\\bin\\cef\\steamwebhelper.exe", 7, 1, 380, false, false],
+  ["OneDrive", "Microsoft OneDrive", "C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe", 1, 0.5, 90, false, false],
+  ["RiotClientServices", "Riot Client", "C:\\Riot Games\\Riot Client\\RiotClientServices.exe", 2, 0.4, 160, false, false],
+  ["NVIDIA Share", "NVIDIA Share", "C:\\Program Files\\NVIDIA Corporation\\NVIDIA app\\CEF\\NVIDIA Share.exe", 3, 0.3, 120, false, false],
+  ["MsMpEng", "Antimalware Service Executable", "C:\\ProgramData\\Microsoft\\Windows Defender\\MsMpEng.exe", 1, 2, 240, false, false],
+  ["svchost", "Processus hôte pour les services Windows", "C:\\Windows\\System32\\svchost.exe", 64, 0.3, 30, false, true],
+  ["dwm", "Gestionnaire de fenêtrage", "C:\\Windows\\System32\\dwm.exe", 1, 2.5, 140, false, true],
+  ["csrss", "Processus d'exécution client-serveur", "C:\\Windows\\System32\\csrss.exe", 2, 0.2, 6, false, true],
+  ["SearchHost", "Recherche", "C:\\Windows\\SystemApps\\SearchHost.exe", 1, 0, 110, false, true],
+];
+function demoProcs() {
+  let pid = 1000;
+  const procs = DEMO_APPS.flatMap(([name, title, exe, n, cpu, mb, win, sys]) =>
+    Array.from({ length: n }, (_, i) => {
+      pid += 4 + ((pid * 7) % 13);
+      return {
+        pid, parent: i ? pid - 4 : 800, name, exe, title,
+        cpu: i === 0 ? rand(cpu * 0.4, cpu) : rand(0, cpu / 4), mem: ((i === 0 ? mb * 0.5 : (mb * 0.5) / n) + rand(0, 20)) * 1024 * 1024,
+        disk: Math.random() < 0.15 ? rand(0, 6) * 1024 * 1024 : 0, window: win && i === 0, system: sys,
+        protected: ["csrss", "dwm", "essentialsapp"].includes(name),
+      };
+    }),
+  ).filter((p) => !killed.includes(p.pid));
+  return { procs, self_pid: procs.find((p) => p.name === "essentialsapp")?.pid ?? 0, cpu_total: rand(14, 38), mem_total: 32 * GB, mem_used: rand(13, 16) * GB };
+}
+
+let speedCancel = false;
+function demoSpeedtest(ch: { onmessage: (m: unknown) => void }) {
+  speedCancel = false;
+  const target = { ping: rand(8, 16), jitter: rand(0.8, 3), download: rand(380, 620), upload: rand(160, 280) };
+  const base = { mbps: 0, progress: 0, ping: null as number | null, jitter: null as number | null, download: null as number | null, upload: null as number | null };
+  return new Promise((resolve, reject) => {
+    let t = 0;
+    const id = setInterval(() => {
+      if (speedCancel) return clearInterval(id), reject("Test annulé.");
+      t += 150;
+      if (t <= 1500) ch.onmessage({ ...base, phase: "ping", progress: t / 1500, ping: target.ping + rand(-1, 2) });
+      else if (t <= 6000) {
+        const k = (t - 1500) / 4500;
+        Object.assign(base, { ping: target.ping, jitter: target.jitter });
+        ch.onmessage({ ...base, phase: "download", progress: k, mbps: target.download * Math.min(1, k * 3) * rand(0.9, 1.06) });
+      } else if (t <= 10500) {
+        const k = (t - 6000) / 4500;
+        base.download = target.download;
+        ch.onmessage({ ...base, phase: "upload", progress: k, mbps: target.upload * Math.min(1, k * 3) * rand(0.9, 1.06) });
+      } else {
+        clearInterval(id);
+        base.upload = target.upload;
+        ch.onmessage({ ...base, phase: "done", progress: 1 });
+        resolve({ ...target, server: "Paris (CDG)", isp: "Orange" });
+      }
+    }, 150);
+  });
+}
+
+function demoStatus(c: { id: string; statuspage: string | null }) {
+  const official = !!c.statuspage;
+  const problem: Record<string, ["degraded" | "down", string]> = {
+    discord: ["degraded", "Partial System Outage"],
+    sfr: ["down", "Pas de réponse en 6 secondes depuis ton PC."],
+  };
+  const [status, description] = problem[c.id] ?? ["ok", official ? "All Systems Operational" : "Le site répond normalement depuis ton PC."];
+  return {
+    id: c.id, source: official ? "official" : "probe", status, description,
+    ms: status === "down" ? null : Math.round(rand(40, 380)), reachable: status !== "down", http: status === "down" ? null : 200,
+    incidents: c.id === "discord" ? [{ name: "Problèmes de connexion aux salons vocaux", status: "identified", impact: "minor", updated_at: new Date(Date.now() - 1_800_000).toISOString(), url: "", body: "Nous avons identifié la cause et un correctif est en cours de déploiement." }] : [],
+    components: c.id === "discord" ? ["Voice", "Europe West"] : [],
+  };
+}
+
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   ...diskHandlers,
   // Titres des pages web (pastilles de non-lus de l'app Social).
@@ -56,15 +138,19 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     procs_cpu: [{ name: "chrome", cpu: rand(4, 12), mem: 2.1 * GB, count: 24 }, { name: "Discord", cpu: rand(1, 4), mem: 0.6 * GB, count: 6 }, { name: "Spotify", cpu: rand(0, 3), mem: 0.4 * GB, count: 5 }],
     procs_mem: [{ name: "chrome", cpu: 8, mem: 2.1 * GB, count: 24 }, { name: "Code", cpu: 2, mem: 1.2 * GB, count: 12 }, { name: "Discord", cpu: 2, mem: 0.6 * GB, count: 6 }],
     net_rx: rand(20, 900) * 1024, net_tx: rand(5, 120) * 1024,
-    gpus: [{ name: "NVIDIA GeForce RTX 4070", vendor: "NVIDIA", usage: rand(3, 40), mem_used: 3.1 * GB, mem_total: 12 * GB, temp: rand(42, 61), power: rand(25, 120), power_limit: 200, fan: rand(0, 45), clock: rand(600, 2600), clock_mem: 10501 }],
-    sensors: [
-      { hardware: "AMD Ryzen 7 7800X3D", label: "Core (Tctl/Tdie)", value: rand(45, 68), max: 82, kind: "temp" },
-      { hardware: "NVIDIA GeForce RTX 4070", label: "GPU Core", value: rand(42, 61), max: 71, kind: "temp" },
-      { hardware: "Samsung SSD 990 PRO", label: "Temperature", value: rand(35, 48), max: 55, kind: "temp" },
-      { hardware: "Nuvoton NCT6799D", label: "Fan #2", value: rand(700, 1300), max: 1600, kind: "fan" },
-    ],
-    lhm: true, nvidia_smi: true,
+    gpus: [{ name: "NVIDIA GeForce RTX 4070", vendor: "NVIDIA", usage: rand(3, 40), mem_used: 3.1 * GB, mem_total: 12 * GB, power: rand(25, 120), power_limit: 200, clock: rand(600, 2600), clock_mem: 10501 }],
+    nvidia_smi: true,
   }),
+  process_list: () => demoProcs(),
+  process_kill: (a) => {
+    const pids = a.pids as number[];
+    killed.push(...pids);
+    return { killed: pids.length, failed: 0, message: null };
+  },
+  exe_icon: () => null,
+  speedtest_run: (a) => demoSpeedtest(a.onProgress as { onmessage: (m: unknown) => void }),
+  speedtest_cancel: () => ((speedCancel = true), null),
+  services_status: (a) => new Promise((res) => setTimeout(() => res((a.checks as { id: string; statuspage: string | null }[]).map(demoStatus)), 700)),
   system_stats: () => ({ cpu_usage: rand(6, 38), mem_total: 32 * GB, mem_used: rand(11, 15) * GB }),
   list_disks: () => [
     { name: "Système", mount: "C:\\", total: 1000 * GB, available: 312 * GB },

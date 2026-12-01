@@ -20,7 +20,10 @@ mod phone;
 mod projects;
 mod quicksearch;
 mod screenshot;
+mod speedtest;
+mod status;
 mod system;
+mod taskmgr;
 mod tools;
 mod web;
 
@@ -291,6 +294,11 @@ pub fn run() {
             crash_log,
             open_main,
             hwmon::system_details,
+            taskmgr::process_list,
+            taskmgr::process_kill,
+            speedtest::speedtest_run,
+            speedtest::speedtest_cancel,
+            status::services_status,
             quicksearch::quicksearch_hide,
             quicksearch::quicksearch_navigate,
             quicksearch::is_fullscreen_app,

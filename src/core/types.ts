@@ -91,7 +91,9 @@ export type Permission =
   | "media"
   | "fs.search"
   | "fs.manage"
-  | "audio";
+  | "audio"
+  | "processes"
+  | "network";
 
 export interface ModuleContext {
   moduleId: string;
