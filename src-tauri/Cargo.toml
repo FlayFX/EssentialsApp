@@ -34,6 +34,8 @@ arboard = "3.7.0"
 xcap = "0.9.11"
 base64 = "0.23.1"
 reqwest = { version = "0.12", default-features = false, features = ["multipart", "rustls-tls-native-roots", "blocking"] }
+# Carte du disque : parcours des dossiers en parallèle.
+rayon = "1"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
