@@ -284,5 +284,11 @@ const start = pending || getSettings().startPage;
 const [k, id] = start.split(":");
 navigate(k === "app" && !installedApps().some((a) => a.id === id) ? "home" : start || "home");
 
+// Setup demandé par un raccourci du Bureau (app lancée avec « --setup <id> »).
+invoke<string | null>("launch_setup").then((id) => {
+  const m = id ? getMoods().find((x) => x.id === id) : null;
+  if (m) setTimeout(() => runMood(m), 800);
+}).catch(() => {});
+
 // Accueil sur le Bureau Windows : remis en place au lancement s'il était activé.
 if (load<boolean>("layer.enabled", false)) invoke("desktop_layer_show").catch(() => {});

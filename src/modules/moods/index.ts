@@ -12,8 +12,9 @@ import { esc, modal, pageHeader } from "../../core/ui";
 import { chooseHotkey, prettyKey } from "../../shared/media";
 import {
   getMoods, type Monitor, type Mood, type MoodStep, newMood, PLACEMENTS, runMood, setMoods, STEP_INFO,
-  type StepKind, stepTitle, templates, zoneRect,
+  setupArt, type StepKind, stepTitle, zoneRect,
 } from "../../shared/moods";
+import { showMenu } from "../../shared/filegrid";
 import { api } from "../../shared/spotify";
 import { icon } from "../../core/icons";
 
@@ -172,6 +173,9 @@ function stepFields(s: MoodStep, i: number, monitors: Monitor[]): string {
         <p class="sub">Réglé dès que l'app fait du son (jusqu'à 45 s après), sans bloquer les étapes suivantes.</p>`;
     case "audio_output":
       return `<div class="row"><select class="input small grow" data-f="name" data-i="${i}" data-outputs><option value="${esc(s.name ?? "")}">${esc(s.name || "Choisir une sortie…")}</option></select></div>`;
+    case "music":
+      return `<p class="sub">Spotify est ouvert s'il ne l'est pas, puis la musique reprend là où tu l'avais laissée — en même temps que les autres étapes.</p>
+        <div class="row"><label class="check">Volume de Spotify <input class="input small" type="number" min="0" max="100" data-f="volume" data-i="${i}" value="${s.volume ?? ""}" placeholder="—" style="width:70px" /> %</label></div>`;
     case "spotify":
       return `<div class="row"><button class="btn small" data-pickpl="${i}">🎵 Choisir la playlist…</button>${s.label ? `<b class="ellipsis">${esc(s.label)}</b>` : ""}</div>
         <div class="row">${input("uri", "…ou colle le lien de la playlist (Partager → Copier le lien)")}</div>
@@ -197,6 +201,7 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
     el.innerHTML =
       pageHeader(`${mood.icon} ${mood.name}`, `${mood.steps.length} étape${mood.steps.length > 1 ? "s" : ""}`,
         `<button class="btn secondary" id="back">← Mes setups</button>
+         ${isNew ? "" : `<button class="btn secondary" id="shortcut" title="Crée une icône sur le Bureau Windows qui lance ce setup">🖥️ Raccourci Bureau</button>`}
          <button class="btn secondary" id="save">💾 Enregistrer</button>
          <button class="btn" id="run" style="background:${mood.color}">▶ Lancer</button>`) +
       `<div class="mood-editor">
@@ -233,12 +238,20 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
             <button class="icon-btn" data-del="${i}">×</button></div>
           ${stepFields(s, i, monitors)}
         </div>`).join("") || `<p class="muted">Aucune étape. Ajoute-en ci-dessous.</p>`}</div>
-        <div class="quick-steps">
-          <button class="btn" data-quick="games">🎮 Ajouter un jeu</button>
-          <button class="btn secondary" data-quick="recent">🚀 Ajouter une app</button>
-          <button class="btn secondary" data-addspotify>🎵 Ajouter Spotify + playlist</button>
+        <h3 class="su-add-title">Ajouter</h3>
+        <div class="su-add">
+          <button class="su-tile" data-quick="games"><span>🎮</span><b>Un jeu</b><small>Steam, Epic, Xbox, Riot…</small></button>
+          <button class="su-tile" data-quick="recent"><span>🚀</span><b>Une app</b><small>Discord, navigateur…</small></button>
+          <button class="su-tile" data-add="music"><span>🎶</span><b>De la musique</b><small>Reprend Spotify</small></button>
+          <button class="su-tile" data-addspotify><span>🎵</span><b>Une playlist</b><small>Spotify</small></button>
+          <button class="su-tile" data-add="volume"><span>🔊</span><b>Le volume</b><small>d'une app</small></button>
+          <button class="su-tile" data-add="audio_output"><span>🎧</span><b>La sortie son</b><small>Casque ou enceintes</small></button>
+          <button class="su-tile" data-add="url"><span>🌐</span><b>Un site</b><small>Dans le navigateur</small></button>
+          <button class="su-tile" data-add="minimize_others"><span>🧹</span><b>Ranger le reste</b><small>Réduit les autres fenêtres</small></button>
         </div>
-        <div class="add-steps">${(Object.keys(STEP_INFO) as StepKind[]).map((k) => `<button class="chip" data-add="${k}">${STEP_INFO[k][0]} ${STEP_INFO[k][1]}</button>`).join("")}</div>
+        <details class="su-more"><summary>Plus d'actions</summary>
+          <div class="add-steps">${(["place", "close", "wait", "power", "page"] as StepKind[]).map((k) => `<button class="chip" data-add="${k}">${STEP_INFO[k][0]} ${STEP_INFO[k][1]}</button>`).join("")}</div>
+        </details>
         <p class="sub mt">Astuce : pour trouver le nom de processus d'une app, ouvre-la puis clique sur « Choisir… ». Les chemins peuvent utiliser %LOCALAPPDATA%, %APPDATA%, %ProgramFiles%.</p>
       </section>`;
     bind();
@@ -247,6 +260,7 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
   const bind = () => {
     const $ = <T extends HTMLElement>(s: string) => el.querySelector<T>(s);
     $("#back")!.onclick = back;
+    $("#shortcut")?.addEventListener("click", () => desktopShortcut(ctx, mood));
     $("#save")!.onclick = () => (save(), ctx.toast("Setup enregistré"));
     $("#run")!.onclick = () => (save(), runMood(mood));
     $<HTMLInputElement>("#name")!.oninput = (e) => (mood.name = (e.target as HTMLInputElement).value);
@@ -405,38 +419,104 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
   return () => void un.then((f) => f());
 }
 
+/** Raccourci sur le Bureau Windows qui lance ce setup, même app fermée. */
+function desktopShortcut(ctx: ModuleContext, m: Mood) {
+  ctx.invoke<string>("setup_shortcut", { id: m.id, name: m.name })
+    .then(() => ctx.toast(`Raccourci « ${m.name} » créé sur le Bureau`))
+    .catch((e) => ctx.toast(String(e), true));
+}
+
+/** Nouveau setup à partir d'un jeu ou d'une app : nom et première étape remplis. */
+async function startFrom(ctx: ModuleContext, kind: "games" | "recent"): Promise<Mood | null> {
+  const picked = await pickLaunchable(ctx, kind);
+  if (!picked) return null;
+  const st: MoodStep = { kind: "launch", monitor: 0 };
+  applyPick(st, picked, 0);
+  const name = picked.kind === "app" ? picked.item.name : picked.name;
+  return newMood({ name, icon: kind === "games" ? "🎮" : "🚀", color: COLORS[getMoods().length % COLORS.length], steps: [st] });
+}
+
 function full(el: HTMLElement, ctx: ModuleContext) {
   let stopEditor: (() => void) | void;
   const list = () => {
     stopEditor?.();
     const moods = getMoods();
     el.innerHTML =
-      pageHeader("Setups", "Un clic pour préparer ton PC : les bonnes apps, sur les bons écrans, le reste rangé",
+      pageHeader("Setups", "Prépare ton PC en un clic : tes apps et ton jeu, ta musique, chaque fenêtre sur le bon écran",
         `<button class="btn" id="new">＋ Nouveau setup</button>`) +
-      (moods.length ? `<div class="mood-grid">${moods.map((m) => `<article class="mood-card" style="--mood:${m.color}">
-          <div class="mood-head"><span class="mood-icon">${esc(m.icon)}</span><div class="grow"><h3>${esc(m.name)}</h3>
-            <span class="sub">${m.steps.length} étapes${m.hotkey ? ` · ${esc(prettyKey(m.hotkey))}` : ""}${m.onStartup ? " · au démarrage" : ""}</span></div></div>
-          <div class="mood-steps-mini">${m.steps.slice(0, 6).map((s) => `<span>${STEP_INFO[s.kind][0]} ${esc(stepTitle(s))}</span>`).join("")}</div>
-          <div class="row"><button class="btn small mood-run" data-run="${m.id}">▶ Lancer</button><span class="grow"></span><button class="chip" data-dup="${m.id}" title="Faire une copie de ce setup">⧉ Dupliquer</button><button class="chip" data-edit="${m.id}">✎ Modifier</button></div>
-        </article>`).join("")}</div>` : `<section class="panel"><p>Aucun setup pour l'instant. Pars d'un modèle :</p></section>`) +
-      `<h2 class="mt">Modèles</h2><div class="mood-grid">${templates().map((t, i) => `<article class="mood-card template" style="--mood:${t.color}">
-        <div class="mood-head"><span class="mood-icon">${t.icon}</span><div class="grow"><h3>${esc(t.name)}</h3><span class="sub">${t.steps.length} étapes · à adapter</span></div></div>
-        <div class="mood-steps-mini">${t.steps.map((s) => `<span>${STEP_INFO[s.kind][0]} ${esc(stepTitle(s))}</span>`).join("")}</div>
-        <button class="chip" data-tpl="${i}">Utiliser ce modèle</button></article>`).join("")}</div>`;
-    el.querySelector<HTMLElement>("#new")!.onclick = () => edit(newMood());
+      (moods.length
+        ? `<div class="su-grid">${moods.map((m) => `<article class="su-card" style="--mood:${m.color}">
+            <button class="su-art" data-run="${m.id}" aria-label="Lancer ${esc(m.name)}">
+              <span class="su-img" data-art="${m.id}"><span class="su-emoji">${esc(m.icon)}</span></span>
+              <span class="su-play">▶</span>
+            </button>
+            <div class="su-body">
+              <div class="su-title"><h3 class="ellipsis">${esc(m.name)}</h3>
+                <button class="icon-btn" data-menu="${m.id}" title="Plus d'options" aria-label="Plus d'options pour ${esc(m.name)}">⋯</button></div>
+              <div class="su-steps">${m.steps.slice(0, 7).map((st) => `<span title="${esc(stepTitle(st))}">${STEP_INFO[st.kind][0]}</span>`).join("")}${m.steps.length > 7 ? `<span>+${m.steps.length - 7}</span>` : ""}
+                <span class="sub">${m.steps.length} étape${m.steps.length > 1 ? "s" : ""}</span></div>
+              <div class="su-tags">${m.hotkey ? `<kbd>${esc(prettyKey(m.hotkey))}</kbd>` : ""}${m.onStartup ? `<span class="chip">Au démarrage</span>` : ""}</div>
+              <div class="row"><button class="btn small su-launch" data-run="${m.id}">▶ Lancer</button><button class="btn secondary small" data-edit="${m.id}">Modifier</button></div>
+            </div>
+          </article>`).join("")}
+          <button class="su-card su-new" id="new2"><span>＋</span><b>Nouveau setup</b></button></div>`
+        : `<section class="su-empty"><h2>Crée ton premier setup</h2>
+            <p class="sub">Un setup lance tout ce dont tu as besoin d'un coup : ton jeu, Discord sur le 2e écran, ta musique à 10 %, et range le reste.</p>
+            <div class="su-add"><button class="su-tile" data-start="games"><span>🎮</span><b>À partir d'un jeu</b><small>Tes jeux sont détectés</small></button>
+              <button class="su-tile" data-start="recent"><span>🚀</span><b>À partir d'une app</b><small>Tes apps récentes</small></button>
+              <button class="su-tile" data-start="blank"><span>✨</span><b>Setup vide</b><small>Je compose moi-même</small></button></div></section>`);
+    const create = async () => {
+      const { el: body, close } = modal("Nouveau setup", `<div class="su-add">
+        <button class="su-tile" data-start="games"><span>🎮</span><b>À partir d'un jeu</b><small>Tes jeux sont détectés</small></button>
+        <button class="su-tile" data-start="recent"><span>🚀</span><b>À partir d'une app</b><small>Tes apps récentes</small></button>
+        <button class="su-tile" data-start="blank"><span>✨</span><b>Setup vide</b><small>Je compose moi-même</small></button></div>`);
+      body.querySelectorAll<HTMLElement>("[data-start]").forEach((b) => (b.onclick = () => (close(), start(b.dataset.start!))));
+    };
+    const start = async (kind: string) => {
+      const m = kind === "blank" ? newMood() : await startFrom(ctx, kind as "games" | "recent");
+      if (m) edit(m);
+    };
+    el.querySelector<HTMLElement>("#new")!.onclick = create;
+    el.querySelector<HTMLElement>("#new2")?.addEventListener("click", create);
+    el.querySelectorAll<HTMLElement>("[data-start]").forEach((b) => (b.onclick = () => start(b.dataset.start!)));
     el.querySelectorAll<HTMLElement>("[data-run]").forEach((b) => (b.onclick = () => runMood(getMoods().find((m) => m.id === b.dataset.run)!)));
     el.querySelectorAll<HTMLElement>("[data-edit]").forEach((b) => (b.onclick = () => edit(structuredClone(getMoods().find((m) => m.id === b.dataset.edit)!))));
-    el.querySelectorAll<HTMLElement>("[data-dup]").forEach((b) => {
+    el.querySelectorAll<HTMLElement>("[data-menu]").forEach((b) => {
       b.onclick = () => {
-        const src = getMoods().find((m) => m.id === b.dataset.dup)!;
-        const { id: _id, hotkey: _hk, onStartup: _st, lastRun: _lr, ...rest } = structuredClone(src);
-        const copy = newMood({ ...rest, name: `${src.name} (copie)` });
-        setMoods([...getMoods(), copy]);
-        ctx.toast(`« ${copy.name} » créé`);
-        list();
+        const m = getMoods().find((x) => x.id === b.dataset.menu)!;
+        const r = b.getBoundingClientRect();
+        showMenu(r.left - 160, r.bottom + 4, [
+          ["▶ Lancer", () => runMood(m)],
+          ["✎ Modifier", () => edit(structuredClone(m))],
+          ["⧉ Dupliquer", () => {
+            const { id: _id, hotkey: _hk, onStartup: _st, lastRun: _lr, ...rest } = structuredClone(m);
+            setMoods([...getMoods(), newMood({ ...rest, name: `${m.name} (copie)` })]);
+            ctx.toast(`« ${m.name} (copie) » créé`);
+            list();
+          }],
+          ["🖥️ Raccourci sur le Bureau", () => desktopShortcut(ctx, m)],
+          "-",
+          ["Supprimer", () => {
+            if (!confirm(`Supprimer « ${m.name} » ?`)) return;
+            ctx.invoke("hotkey_clear", { action: `mood:${m.id}` }).catch(() => {});
+            setMoods(getMoods().filter((x) => x.id !== m.id));
+            list();
+          }],
+        ]);
       };
     });
-    el.querySelectorAll<HTMLElement>("[data-tpl]").forEach((b) => (b.onclick = () => edit(newMood(templates()[Number(b.dataset.tpl)]))));
+    // Images des jeux (chargées en arrière-plan).
+    for (const m of moods) {
+      setupArt(m).then((art) => {
+        const box = el.querySelector<HTMLElement>(`[data-art="${m.id}"]`);
+        if (!art || !box) return;
+        const img = new Image();
+        img.alt = "";
+        img.src = art.capsule;
+        img.onerror = () => img.src !== art.header && (img.src = art.header);
+        img.onload = () => (box.innerHTML = "", box.appendChild(img));
+      });
+    }
   };
   const edit = async (m: Mood) => {
     stopEditor = await editor(el, ctx, m, list);
@@ -447,8 +527,8 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "moods",
-  name: "Éditeur de setups",
-  description: "Crée des scénarios façon Raccourcis iOS : lance tes apps, place chaque fenêtre sur le bon écran, range le reste.",
+  name: "Mes setups",
+  description: "Crée tes setups : ton jeu et tes apps sur les bons écrans, ta musique, le volume, le reste rangé — en un clic ou depuis le Bureau.",
   icon: "🪄",
   version: "1.0.0",
   author: "EssentialsApp",

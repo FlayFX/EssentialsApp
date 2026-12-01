@@ -108,8 +108,13 @@ pub async fn open_this_pc() -> Result<(), String> {
 /// Lance l'app Spotify installée sur le PC (version classique ou Microsoft Store).
 #[tauri::command]
 pub async fn spotify_launch() -> Result<(), String> {
+    spotify_start()
+}
+
+pub fn spotify_start() -> Result<(), String> {
     #[cfg(windows)]
     {
+        use std::os::windows::process::CommandExt;
         if let Some(appdata) = std::env::var_os("APPDATA") {
             let exe = std::path::Path::new(&appdata).join("Spotify").join("Spotify.exe");
             if exe.is_file() {
@@ -119,6 +124,7 @@ pub async fn spotify_launch() -> Result<(), String> {
         // Version Microsoft Store : on passe par le lien spotify:
         std::process::Command::new("cmd")
             .args(["/C", "start", "", "spotify:"])
+            .creation_flags(0x0800_0000)
             .spawn()
             .map(|_| ())
             .map_err(|e| e.to_string())

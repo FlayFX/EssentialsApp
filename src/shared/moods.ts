@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { load, save } from "../core/storage";
 import { toast } from "../core/ui";
 
-export type StepKind = "launch" | "url" | "place" | "minimize_others" | "close" | "wait" | "power" | "page" | "volume" | "audio_output" | "spotify";
+export type StepKind = "launch" | "url" | "place" | "minimize_others" | "close" | "wait" | "power" | "page" | "volume" | "audio_output" | "spotify" | "music";
 
 export interface MoodStep {
   kind: StepKind;
@@ -80,6 +80,7 @@ export const STEP_INFO: Record<StepKind, [string, string]> = {
   volume: ["🔊", "Régler le volume d'une app"],
   audio_output: ["🎧", "Changer la sortie son"],
   spotify: ["🎵", "Lancer une playlist Spotify"],
+  music: ["🎶", "Jouer de la musique (reprend Spotify)"],
 };
 
 /** « https://open.spotify.com/playlist/ID?si=… » → « spotify:playlist:ID ». */
@@ -114,6 +115,7 @@ export function stepTitle(s: MoodStep): string {
     case "volume": return `${s.process === "master" ? "Volume général" : base(s.process)} à ${s.level ?? 50} %`;
     case "audio_output": return `Sortie : ${s.name || "?"}`;
     case "spotify": return s.label || `Spotify${s.volume != null ? ` à ${s.volume} %` : ""}`;
+    case "music": return `Musique${s.volume != null ? ` à ${s.volume} %` : ""}`;
     default: return STEP_INFO[s.kind][1];
   }
 }

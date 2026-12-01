@@ -11,6 +11,7 @@ mod hotkeys;
 mod hwmon;
 mod launchers;
 mod media;
+mod mediactl;
 mod mood;
 mod oauth;
 mod optimize;
@@ -105,6 +106,23 @@ pub fn run() {
         }
     }));
     tauri::Builder::default()
+        // Doit être le premier plugin : une 2e ouverture (raccourci de setup, double-clic)
+        // réveille l'app déjà lancée au lieu d'en ouvrir une autre.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            use tauri::{Emitter, Manager};
+            match setup_arg(&argv) {
+                Some(id) => {
+                    let _ = app.emit("mood-hotkey", id);
+                }
+                None => {
+                    if let Some(w) = app.get_window("main") {
+                        let _ = w.unminimize();
+                        let _ = w.show();
+                        let _ = w.set_focus();
+                    }
+                }
+            }
+        }))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, shortcut, event| {
@@ -255,6 +273,10 @@ pub fn run() {
             desktop_layer::desktop_layer_passthrough,
             desktop_layer::desktop_layer_front,
             set_glass,
+            launch_setup,
+            setup_shortcut,
+            mediactl::media_now,
+            mediactl::media_control,
             crash_log,
             open_main,
             hwmon::system_details,
@@ -295,6 +317,57 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// « --setup <id> » dans la ligne de commande (raccourci de setup sur le Bureau).
+fn setup_arg(argv: &[String]) -> Option<String> {
+    let i = argv.iter().position(|a| a == "--setup")?;
+    argv.get(i + 1).filter(|id| id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).cloned()
+}
+
+/// Setup demandé au lancement de l'app (raccourci du Bureau), lu une seule fois par l'interface.
+#[tauri::command]
+async fn launch_setup() -> Option<String> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if TAKEN.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return None;
+    }
+    setup_arg(&std::env::args().collect::<Vec<_>>())
+}
+
+/// Crée un raccourci sur le Bureau qui lance un setup (même si l'app est fermée).
+#[tauri::command]
+async fn setup_shortcut(id: String, name: String) -> Result<String, String> {
+    if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("Setup invalide".into());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let desktop = dirs::desktop_dir().ok_or("Bureau introuvable")?;
+        let clean: String = name.chars().filter(|c| !r#"\/:*?"<>|"#.contains(*c)).collect::<String>().trim().to_string();
+        let file = desktop.join(format!("{}.lnk", if clean.is_empty() { "Setup".into() } else { clean }));
+        let q = |s: &std::path::Path| s.to_string_lossy().replace('\'', "''");
+        let script = format!(
+            "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}');$s.TargetPath='{}';$s.Arguments='--setup {}';$s.IconLocation='{},0';$s.Description='Lancer le setup avec EssentialsApp';$s.Save()",
+            q(&file), q(&exe), id, q(&exe)
+        );
+        let out = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .creation_flags(0x0800_0000)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+        Ok(file.to_string_lossy().into_owned())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (id, name);
+        Err("Disponible sur Windows.".into())
+    }
 }
 
 /// Date et heure (UTC) pour le journal des plantages.

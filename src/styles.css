@@ -1226,9 +1226,7 @@ body.quicksearch::before, body.quicksearch::after { display: none !important; }
 .sp-medium .sp-title, .sp-large .sp-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-medium .sp-info > .sub, .sp-large .sp-info > .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-btn { width: 38px; height: 38px; }
-@container (max-height: 300px) {
-  .sp-medium .sp-cover, .sp-large .sp-cover { display: none; }
-}
+
 @container (max-height: 200px) {
   .sp-medium .sp-progress, .sp-large .sp-progress, .sp-volume { display: none; }
 }
@@ -1382,3 +1380,64 @@ body.layer .board-title:empty { display: none; }
 .nav-apps-panel .nav-apps { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
 .nav-apps-panel .nav-app-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .nav-apps-panel .nav-app-main .grow { min-width: 60px; }
+
+/* ---------- Lecteur (commandes média de Windows) : pochette nette, jamais de défilement ---------- */
+.grid-stack-item[data-module="spotify-player"] .widget-body { overflow: hidden; }
+.sp-medium, .sp-large, .sp-full { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 10px; height: 100%; min-height: 0; text-align: left; isolation: isolate; }
+.sp-bg { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(28px) saturate(1.3); opacity: 0.35; z-index: -1; }
+.sp-art { flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; align-items: center; }
+.sp-medium .sp-cover, .sp-large .sp-cover, .sp-full .sp-cover {
+  height: 100%; max-height: 100%; width: auto; max-width: 100%; aspect-ratio: 1 / 1; object-fit: cover;
+  border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); flex: none; margin: 0;
+}
+.sp-medium .sp-cover.sp-empty, .sp-large .sp-cover.sp-empty { display: grid; place-items: center; }
+.sp-medium .sp-info, .sp-large .sp-info, .sp-full .sp-info { flex: none; gap: 4px; min-width: 0; }
+.sp-full-panel { min-height: 60vh; display: flex; }
+.sp-full-panel .sp-root { flex: 1; }
+.sp-full .sp-art { max-height: 46vh; }
+.sp-play.busy { animation: sp-pulse 1s infinite ease-in-out; }
+@keyframes sp-pulse { 50% { transform: scale(0.9); opacity: 0.7; } }
+@container (max-height: 230px) { .sp-medium .sp-art, .sp-large .sp-art { display: none; } }
+
+/* ---------- Setups : grandes cartes avec l'image du jeu ---------- */
+.su-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+.su-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; transition: transform 0.15s, box-shadow 0.15s; }
+.su-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3); }
+.su-art { all: unset; position: relative; aspect-ratio: 16 / 8; cursor: pointer; background: linear-gradient(135deg, var(--mood), color-mix(in srgb, var(--mood) 35%, #000)); overflow: hidden; }
+.su-img { position: absolute; inset: 0; display: grid; place-items: center; }
+.su-img img { width: 100%; height: 100%; object-fit: cover; }
+.su-emoji { font-size: 54px; filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.35)); }
+.su-play { position: absolute; right: 14px; bottom: 14px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-text, #fff); font-size: 18px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); opacity: 0; transform: translateY(6px); transition: 0.15s; }
+.su-art:hover .su-play, .su-art:focus-visible .su-play { opacity: 1; transform: none; }
+.su-art:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.su-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.su-title { display: flex; align-items: center; gap: 8px; }
+.su-title h3 { margin: 0; flex: 1; font-size: 18px; }
+.su-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 18px; }
+.su-steps .sub { font-size: 12px; margin-left: 4px; }
+.su-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.su-tags:empty { display: none; }
+.su-launch { background: var(--mood); border-color: var(--mood); }
+.su-new { all: unset; box-sizing: border-box; min-height: 240px; border: 2px dashed var(--border); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); cursor: pointer; }
+.su-new span { font-size: 40px; }
+.su-new:hover { color: var(--text); border-color: var(--accent); }
+.su-empty { text-align: center; padding: 40px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; }
+.su-empty h2 { margin-top: 0; }
+.su-add { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
+.su-empty .su-add { max-width: 640px; margin: 18px auto 0; }
+.su-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.su-tile span { font-size: 26px; margin-bottom: 4px; }
+.su-tile small { color: var(--muted); font-size: 12px; }
+.su-tile:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg)); }
+.su-add-title { margin: 18px 0 4px; font-size: 15px; }
+.su-more { margin-top: 12px; }
+.su-more summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.su-more .add-steps { margin-top: 8px; }
+.sp-art { flex: 1 1 0; min-height: 0; position: relative; container-type: size; }
+.sp-medium .sp-cover, .sp-large .sp-cover, .sp-full .sp-cover {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); max-width: none; max-height: none;
+}
+.widget-body > .sp-root, .sp-full-panel .sp-root { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.sp-root > .sp { flex: 1; min-height: 0; }
+.sp-full-panel { height: 70vh; }

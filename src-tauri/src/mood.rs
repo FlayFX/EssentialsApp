@@ -111,6 +111,11 @@ pub enum Step {
         #[serde(default)]
         volume: Option<f32>,
     },
+    /// Joue de la musique : lance Spotify (s'il est fermé) et reprend ce qui était en cours.
+    Music {
+        #[serde(default)]
+        volume: Option<f32>,
+    },
 }
 
 #[derive(Serialize, Clone)]
@@ -600,6 +605,23 @@ pub async fn mood_run(app: AppHandle, run: String, steps: Vec<Step>) -> Result<(
                         let _ = app2.emit("mood-step", StepEvent { run: run2, index: i, status: status.into(), message });
                     });
                     Ok("En attente du son de l'app…".into())
+                }
+                Step::Music { volume } => {
+                    // En parallèle : le jeu ou les apps suivantes se lancent en même temps.
+                    let (app2, run2, vol) = (app.clone(), run.clone(), *volume);
+                    std::thread::spawn(move || {
+                        if let Some(v) = vol {
+                            let key = if cfg!(windows) { "spotify.exe" } else { "spotify" };
+                            let v = (v / 100.0).clamp(0.0, 1.0);
+                            std::thread::spawn(move || {
+                                let _ = crate::audio::set_app_volume_waiting(key, v, 45);
+                            });
+                        }
+                        if let Err(e) = crate::mediactl::resume_spotify() {
+                            let _ = app2.emit("mood-step", StepEvent { run: run2, index: i, status: "err".into(), message: e });
+                        }
+                    });
+                    Ok("Musique lancée".into())
                 }
                 Step::AudioOutput { name } => crate::audio::set_output_by_name(name).map(|_| "Sortie changée".into()),
                 Step::Spotify { uri, volume } => {

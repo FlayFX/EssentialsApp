@@ -50,6 +50,11 @@ function diskTree(path: string, depth: number): unknown {
 
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   system_info: () => ({ os: "Windows", os_version: "11 Pro (démo)", host: "PC-GAMER", cpu: "AMD Ryzen 7 7800X3D", cores: 16, uptime: 3 * 3600 + 1240 }),
+  media_now: () => ({ app: "Spotify", title: "Blinding Lights", artist: "The Weeknd", album: "After Hours", playing: true, position_ms: 74000, duration_ms: 200000, spotify: true,
+    cover: "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2d55"/><stop offset="1" stop-color="#5e17eb"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="150" cy="150" r="70" fill="none" stroke="#fff" stroke-width="10" opacity=".8"/></svg>') }),
+  media_control: () => null,
+  setup_shortcut: () => "C:\\Users\\demo\\Desktop\\Setup.lnk",
+  launch_setup: () => null,
   system_details: () => ({
     cores: Array.from({ length: 12 }, () => rand(2, 60)), freq_mhz: 4200, swap_used: 2 * GB, swap_total: 8 * GB,
     procs_cpu: [{ name: "chrome", cpu: rand(4, 12), mem: 2.1 * GB, count: 24 }, { name: "Discord", cpu: rand(1, 4), mem: 0.6 * GB, count: 6 }, { name: "Spotify", cpu: rand(0, 3), mem: 0.4 * GB, count: 5 }],
