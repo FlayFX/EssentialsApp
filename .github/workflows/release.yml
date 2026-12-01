@@ -1,6 +1,7 @@
 name: Release
 
-# Publie une version : pousser un tag "v*" (ex : v0.9.0) compile l'app,
+# Publie une version : pousser un tag "v*" (ex : v0.9.0), ou lancer ce
+# workflow à la main (Actions > Release > Run workflow), compile l'app,
 # signe les mises à jour et crée la release GitHub avec :
 #   - EssentialsApp_x.y.z_x64-setup.exe (Windows, installateur unique)
 #   - .dmg (macOS), .AppImage et .deb (Linux)
@@ -74,8 +75,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           args: ${{ matrix.args }}
-          tagName: ${{ github.ref_name }}
-          releaseName: "EssentialsApp ${{ github.ref_name }}"
+          # Lancé à la main : le tag est créé d'après la version de l'app (package.json).
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v__VERSION__' }}
+          releaseName: "EssentialsApp v__VERSION__"
           releaseBody: "Télécharge **EssentialsApp_*_x64-setup.exe** pour Windows. Les versions suivantes s'installent toutes seules."
           releaseDraft: false
           prerelease: false
