@@ -1,0 +1,144 @@
+/* ---------- App Social : navigateur à onglets façon Chrome ---------- */
+
+.sb, .sbw, .sbs {
+  --sb-strip: color-mix(in srgb, var(--bg) 80%, #000);
+  --sb-active: color-mix(in srgb, var(--surface) 93%, #fff);
+  --sb-hover: color-mix(in srgb, var(--text) 9%, transparent);
+  --sb-hover-strong: color-mix(in srgb, var(--text) 15%, transparent);
+  --sb-sep: color-mix(in srgb, var(--text) 20%, transparent);
+  --sb-omni: var(--bg);
+  --sb-badge: #e8384f;
+}
+:root[data-mode="light"] .sb, :root[data-mode="light"] .sbw, :root[data-mode="light"] .sbs {
+  --sb-strip: color-mix(in srgb, var(--bg) 88%, var(--text));
+  --sb-hover: color-mix(in srgb, var(--text) 7%, transparent);
+  --sb-hover-strong: color-mix(in srgb, var(--text) 12%, transparent);
+  --sb-sep: color-mix(in srgb, var(--text) 24%, transparent);
+  --sb-active: var(--surface);
+  --sb-omni: color-mix(in srgb, var(--bg) 75%, var(--surface));
+}
+.sb [hidden], .sbw [hidden] { display: none !important; }
+
+/* La vue occupe toute la page de l'app, sans marge ni barre d'en-tête
+   (l'en-tête de l'app ne reste que si elle a d'autres onglets). */
+.sb-page { padding: 0 !important; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+#page.sb-page { height: 100%; }
+.app-page:has(> .app-content.sb-page) { height: 100%; overflow: hidden; }
+.app-page:has(> .app-content.sb-page) > .app-tabs:not(:has(.tab ~ .tab)) { display: none; }
+
+.sb { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--sb-active); }
+
+/* ----- Barre d'onglets ----- */
+.sb-strip { display: flex; align-items: flex-end; height: 44px; padding: 0 8px 0 4px; background: var(--sb-strip); flex-shrink: 0; user-select: none; -webkit-user-select: none; }
+.sb-tabs { display: flex; align-items: flex-end; height: 100%; min-width: 0; flex: 0 1 calc(var(--n, 1) * 224px + 20px); padding: 0 10px; box-sizing: border-box; overflow: hidden; }
+.sb-fill { flex: 1; align-self: stretch; }
+
+.sb-tab {
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 8px;
+  flex: 0 1 224px; min-width: 46px; height: 36px; padding: 0 8px 0 12px; box-sizing: border-box;
+  border-radius: 10px 10px 0 0; color: var(--muted); font-size: 12.5px; font-weight: 500;
+  cursor: default; container-type: inline-size; transition: color 0.12s;
+}
+.sb-tab::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--sb-sep); }
+.sb-tab:first-child::before, .sb-tab.active::before, .sb-tab.active + .sb-tab::before,
+.sb-tab:hover::before, .sb-tab:hover + .sb-tab::before, .sb-tab.dragging::before, .sb-tab.dragging + .sb-tab::before { opacity: 0; }
+.sb-tab::after { content: ""; position: absolute; inset: 4px 2px 4px; border-radius: 8px; background: var(--sb-hover); opacity: 0; z-index: -1; transition: opacity 0.12s; }
+.sb-tab:not(.active):hover { color: var(--text); }
+.sb-tab:not(.active):hover::after { opacity: 1; }
+.sb-tab.active { background: var(--sb-active); color: var(--text); z-index: 2; }
+.sb-tab.dragging { z-index: 3; opacity: 0.92; }
+
+/* Coins arrondis vers l'extérieur, en bas de l'onglet actif (comme Chrome). */
+.sb-curve { position: absolute; bottom: 0; width: 10px; height: 10px; display: none; pointer-events: none; }
+.sb-curve.l { left: -10px; background: radial-gradient(circle at 0 0, transparent 9.5px, var(--sb-active) 10px); }
+.sb-curve.r { right: -10px; background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--sb-active) 10px); }
+.sb-tab.active .sb-curve, .sbw-tab.active .sb-curve { display: block; }
+
+.sb-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
+.sb-close { flex-shrink: 0; width: 20px; height: 20px; padding: 0; border: none; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity 0.1s; }
+.sb-tab:hover .sb-close, .sb-tab.active .sb-close { opacity: 0.85; }
+.sb-close:hover { background: var(--sb-hover-strong); opacity: 1 !important; }
+@container (max-width: 80px) {
+  .sb-title { display: none; }
+  .sb-tab:not(.active) .sb-close { display: none; }
+}
+
+/* Favicon : logo blanc sur la couleur (ou le dégradé) de la marque. */
+.sb-favwrap { position: relative; display: grid; flex-shrink: 0; }
+.sb-tab .sb-favwrap:has(.sb-badge) { margin-right: 7px; }
+.sb-fav { width: var(--s); height: var(--s); border-radius: 28%; background: var(--brand); color: #fff; display: grid; place-items: center; flex-shrink: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); }
+.sb-fav.dark { color: #111; }
+.sb-fav.newtab { --s: 16px; background: var(--sb-hover-strong); color: var(--text); box-shadow: none; }
+.sb-badge {
+  position: absolute; top: -6px; right: -9px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 8px; background: var(--sb-badge); color: #fff; font-size: 9.5px; font-weight: 700; line-height: 16px; text-align: center;
+  box-shadow: 0 0 0 2px var(--sb-strip); font-variant-numeric: tabular-nums;
+}
+.sb-tab.active .sb-badge, .sbw-tab.active .sb-badge { box-shadow: 0 0 0 2px var(--sb-active); }
+
+.sb-new { flex-shrink: 0; width: 30px; height: 30px; margin: 0 0 3px 2px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.sb-new:hover { background: var(--sb-hover-strong); color: var(--text); }
+
+/* ----- Barre d'outils ----- */
+.sb-toolbar { display: flex; align-items: center; gap: 2px; height: 42px; padding: 0 8px; background: var(--sb-active); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.sb-btn { flex-shrink: 0; height: 32px; min-width: 32px; padding: 0; border: none; border-radius: 999px; background: none; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.sb-btn:hover:not(:disabled) { background: var(--sb-hover); color: var(--text); }
+.sb-btn:disabled { opacity: 0.35; cursor: default; }
+.sb-mobile { padding: 0 12px 0 10px; border: 1px solid var(--border); height: 30px; }
+.sb-mobile.on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+.sb-omni { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 6px; padding: 0 14px; box-sizing: border-box; border-radius: 999px; background: var(--sb-omni); color: var(--muted); cursor: text; transition: background 0.12s, box-shadow 0.12s; }
+.sb-omni:hover { background: color-mix(in srgb, var(--sb-omni) 85%, var(--text)); }
+.sb-omni:focus-within { background: var(--sb-active); box-shadow: 0 0 0 2px var(--accent); }
+.sb-omni-ic { display: grid; flex-shrink: 0; }
+.sb-omni input { flex: 1; min-width: 0; height: auto; padding: 0; margin: 0; border: none; outline: none; box-shadow: none; background: none; color: var(--text); font: inherit; font-size: 13px; }
+.sb-omni input::placeholder { color: var(--muted); }
+@media (max-width: 720px) { .sb-mobile span { display: none; } .sb-mobile { padding: 0 8px; } }
+
+/* ----- Pages ----- */
+.sb-views { flex: 1; min-height: 0; position: relative; background: var(--bg); }
+.sb-view { position: absolute; inset: 0; display: flex; }
+.sb-pane { flex: 1; min-width: 0; }
+.sb-pane.webpane { border-radius: 0; background: var(--bg); }
+.sb-splash { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; font-weight: 600; animation: sb-pulse 1.6s ease-in-out infinite; }
+.sb-splash .sb-fav { border-radius: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+.sb-pane .error { max-width: 420px; text-align: center; padding: 0 16px; }
+@keyframes sb-pulse { 50% { opacity: 0.55; } }
+
+/* Version mobile : le site dans une colonne de la largeur d'un iPhone. */
+.sb-view.mobile { justify-content: center; padding: 16px 0; box-sizing: border-box; background: var(--sb-strip); }
+.sb-view.mobile .sb-pane { flex: 0 0 min(430px, 100%); box-shadow: 0 0 0 1px var(--border), 0 20px 60px rgba(0, 0, 0, 0.35); }
+
+/* Nouvel onglet : la grille des réseaux. */
+.sb-view.sb-newtab { display: block; overflow-y: auto; background: var(--sb-active); }
+.sb-nt { max-width: 780px; margin: 0 auto; padding: 64px 24px 40px; text-align: center; }
+.sb-nt h2 { font-size: 26px; margin: 0 0 6px; }
+.sb-nt .sub { font-size: 13px; }
+.sb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 8px; margin-top: 30px; }
+.sb-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 8px 14px; border: none; border-radius: 16px; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.12s, transform 0.12s; }
+.sb-tile:hover { background: var(--sb-hover); }
+.sb-tile:active { transform: scale(0.97); }
+.sb-tile .sb-fav { border-radius: 15px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+.sb-tile small { margin-top: -6px; color: var(--muted); font-size: 11px; font-weight: 500; }
+
+/* ---------- Widget moyen / grand ---------- */
+.sbw { display: flex; flex-direction: column; height: 100%; min-height: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--sb-strip); }
+.sbw-strip { display: flex; align-items: flex-end; gap: 2px; padding: 5px 6px 0 12px; flex-shrink: 0; min-width: 0; overflow: hidden; }
+.sbw-tab { position: relative; flex-shrink: 0; width: 42px; height: 32px; padding: 0; border: none; border-radius: 9px 9px 0 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.sbw-tab:not(.active):hover { background: var(--sb-hover); border-radius: 8px; height: 26px; margin-bottom: 3px; }
+.sbw-tab.active { background: var(--sb-active); }
+.sbw-strip .sb-btn { height: 26px; min-width: 26px; margin-bottom: 3px; }
+.sbw-strip .grow { flex: 1; }
+.sbw-views { flex: 1; min-height: 0; position: relative; background: var(--sb-active); }
+.sbw .sb-view.mobile { padding: 0; background: var(--sb-active); }
+.sbw .sb-view.mobile .sb-pane { flex: 1; box-shadow: none; }
+.sbw .sb-pane.webpane { background: var(--sb-active); }
+
+/* ---------- Petit widget ---------- */
+.sbs { display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; gap: 6px; height: 100%; }
+.sbs-1 { grid-template-columns: 1fr; }
+.sbs-btn { min-height: 0; overflow: hidden; border: none; border-radius: var(--r-sm); background: var(--brand); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; transition: filter 0.12s, transform 0.12s; }
+.sbs-btn.dark { color: #111; }
+.sbs-btn:hover { filter: brightness(1.08); }
+.sbs-btn:active { transform: scale(0.97); }
+.sbs-btn span { display: none; }
+@container (min-height: 150px) { .sbs-btn span { display: block; } }

@@ -301,6 +301,8 @@ pub fn run() {
             web::web_url,
             web::web_probe,
             web::web_back,
+            web::web_forward,
+            web::web_title,
         ])
         // Fermer la fenêtre principale quitte vraiment l'app (fenêtres cachées comprises),
         // sauf si l'Accueil est posé sur le Bureau Windows : il reste en place.

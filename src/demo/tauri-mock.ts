@@ -49,6 +49,8 @@ function diskTree(path: string, depth: number): unknown {
 }
 
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
+  // Titres des pages web (pastilles de non-lus de l'app Social).
+  web_title: (a) => ({ whatsapp: "(3) WhatsApp", discord: "(12) Discord | Amis" } as Record<string, string>)[String(a.id).replace(/^(sb|hub)-/, "").replace(/-.*$/, "")] ?? null,
   system_info: () => ({ os: "Windows", os_version: "11 Pro (démo)", host: "PC-GAMER", cpu: "AMD Ryzen 7 7800X3D", cores: 16, uptime: 3 * 3600 + 1240 }),
   media_now: () => ({ app: "Spotify", title: "Blinding Lights", artist: "The Weeknd", album: "After Hours", playing: true, position_ms: 74000, duration_ms: 200000, spotify: true,
     cover: "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2d55"/><stop offset="1" stop-color="#5e17eb"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="150" cy="150" r="70" fill="none" stroke="#fff" stroke-width="10" opacity=".8"/></svg>') }),

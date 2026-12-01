@@ -115,6 +115,12 @@ if (!load<boolean>("migrations.v0110", false)) {
   save("migrations.v0110", true);
 }
 
+/** Social v2 : un seul module, le navigateur à onglets (YouTube retiré des réseaux sociaux). */
+if (!load<boolean>("migrations.social2", false)) {
+  save("app.social.modules", ["social-hub"]);
+  save("migrations.social2", true);
+}
+
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
 function renderDesk(el: HTMLElement, deskId = lastDesk()): Cleanup {
   const desk = getDesks().find((d) => d.id === deskId) ?? getDesks()[0];

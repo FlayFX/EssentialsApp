@@ -66,6 +66,8 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   web_close: "web",
   web_url: "web",
   web_back: "web",
+  web_forward: "web",
+  web_title: "web",
   project_git_summary: "dev.git",
   claude_status: "claude.local",
   claude_sessions: "claude.local",
