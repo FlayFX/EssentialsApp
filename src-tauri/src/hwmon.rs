@@ -1,20 +1,19 @@
-//! Moniteur détaillé : carte graphique, températures, cœurs, réseau et
-//! programmes gourmands.
+//! Moniteur détaillé : carte graphique, cœurs, réseau et programmes gourmands.
 //!
-//! Sources, de la plus simple à la plus complète :
+//! Sources :
 //! - sysinfo : cœurs, fréquence, programmes, réseau, cartes graphiques
-//!   (utilisation et mémoire vidéo sous Windows), capteurs exposés par le système ;
-//! - nvidia-smi (installé avec le pilote NVIDIA) : température, puissance,
-//!   ventilateur et fréquence de la carte graphique ;
-//! - LibreHardwareMonitor, s'il tourne avec son « Remote Web Server » :
-//!   toutes les températures (processeur compris) et les ventilateurs.
+//!   (utilisation et mémoire vidéo sous Windows) ;
+//! - nvidia-smi (installé avec le pilote NVIDIA) : utilisation, consommation
+//!   et fréquence de la carte graphique quand Windows ne les donne pas.
+//!
+//! Pas de températures : elles demandent un pilote noyau tiers sous Windows.
 
 use serde::Serialize;
 use std::collections::HashMap;
 use std::process::Command;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
-use sysinfo::{Components, Gpus, Networks, ProcessesToUpdate};
+use std::time::Instant;
+use sysinfo::{Gpus, Networks, ProcessesToUpdate};
 use tauri::State;
 
 use crate::system::{with_system, SysState};
@@ -25,7 +24,6 @@ pub struct HwState(Mutex<Option<Hw>>);
 struct Hw {
     gpus: Option<Gpus>,
     nets: Option<Networks>,
-    comps: Option<Components>,
     last: Instant,
     /// nvidia-smi absent : on ne réessaie pas à chaque relevé.
     no_nvidia_smi: bool,
@@ -42,22 +40,10 @@ pub struct GpuInfo {
     usage: Option<f32>,
     mem_used: Option<u64>,
     mem_total: Option<u64>,
-    temp: Option<f32>,
     power: Option<f32>,
     power_limit: Option<f32>,
-    fan: Option<f32>,
     clock: Option<f32>,
     clock_mem: Option<f32>,
-}
-
-#[derive(Serialize)]
-pub struct Sensor {
-    hardware: String,
-    label: String,
-    value: f32,
-    max: Option<f32>,
-    /// « temp », « fan » (tr/min) ou « power » (W).
-    kind: &'static str,
 }
 
 #[derive(Serialize)]
@@ -79,9 +65,6 @@ pub struct Details {
     net_rx: f64,
     net_tx: f64,
     gpus: Vec<GpuInfo>,
-    sensors: Vec<Sensor>,
-    /// LibreHardwareMonitor répond (températures complètes).
-    lhm: bool,
     nvidia_smi: bool,
 }
 
@@ -102,7 +85,7 @@ fn nvidia_smi() -> Option<Vec<GpuInfo>> {
     let out = run_hidden(
         "nvidia-smi",
         &[
-            "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit,fan.speed,clocks.gr,clocks.mem",
+            "--query-gpu=name,utilization.gpu,memory.used,memory.total,power.draw,power.limit,clocks.gr,clocks.mem",
             "--format=csv,noheader,nounits",
         ],
     )?;
@@ -119,55 +102,14 @@ fn nvidia_smi() -> Option<Vec<GpuInfo>> {
                     usage: num(g(1)),
                     mem_used: num(g(2)).map(|m| (m as u64) * 1024 * 1024),
                     mem_total: num(g(3)).map(|m| (m as u64) * 1024 * 1024),
-                    temp: num(g(4)),
-                    power: num(g(5)),
-                    power_limit: num(g(6)),
-                    fan: num(g(7)),
-                    clock: num(g(8)),
-                    clock_mem: num(g(9)),
+                    power: num(g(4)),
+                    power_limit: num(g(5)),
+                    clock: num(g(6)),
+                    clock_mem: num(g(7)),
                 }
             })
             .collect(),
     )
-}
-
-/// Capteurs de LibreHardwareMonitor (Options → Remote Web Server, port 8085).
-fn lhm_sensors() -> Option<Vec<Sensor>> {
-    let client = reqwest::blocking::Client::builder().timeout(Duration::from_millis(400)).build().ok()?;
-    let text = client.get("http://127.0.0.1:8085/data.json").send().ok()?.text().ok()?;
-    let root: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let mut out = Vec::new();
-    fn parse(v: &str) -> Option<f32> {
-        let n: String = v.chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',' || *c == '-').collect();
-        n.replace(',', ".").parse().ok()
-    }
-    fn walk(node: &serde_json::Value, depth: usize, hardware: &str, out: &mut Vec<Sensor>) {
-        let text = node.get("Text").and_then(|t| t.as_str()).unwrap_or("");
-        // Racine → ordinateur → matériel (processeur, carte graphique…) → groupes → capteurs.
-        let hw = if depth == 2 { text } else { hardware };
-        if let (Some(value), true) = (node.get("Value").and_then(|v| v.as_str()), node.get("Children").and_then(|c| c.as_array()).is_none_or(|c| c.is_empty())) {
-            let kind = if value.contains("°C") {
-                Some("temp")
-            } else if value.contains("RPM") {
-                Some("fan")
-            } else if value.ends_with(" W") {
-                Some("power")
-            } else {
-                None
-            };
-            if let (Some(kind), Some(val)) = (kind, parse(value)) {
-                let max = node.get("Max").and_then(|m| m.as_str()).and_then(parse);
-                out.push(Sensor { hardware: hw.to_string(), label: text.to_string(), value: val, max, kind });
-            }
-        }
-        if let Some(children) = node.get("Children").and_then(|c| c.as_array()) {
-            for c in children {
-                walk(c, depth + 1, hw, out);
-            }
-        }
-    }
-    walk(&root, 0, "", &mut out);
-    Some(out)
 }
 
 fn top(procs: &HashMap<String, Proc>, by_cpu: bool) -> Vec<Proc> {
@@ -189,7 +131,8 @@ pub async fn system_details(sys: State<'_, SysState>, hw: State<'_, HwState>) ->
         s.refresh_processes(ProcessesToUpdate::All, true);
         let n = s.cpus().len().max(1) as f32;
         let mut by_name: HashMap<String, Proc> = HashMap::new();
-        for p in s.processes().values() {
+        // Sous Linux, sysinfo liste aussi les fils d'exécution : on les ignore.
+        for p in s.processes().values().filter(|p| p.thread_kind().is_none()) {
             let name = p.name().to_string_lossy().trim_end_matches(".exe").to_string();
             if name.is_empty() || name == "System Idle Process" || name == "Idle" {
                 continue;
@@ -214,7 +157,6 @@ pub async fn system_details(sys: State<'_, SysState>, hw: State<'_, HwState>) ->
     let h = guard.get_or_insert_with(|| Hw {
         gpus: Gpus::new_with_refreshed_list().ok(),
         nets: Networks::new_with_refreshed_list().ok(),
-        comps: Components::new_with_refreshed_list().ok(),
         last: Instant::now(),
         no_nvidia_smi: false,
     });
@@ -255,10 +197,8 @@ pub async fn system_details(sys: State<'_, SysState>, hw: State<'_, HwState>) ->
                     // Complète la carte déjà trouvée (même nom), sinon l'ajoute.
                     let key = n.name.to_lowercase();
                     if let Some(g) = gpus.iter_mut().find(|g| g.name.to_lowercase().contains(&key) || key.contains(&g.name.to_lowercase())) {
-                        g.temp = n.temp;
                         g.power = n.power;
                         g.power_limit = n.power_limit;
-                        g.fan = n.fan;
                         g.clock = n.clock;
                         g.clock_mem = n.clock_mem;
                         g.usage = g.usage.or(n.usage);
@@ -273,35 +213,6 @@ pub async fn system_details(sys: State<'_, SysState>, hw: State<'_, HwState>) ->
         }
     }
 
-    // Températures : LibreHardwareMonitor si présent, sinon capteurs du système.
-    let lhm = lhm_sensors();
-    let sensors = match &lhm {
-        Some(list) if !list.is_empty() => {
-            // Température des cartes graphiques depuis LHM si nvidia-smi n'en donne pas.
-            for g in gpus.iter_mut().filter(|g| g.temp.is_none()) {
-                let first_word = g.name.split_whitespace().last().unwrap_or("").to_lowercase();
-                g.temp = list
-                    .iter()
-                    .find(|s| s.kind == "temp" && s.hardware.to_lowercase().contains(&first_word) && s.label.to_lowercase().contains("core"))
-                    .map(|s| s.value);
-            }
-            lhm.unwrap_or_default()
-        }
-        _ => {
-            if let Some(c) = h.comps.as_mut() {
-                c.refresh(true);
-            }
-            h.comps
-                .iter()
-                .flat_map(|c| c.iter())
-                .filter_map(|c| {
-                    Some(Sensor { hardware: String::new(), label: c.label().to_string(), value: c.temperature()?, max: c.max(), kind: "temp" })
-                })
-                .filter(|s| s.value > 0.0 && s.value < 150.0)
-                .collect()
-        }
-    };
-
     Ok(Details {
         cores,
         freq_mhz,
@@ -312,8 +223,6 @@ pub async fn system_details(sys: State<'_, SysState>, hw: State<'_, HwState>) ->
         net_rx,
         net_tx,
         gpus,
-        lhm: sensors.iter().any(|s| !s.hardware.is_empty()),
-        sensors,
         nvidia_smi: nvidia_ok,
     })
 }
