@@ -49,6 +49,8 @@ function diskTree(path: string, depth: number): unknown {
 }
 
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
+  // Titres des pages web (pastilles de non-lus de l'app Social).
+  web_title: (a) => ({ whatsapp: "(3) WhatsApp", discord: "(12) Discord | Amis" } as Record<string, string>)[String(a.id).replace(/^(sb|hub)-/, "").replace(/-.*$/, "")] ?? null,
   system_info: () => ({ os: "Windows", os_version: "11 Pro (démo)", host: "PC-GAMER", cpu: "AMD Ryzen 7 7800X3D", cores: 16, uptime: 3 * 3600 + 1240 }),
   system_details: () => ({
     cores: Array.from({ length: 12 }, () => rand(2, 60)), freq_mhz: 4200, swap_used: 2 * GB, swap_total: 8 * GB,

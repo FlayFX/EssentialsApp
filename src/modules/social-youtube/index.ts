@@ -6,7 +6,7 @@ export default webModule({
   icon: "▶️",
   description: "Tes abonnements, recommandations et vidéos.",
   url: "https://www.youtube.com",
-  apps: ["social"],
+  apps: [],
   category: "médias",
   color: "#ff0000",
   mobileWidgets: true,

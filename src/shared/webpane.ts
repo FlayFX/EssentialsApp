@@ -19,6 +19,8 @@ export interface WebPane {
   setZoom(z: number): Promise<void>;
   /** Arrête le suivi et masque la page (elle reste en mémoire pour revenir vite). */
   detach(): void;
+  /** Ferme la page pour de bon (libère la mémoire ; les connexions restent). */
+  close(): void;
 }
 
 /** Pages déjà créées, gardées en vie entre deux affichages. */
@@ -63,7 +65,7 @@ export function mountWebPane(
     el.innerHTML = `<button class="btn secondary small">Ouvrir dans l'app ↗</button>`;
     el.querySelector("button")!.onclick = () => ctx.openModule(ctx.moduleId);
     const noop = async () => {};
-    return { id, navigate: noop, reload: noop, back: noop, currentUrl: async () => opts.url, setZoom: noop, detach: () => {} };
+    return { id, navigate: noop, reload: noop, back: noop, currentUrl: async () => opts.url, setZoom: noop, detach: () => {}, close: () => {} };
   }
   let url = opts.url;
   let shown = false;
@@ -123,6 +125,14 @@ export function mountWebPane(
   window.addEventListener("widget-removed", onRemoved);
   sync();
 
+  function stop() {
+    alive = false;
+    clearInterval(timer);
+    document.removeEventListener("scroll", onScroll, true);
+    window.removeEventListener("resize", onScroll);
+    window.removeEventListener("widget-removed", onRemoved);
+  }
+
   return {
     id,
     async navigate(next: string) {
@@ -139,12 +149,13 @@ export function mountWebPane(
     currentUrl: () => ctx.invoke<string | null>("web_url", { id }),
     setZoom: (z) => ctx.invoke("web_zoom", { id, zoom: z }),
     detach() {
-      alive = false;
-      clearInterval(timer);
-      document.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", onScroll);
-      window.removeEventListener("widget-removed", onRemoved);
+      stop();
       ctx.invoke("web_visible", { ids: [id], visible: false }).catch(() => {});
+    },
+    close() {
+      stop();
+      opened.delete(id);
+      ctx.invoke("web_close", { ids: [id] }).catch(() => {});
     },
   };
 }

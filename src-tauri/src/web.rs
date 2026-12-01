@@ -6,7 +6,16 @@
 //! la fenêtre principale, sans accès aux commandes de l'app.
 
 use tauri::webview::WebviewBuilder;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
+
+/// Titre actuel de chaque vue (« (3) WhatsApp »…), pour les pastilles de
+/// messages non lus. Rempli par la webview elle-même quand le titre change.
+fn titles() -> &'static Mutex<HashMap<String, String>> {
+    static TITLES: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    TITLES.get_or_init(Default::default)
+}
 
 /// Sous Linux, Tauri empile les webviews enfants dans une boîte verticale au
 /// lieu de les positionner. On place donc l'interface dans un `gtk::Overlay`
@@ -119,7 +128,13 @@ pub fn web_open(
     let window = app
         .get_window("main")
         .ok_or("Fenêtre principale introuvable")?;
-    let mut builder = WebviewBuilder::new(&lbl, WebviewUrl::External(url.clone()));
+    let title_key = lbl.clone();
+    let mut builder = WebviewBuilder::new(&lbl, WebviewUrl::External(url.clone()))
+        .on_document_title_changed(move |_, title| {
+            if let Ok(mut t) = titles().lock() {
+                t.insert(title_key.clone(), title);
+            }
+        });
     if mobile.unwrap_or(false) {
         builder = builder.user_agent(MOBILE_UA);
     }
@@ -200,7 +215,11 @@ pub async fn web_visible(app: AppHandle, ids: Vec<String>, visible: bool) -> Res
 #[tauri::command]
 pub async fn web_close(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
     for id in ids {
-        if let Some(wv) = app.get_webview(&label(&id)) {
+        let lbl = label(&id);
+        if let Ok(mut t) = titles().lock() {
+            t.remove(&lbl);
+        }
+        if let Some(wv) = app.get_webview(&lbl) {
             wv.close().map_err(|e| e.to_string())?;
         }
     }
@@ -222,4 +241,19 @@ pub async fn web_back(app: AppHandle, id: String) -> Result<(), String> {
         Some(wv) => wv.eval("history.back()").map_err(|e| e.to_string()),
         None => Ok(()),
     }
+}
+
+/// Page suivante.
+#[tauri::command]
+pub async fn web_forward(app: AppHandle, id: String) -> Result<(), String> {
+    match app.get_webview(&label(&id)) {
+        Some(wv) => wv.eval("history.forward()").map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+/// Titre de la page affichée par une vue (None si inconnu).
+#[tauri::command]
+pub async fn web_title(id: String) -> Option<String> {
+    titles().lock().ok()?.get(&label(&id)).cloned()
 }
