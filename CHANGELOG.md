@@ -2,7 +2,7 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
-## [Non publié]
+## [0.10.0] - 2026-12-01
 
 ### Ajouté
 - Accueil sur le Bureau Windows : l'app transparente posée sur le fond d'écran, sous les fenêtres, modules utilisables, clics sur le vide pour Windows, petite barre pour passer de l'Accueil à un Bureau, rechercher ou ouvrir l'app.
