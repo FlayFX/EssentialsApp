@@ -143,6 +143,21 @@ if (!load<boolean>("migrations.fichiers2", false)) {
   save("migrations.fichiers2", true);
 }
 
+/** Visionnage : installé et placé dans la barre (après Social). */
+if (!load<boolean>("migrations.visionnage", false)) {
+  if (ALL_APPS.some((a) => a.id === "visionnage")) {
+    if (!isAppInstalled("visionnage")) installApp("visionnage");
+    updateSettings((x) => {
+      x.nav.hidden = x.nav.hidden.filter((id) => id !== "visionnage");
+      if (!x.nav.order.includes("visionnage")) {
+        const i = x.nav.order.indexOf("social");
+        x.nav.order.splice(i >= 0 ? i + 1 : x.nav.order.length, 0, "visionnage");
+      }
+    });
+  }
+  save("migrations.visionnage", true);
+}
+
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
 function renderDesk(el: HTMLElement, deskId = lastDesk()): Cleanup {
   const desk = getDesks().find((d) => d.id === deskId) ?? getDesks()[0];

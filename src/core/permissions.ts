@@ -87,6 +87,7 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   web_back: "web",
   web_forward: "web",
   web_title: "web",
+  visionnage_fetch: "web",
   project_git_summary: "dev.git",
   claude_status: "claude.local",
   claude_sessions: "claude.local",
