@@ -4,6 +4,8 @@
  * Les fonctions qui demandent vraiment le PC renvoient un message clair.
  */
 
+import { demoDir, demoLibrary, demoMediaLibrary, demoMeta, demoSrc } from "./mock-files";
+
 const DESKTOP_ONLY = "Disponible dans l'app Windows / macOS / Linux (pas dans la démo web).";
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -83,11 +85,11 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   user_folders: () => [
     { id: "home", label: "Dossier personnel", path: "C:\\Users\\Demo" }, { id: "desktop", label: "Bureau", path: "C:\\Users\\Demo\\Desktop" },
     { id: "documents", label: "Documents", path: "C:\\Users\\Demo\\Documents" }, { id: "downloads", label: "Téléchargements", path: "C:\\Users\\Demo\\Downloads" },
-    { id: "pictures", label: "Images", path: "C:\\Users\\Demo\\Pictures" }, { id: "videos", label: "Vidéos", path: "C:\\Users\\Demo\\Videos" },
+    { id: "pictures", label: "Images", path: "C:\\Users\\Demo\\Pictures" }, { id: "videos", label: "Vidéos", path: "C:\\Users\\Demo\\Videos" }, { id: "music", label: "Musique", path: "C:\\Users\\Demo\\Music" },
   ],
   recent_files: () => ["Devis client.pdf", "Budget 2026.xlsx", "Montage vlog.mp4", "Notes réunion.docx", "Logo final.png", "Sauvegarde.zip"]
     .map((n, i) => ({ name: n, path: `C:\\Users\\Demo\\Documents\\${n}`, modified: now() - i * 5400, size: 1e6, dir: false })),
-  list_images: () => [],
+  list_images: () => demoLibrary().filter((f) => f.kind === "photo"),
   dev_status: () => ({ available: true, branch: "main", head: "280eb57 Setups: no duplicate games", behind: 2, changes: ["Paramètres : bouton Récupérer les nouveautés", "Setups : plus de doublons dans les jeux"], dirty: false }),
   games_list: () => [
     { name: "Counter-Strike 2", path: "steam://rungameid/730", args: "", process: "cs2.exe", source: "Steam", image: "", last_used: 0 },
@@ -96,14 +98,21 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   ],
   apps_recent: () => ["Discord", "Spotify", "Google Chrome", "Visual Studio Code", "OBS Studio"].map((n, i) => ({ name: n, path: `C:\\Apps\\${n}.lnk`, args: "", process: `${n.split(" ")[0]}.exe`, source: "Récent", image: "", last_used: now() - i * 7200 })),
   apps_installed: () => ["7-Zip", "Discord", "Google Chrome", "OBS Studio", "Spotify", "Steam", "VibranceGUI", "Visual Studio Code"].map((n) => ({ name: n, path: `C:\\Apps\\${n}.lnk`, args: "", process: `${n.split(" ")[0]}.exe`, source: "Menu Démarrer", image: "", last_used: 0 })),
-  dir_list: (a) => DEMO_FILES.filter((p) => p.toLowerCase().startsWith(String(a.path).toLowerCase() + "\\") && !p.slice(String(a.path).length + 1).includes("\\"))
-    .map((p, i) => ({ name: p.split("\\").pop(), path: p, dir: !/\.\w+$/.test(p), size: 1_200_000 + i * 50_000, modified: now() - i * 3600 })),
+  dir_list: (a) => demoDir(a),
+  media_library: (a) => demoMediaLibrary(a),
+  media_meta: (a) => demoMeta(a),
   clipboard_get_files: () => ({ paths: [], cut: false }),
   finder_search: (a) => {
-    const q = String(a.query ?? "").toLowerCase().split(/\s+/).filter((w) => w && !w.includes(":"));
-    const hits = DEMO_FILES.filter((p) => q.every((w) => p.toLowerCase().split("\\").pop()!.includes(w)));
+    const raw = String(a.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+    const exts = raw.filter((w) => w.startsWith("ext:")).flatMap((w) => w.slice(4).split(","));
+    const q = raw.filter((w) => !w.includes(":"));
+    const all = [...DEMO_FILES.map((p, i) => ({ path: p, size: /\.\w+$/.test(p) ? (i + 1) * 734_003 : null, modified: now() - i * 7200, junk: false })), ...demoLibrary()];
+    const hits = all.filter((f) => {
+      const name = f.path.toLowerCase().split("\\").pop()!;
+      return (!a.clean || !f.junk) && q.every((w) => name.includes(w)) && (!exts.length || exts.some((e) => name.endsWith("." + e)));
+    });
     return {
-      results: hits.slice(0, Number(a.limit ?? 50)).map((p, i) => ({ name: p.split("\\").pop(), path: p, dir: !/\.\w+$/.test(p), size: /\.\w+$/.test(p) ? (i + 1) * 734_003 : null, modified: now() - i * 7200 })),
+      results: hits.slice(0, Number(a.limit ?? 50)).map((f) => ({ name: f.path.split("\\").pop(), path: f.path, dir: !/\.\w+$/.test(f.path), size: f.size, modified: f.modified })),
       total: hits.length, indexed: 1_284_512, building: false, took_ms: 4,
     };
   },
@@ -168,7 +177,7 @@ let cb = 1;
   metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
   transformCallback: () => cb++,
   unregisterCallback: () => {},
-  convertFileSrc: (p: string) => p,
+  convertFileSrc: (p: string) => demoSrc(p),
   async invoke(cmd: string, args: Record<string, unknown> = {}) {
     if (cmd === "open_url") return null;
     if (handlers[cmd]) return handlers[cmd](args);

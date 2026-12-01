@@ -242,12 +242,42 @@ pub fn finder_status(state: tauri::State<'_, FinderState>) -> FinderStatus {
 /// un mot avec `\` ou `/` est cherché dans le chemin complet.
 /// Lancée hors du fil de l'interface : chercher dans un gros index prend du temps.
 #[tauri::command]
-pub async fn finder_search(state: tauri::State<'_, FinderState>, query: String, limit: Option<usize>) -> Result<FinderResult, String> {
+pub async fn finder_search(state: tauri::State<'_, FinderState>, query: String, limit: Option<usize>, clean: Option<bool>) -> Result<FinderResult, String> {
     let st: FinderState = (*state).clone();
-    tauri::async_runtime::spawn_blocking(move || search(&st, query, limit)).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || search(&st, query, limit, clean.unwrap_or(false))).await.map_err(|e| e.to_string())
 }
 
-fn search(state: &FinderState, query: String, limit: Option<usize>) -> FinderResult {
+/// Dossiers du système et des programmes, écartés en mode « propre ».
+const CLEAN_SKIP: &[&str] = &["windows", "program files", "program files (x86)", "programdata", "perflogs", "$windows.~ws", "msocache", "recovery", "boot"];
+
+/// Le dossier `id` (ou un de ses parents) est-il technique ? Résultats mémorisés.
+fn dir_is_junk(idx: &Index, id: u32, memo: &mut std::collections::HashMap<u32, bool>) -> bool {
+    let mut chain = Vec::new();
+    let mut cur = id;
+    let mut junk = false;
+    loop {
+        if let Some(&v) = memo.get(&cur) {
+            junk = v;
+            break;
+        }
+        chain.push(cur);
+        let e = &idx.entries[cur as usize];
+        if e.parent == NO_PARENT {
+            break;
+        }
+        cur = e.parent;
+    }
+    for &c in chain.iter().rev() {
+        if idx.entries[c as usize].parent != NO_PARENT {
+            let n = idx.lower_name(c as usize);
+            junk = junk || n.starts_with('.') || n.starts_with('$') || CLEAN_SKIP.contains(&n) || crate::medialib::skip_dir_name(n);
+        }
+        memo.insert(c, junk);
+    }
+    junk
+}
+
+fn search(state: &FinderState, query: String, limit: Option<usize>, clean: bool) -> FinderResult {
     let started = Instant::now();
     let limit = limit.unwrap_or(50).min(1000);
     let idx = state.index.read().unwrap();
@@ -275,6 +305,7 @@ fn search(state: &FinderState, query: String, limit: Option<usize>) -> FinderRes
 
     // (score, longueur du nom, index) : plus le score est petit, mieux c'est.
     let mut hits: Vec<(u8, u16, u32)> = Vec::new();
+    let mut memo = std::collections::HashMap::new();
     for i in 0..idx.entries.len() {
         let e = &idx.entries[i];
         if e.parent == NO_PARENT {
@@ -291,6 +322,13 @@ fn search(state: &FinderState, query: String, limit: Option<usize>) -> FinderRes
         }
         if !words.iter().all(|w| name.contains(w.as_str())) {
             continue;
+        }
+        if clean {
+            // Fichiers techniques (.dll, .ini…) ou rangés dans un dossier technique.
+            let junk_name = if e.is_dir { name.starts_with('.') || name.starts_with('$') } else { crate::medialib::is_junk(name, "", u64::MAX, false) };
+            if junk_name || dir_is_junk(&idx, e.parent, &mut memo) || (e.is_dir && dir_is_junk(&idx, i as u32, &mut memo)) {
+                continue;
+            }
         }
         let first = words.first().map(String::as_str).unwrap_or("");
         let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name);
@@ -318,7 +356,6 @@ fn search(state: &FinderState, query: String, limit: Option<usize>) -> FinderRes
     hits.sort_unstable();
     let results = hits
         .into_iter()
-        .take(limit)
         .map(|(_, _, i)| {
             let path = idx.path(i as usize);
             // Taille et date seulement pour les résultats affichés (lecture rapide).
@@ -334,6 +371,9 @@ fn search(state: &FinderState, query: String, limit: Option<usize>) -> FinderRes
                 path,
             }
         })
+        // Mode propre : pas de petits sons ni d'icônes.
+        .filter(|f| !clean || f.dir || !crate::medialib::is_junk(&f.name, "", f.size.unwrap_or(u64::MAX), false))
+        .take(limit)
         .collect();
     FinderResult {
         results,

@@ -1,0 +1,21 @@
+/* Musique : liste des morceaux. */
+.mu-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.mu-tools .fm-filter input { width: 200px; }
+.mu-filters { flex: 1; min-width: 0; }
+.mu-panel { padding: 8px; }
+.mu-head, .mu-row { display: grid; grid-template-columns: 36px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 56px 120px; gap: 10px; align-items: center; }
+.mu-head { padding: 4px 8px 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border-bottom: 1px solid var(--border); }
+.mu-row { padding: 5px 8px; border-radius: 10px; cursor: pointer; font-size: 13px; }
+.mu-row:hover { background: var(--chip); }
+.mu-row.on { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.mu-row.on .mu-title { color: var(--accent); }
+.mu-title { font-weight: 600; }
+.mu-dur { font-variant-numeric: tabular-nums; text-align: right; }
+.mu-btn { width: 30px; height: 30px; border-radius: 50%; border: none; display: grid; place-items: center; background: var(--chip); color: var(--text); cursor: pointer; }
+.mu-row:hover .mu-btn, .mu-row.on .mu-btn { background: var(--accent); color: var(--accent-text); }
+.mu-list { min-height: 120px; padding-bottom: 90px; }
+@media (max-width: 760px) {
+  .mu-head, .mu-row { grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 48px; }
+  .mu-album, .mu-date, .mu-head span:nth-child(4), .mu-head span:nth-child(6) { display: none; }
+}
+.mu-playall { display: inline-flex; align-items: center; gap: 8px; }

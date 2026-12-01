@@ -14,30 +14,46 @@ pub struct DirEntry {
     dir: bool,
     size: Option<u64>,
     modified: Option<u64>,
+    /// Fichier ou dossier caché / système.
+    hidden: bool,
+    /// Pour un raccourci (.lnk) : le fichier vers lequel il pointe.
+    target: Option<String>,
 }
 
 fn entry(p: &Path) -> Option<DirEntry> {
     let meta = std::fs::metadata(p).ok()?;
+    let name = p.file_name()?.to_string_lossy().into_owned();
+    let is_lnk = meta.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"));
+    // Un raccourci fait quelques Ko : le lire pour trouver sa cible est rapide.
+    let target = if is_lnk && meta.len() < 1024 * 1024 {
+        std::fs::read(p).ok().and_then(|b| crate::files::lnk_target(&b)).map(|t| t.to_string_lossy().into_owned())
+    } else {
+        None
+    };
     Some(DirEntry {
-        name: p.file_name()?.to_string_lossy().into_owned(),
+        hidden: crate::medialib::hidden_meta(&name, &meta),
+        name,
         path: p.to_string_lossy().into_owned(),
         dir: meta.is_dir(),
         size: meta.is_file().then(|| meta.len()),
         modified: meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()),
+        target,
     })
 }
 
 /// Contenu d'un dossier : dossiers d'abord, puis fichiers, par nom.
+/// Les éléments cachés sont renvoyés seulement avec `hidden`.
 #[tauri::command]
 pub async fn dir_list(path: String, hidden: Option<bool>) -> Result<Vec<DirEntry>, String> {
-    let read = std::fs::read_dir(&path).map_err(|e| format!("Impossible d'ouvrir ce dossier : {e}"))?;
-    let mut out: Vec<DirEntry> = read
-        .flatten()
-        .filter(|e| hidden.unwrap_or(false) || !e.file_name().to_string_lossy().starts_with('.'))
-        .filter_map(|e| entry(&e.path()))
-        .collect();
-    out.sort_by(|a, b| b.dir.cmp(&a.dir).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
-    Ok(out)
+    tauri::async_runtime::spawn_blocking(move || {
+        let read = std::fs::read_dir(&path).map_err(|e| format!("Impossible d'ouvrir ce dossier : {e}"))?;
+        let show_hidden = hidden.unwrap_or(false);
+        let mut out: Vec<DirEntry> = read.flatten().filter_map(|e| entry(&e.path())).filter(|e| show_hidden || !e.hidden).collect();
+        out.sort_by(|a, b| b.dir.cmp(&a.dir).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        Ok(out)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Nom libre dans `dir` : « photo.png » → « photo (2).png » si besoin.

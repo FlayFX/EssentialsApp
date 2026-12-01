@@ -1,0 +1,4 @@
+/* Recherche : champ + tailles sur une ligne. */
+.fs-top { display: flex; align-items: center; gap: 10px; }
+.fs-top .fs-input { flex: 1; min-width: 0; }
+.fs-results.fg-host { outline: none; }
