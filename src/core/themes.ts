@@ -15,7 +15,7 @@ export const BUILTIN_THEMES: ThemeDefinition[] = Object.entries(files)
 
 const CUSTOM_KEY = "themes.custom";
 const CURRENT_KEY = "themes.current";
-const DEFAULT_ID = "sombre";
+const DEFAULT_ID = "bento";
 
 export function customThemes(): ThemeDefinition[] {
   return load<ThemeDefinition[]>(CUSTOM_KEY, []);

@@ -1,0 +1,215 @@
+/*
+ * Direction artistique « Bento » (refonte 2026) — appliquée à toute l'app.
+ * Tuiles pleines de 28 px, gros chiffres, une couleur par widget,
+ * boutons en pilule, Plus Jakarta Sans + DM Mono. Les couleurs de fond,
+ * d'encre et d'accent viennent du thème (10 thèmes Bento).
+ */
+
+:root {
+  --mono: "DM Mono", ui-monospace, "Cascadia Mono", monospace;
+  --brand-violet: #5B5BF6;
+  --tile-shadow: 0 1px 2px rgba(60, 40, 20, 0.05), 0 8px 24px rgba(60, 40, 20, 0.06);
+  --tile-shadow-hover: 0 2px 4px rgba(60, 40, 20, 0.06), 0 14px 34px rgba(60, 40, 20, 0.1);
+  --r-sm: 18px;
+  /* Une couleur par app et par widget. */
+  --c-music: #E0234F; --c-mixer: #FF8A00; --c-clock: #2B2A6B; --c-output: #0B7A70; --c-notes: #FFD84D;
+  --c-files: #2557C7; --c-system: #34A853; --c-claude: #D97757; --c-setups: #5B5BF6; --c-social: #E5397A;
+  --c-vision: #E53935; --c-agenda: #0EA5E9; --c-captures: #8B5CF6; --c-spotify: #1DB954; --c-misc: #64748B;
+}
+:root[data-mode="dark"] {
+  --brand-violet: #7C7CFF;
+  --tile-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+  --tile-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.4), 0 16px 36px rgba(0, 0, 0, 0.4);
+  --c-clock: #3B3A8F;
+}
+
+body { font-family: var(--font); -webkit-font-smoothing: antialiased; letter-spacing: -0.005em; }
+kbd, code, .mono, .search-kind, .sub kbd { font-family: var(--mono); }
+
+/* ---------- Barre du haut : pilule blanche, une pastille de couleur par app ---------- */
+body.nav-float .sidebar {
+  background: var(--bar); color: var(--bar-text); border: 0; border-radius: 28px; height: 56px;
+  padding: 0 8px; box-shadow: var(--tile-shadow); backdrop-filter: none;
+}
+body.nav-float .sidebar nav button,
+body.nav-float .sidebar nav button.active {
+  width: auto; height: 40px; padding: 0 14px 0 8px; border-radius: 20px; gap: 8px;
+  color: var(--bar-text); background: transparent; font: 600 14px var(--font);
+}
+body.nav-float .sidebar nav button .label { display: inline; }
+body.nav-float .sidebar nav button:hover { background: var(--bar-chip); color: var(--bar-text); }
+body.nav-float .sidebar nav button.active, body.nav-float .sidebar nav button.active:hover { background: var(--bar-chip); color: var(--bar-text); font-weight: 800; }
+body.nav-float .sidebar nav button .icon {
+  width: 24px; height: 24px; border-radius: 12px; flex: none; display: grid; place-items: center;
+  background: var(--app-c, var(--text)); color: #fff;
+}
+body.nav-float .sidebar nav button .icon svg, body.nav-float .sidebar nav button .icon .ico { width: 14px; height: 14px; }
+body.nav-float .sidebar nav button .icon .emoji { font-size: 12px; }
+body.nav-float #nav-bottom { border-left: 0; padding-left: 4px; }
+body.nav-float #nav-bottom button, body.nav-float #nav-bottom button.active { width: 40px; padding: 0; justify-content: center; }
+body.nav-float #nav-bottom button .label { display: none; }
+body.nav-float #nav-bottom button .icon { background: var(--bar-chip); color: var(--bar-text); width: 40px; height: 40px; border-radius: 20px; }
+body.nav-float #nav-bottom button .icon svg { width: 18px; height: 18px; }
+body.nav-float #nav-bottom button.active .icon { background: var(--text); color: var(--surface); }
+body.nav-float .nav-search { background: var(--bar-chip); border-radius: 20px; height: 40px; padding: 0 8px 0 14px; }
+body.nav-float .nav-search kbd { background: var(--surface); color: var(--muted); border-radius: 10px; font: 700 11px var(--font); padding: 3px 8px; }
+body.nav-float .brand-dot { width: 40px; height: 40px; border-radius: 20px; background: var(--text); color: var(--surface); }
+body.nav-float .brand-dot .brand-logo { width: 22px; height: 22px; }
+:root[data-mode="dark"] body.nav-float .brand-dot { background: var(--bar-chip); color: var(--text); }
+/* Couleur propre à chaque app de la barre. */
+.sidebar [data-route="home"] { --app-c: var(--text); }
+.sidebar [data-route="desk"] { --app-c: var(--c-misc); }
+.sidebar [data-route="apps"] { --app-c: var(--text); }
+.sidebar [data-route="app:claude"] { --app-c: var(--c-claude); }
+.sidebar [data-route="app:systeme"] { --app-c: var(--c-system); }
+.sidebar [data-route="app:mood-auto"] { --app-c: var(--c-setups); }
+.sidebar [data-route="app:social"] { --app-c: var(--c-social); }
+.sidebar [data-route="app:visionnage"] { --app-c: var(--c-vision); }
+.sidebar [data-route="app:fichiers"] { --app-c: var(--c-files); }
+.sidebar [data-route="app:spotify"] { --app-c: var(--c-spotify); }
+.sidebar [data-route="app:organisation"] { --app-c: var(--c-agenda); }
+.sidebar [data-route="app:captures"] { --app-c: var(--c-captures); }
+:root[data-mode="dark"] .sidebar [data-route="home"] .icon, :root[data-mode="dark"] .sidebar [data-route="apps"] .icon { color: var(--surface); }
+
+/* ---------- Titres et textes ---------- */
+.page-header h1 { font-size: 38px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; }
+.page-header p { font-size: 15px; font-weight: 500; }
+.home-greeting { font-size: 56px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+.hello-date { font-size: 15px; font-weight: 600; }
+h2 { font-weight: 800; letter-spacing: -0.02em; }
+.sub { font-weight: 500; }
+
+/* ---------- Tuiles : widgets, panneaux, cartes ---------- */
+.widget, .panel, .card, .acc-card, .su-card, .hp-card, .cz-tab, .tile-like {
+  border: 0; border-radius: 28px; box-shadow: var(--tile-shadow);
+}
+.widget { background: color-mix(in srgb, var(--surface) var(--module-alpha), transparent); transition: box-shadow 0.2s, transform 0.2s; }
+.board:not(.editing) .widget:hover { box-shadow: var(--tile-shadow-hover); }
+.panel, .card { background: var(--surface); padding: 22px; }
+.panel h2 { font-size: 17px; }
+.card .label { font: 500 11px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.card .value { font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.widget-head { padding: 16px 18px 0; }
+.widget-title { font: 800 14px var(--font); letter-spacing: -0.01em; text-transform: none; color: var(--text); gap: 8px; }
+.widget-title::before { content: ""; width: 10px; height: 10px; border-radius: 5px; background: var(--mod-c, var(--accent)); flex: none; }
+.widget-icon { display: none; }
+.widget-body { padding: 10px 18px 18px; }
+
+/* Couleur de chaque widget. */
+[data-module="spotify-player"], [data-module="spotify-library"] { --mod-c: var(--c-music); }
+[data-module="audio-mixer"] { --mod-c: var(--c-mixer); }
+[data-module="audio-output"] { --mod-c: var(--c-output); }
+[data-module="clock"] { --mod-c: var(--c-clock); }
+[data-module="notes"] { --mod-c: #B88A00; }
+[data-module="explorer"], [data-module="gallery"], [data-module="file-search"], [data-module="videos"], [data-module="music"] { --mod-c: var(--c-files); }
+[data-module="system"], [data-module="taskmgr"], [data-module="speedtest"], [data-module="status"], [data-module="cleaner"], [data-module="startup-power"], [data-module="disk"], [data-module="drivers"] { --mod-c: var(--c-system); }
+[data-module="mood-launcher"], [data-module="moods"] { --mod-c: var(--c-setups); }
+[data-module="claude-web"], [data-module="claude-chat"] { --mod-c: var(--c-claude); }
+[data-module="social-hub"] { --mod-c: var(--c-social); }
+[data-module="visionnage"] { --mod-c: var(--c-vision); }
+[data-module="tasks"], [data-module="calendar"] { --mod-c: var(--c-agenda); }
+
+/* Tuiles pleines de couleur : musique (rouge), heure (indigo), pense-bête (jaune). */
+.grid-stack-item[data-module="spotify-player"] .widget {
+  background: linear-gradient(160deg, var(--player) 0%, color-mix(in srgb, var(--player) 72%, #000) 100%);
+  color: var(--player-text); box-shadow: 0 10px 28px color-mix(in srgb, var(--player) 30%, transparent);
+}
+.grid-stack-item[data-module="spotify-player"] .widget-title { color: var(--player-text); }
+.grid-stack-item[data-module="spotify-player"] .widget-title::before { background: var(--player-text); }
+.grid-stack-item[data-module="spotify-player"] .sp-bg { display: none; }
+.grid-stack-item[data-module="spotify-player"] .sp-play { background: #fff; color: var(--player); }
+.grid-stack-item[data-module="spotify-player"] .sp-btn { border-color: color-mix(in srgb, #fff 30%, transparent); color: #fff; }
+.grid-stack-item[data-module="spotify-player"] .sp-bar { background: color-mix(in srgb, #fff 25%, transparent); }
+.grid-stack-item[data-module="spotify-player"] .sp-bar > div { background: #fff; }
+.grid-stack-item[data-module="clock"] .widget { background: var(--c-clock); color: #fff; }
+.grid-stack-item[data-module="clock"] .widget-title, .grid-stack-item[data-module="clock"] .sub { color: #DCDBFF; }
+.grid-stack-item[data-module="clock"] .widget-title::before { background: #fff; }
+.grid-stack-item[data-module="notes"] .widget { background: var(--note); box-shadow: 0 8px 24px color-mix(in srgb, var(--note) 35%, transparent); border-radius: 28px; }
+
+/* ---------- Boutons, puces, champs ---------- */
+.btn { border-radius: 999px; padding: 11px 22px; font: 800 14px var(--font); background: var(--text); color: var(--surface); border: 0; }
+.btn:hover { filter: none; background: color-mix(in srgb, var(--text) 86%, var(--accent)); }
+.btn.secondary { background: var(--chip); color: var(--text); font-weight: 700; }
+.btn.secondary:hover { background: color-mix(in srgb, var(--chip) 80%, var(--text)); }
+.btn.danger { background: var(--danger); color: #fff; }
+.btn.small { border-radius: 999px; padding: 8px 16px; font-size: 13px; }
+.chip { border-radius: 999px; border: 0; background: var(--chip); color: var(--text); font: 700 13px var(--font); padding: 7px 14px; }
+.chip:hover { background: color-mix(in srgb, var(--chip) 80%, var(--text)); }
+.chip.danger { color: var(--danger); }
+.icon-btn { border-radius: 999px; }
+.input, select.input { border-radius: 999px; border: 2px solid transparent; background: var(--chip); color: var(--text); font: 600 14px var(--font); padding: 10px 16px; }
+textarea.input { border-radius: 20px; }
+.input:focus, .input:focus-visible { outline: none; border-color: var(--text); background: var(--surface); }
+input[type="range"] { accent-color: var(--accent); }
+input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px; }
+.meter { height: 10px; border-radius: 999px; background: var(--chip); }
+.meter > div { border-radius: 999px; background: var(--accent); }
+.meter.mid > div { background: var(--warn); }
+.meter.high > div { background: var(--danger); }
+
+/* ---------- Onglets des apps : pilules ---------- */
+.app-tabs { gap: 6px; padding-top: 14px; }
+.app-tabs button, .app-tabs .tab { border-radius: 999px; font: 700 14px var(--font); padding: 9px 16px; background: transparent; color: var(--muted); border: 0; }
+.app-tabs button:hover { background: var(--chip); color: var(--text); }
+.app-tabs button.active, .app-tabs .tab.active { background: var(--text); color: var(--surface); }
+.app-title, .app-tabs .app-name { font-weight: 800; letter-spacing: -0.02em; }
+
+/* ---------- Personnaliser : onglets et cartes ---------- */
+.cz-tab { box-shadow: none; background: var(--surface); border: 0; height: 42px; font-weight: 700; }
+.cz-tab.on { background: var(--text); color: var(--surface); }
+.aa-card { border-radius: 28px; }
+.aa-pin.on .aa-switch, .acc-badge.ok { --x: 1; }
+.aa-pin.on .aa-switch { background: var(--c-system); }
+
+/* ---------- Fenêtres, menus, recherche ---------- */
+.modal { border-radius: 28px; border: 0; box-shadow: 0 30px 80px rgba(20, 10, 0, 0.25); }
+.ctx-menu { border-radius: 20px; border: 0; box-shadow: 0 18px 50px rgba(20, 10, 0, 0.2); padding: 6px; }
+.ctx-menu button { border-radius: 14px; }
+.toast { border-radius: 999px; font-weight: 700; }
+.palette { border-radius: 28px; border: 0; box-shadow: 0 30px 90px rgba(20, 10, 0, 0.3); }
+.palette-input input { font: 800 22px var(--font); letter-spacing: -0.02em; }
+.search-row { border-radius: 18px; }
+.search-row.sel { background: var(--chip); }
+.search-kind { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* ---------- Accueil ---------- */
+#page.home { background: var(--wallpaper); }
+.board-toolbar { margin-bottom: 18px; }
+.nf-card { border-radius: 22px; }
+
+/* ---------- Divers ---------- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 18%, transparent); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Logo : la tuile violette se soulève à l'ouverture (240 ms, sortie douce). */
+.brand-lift { animation: brand-lift 0.24s ease-out both; animation-delay: 0.35s; }
+@keyframes brand-lift { from { transform: translate(-8px, 8px); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .brand-lift { animation: none; } }
+
+/* Fichiers : lieu choisi bien lisible. */
+.fx-place.on, .fx-place.on:hover { background: var(--text); color: var(--surface); }
+.fx-place.on > .ico { color: var(--surface); }
+
+/* En-tête des apps : pastille de couleur + nom. */
+.app-tabs .app-name { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; margin-right: 8px; }
+.app-badge { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--app-c); color: #fff; flex: none; }
+.app-badge svg { width: 16px; height: 16px; }
+.app-badge .emoji { font-size: 15px; }
+:root { --c-app-claude: var(--c-claude); --c-app-systeme: var(--c-system); --c-app-mood-auto: var(--c-setups); --c-app-social: var(--c-social);
+  --c-app-visionnage: var(--c-vision); --c-app-fichiers: var(--c-files); --c-app-spotify: var(--c-spotify); --c-app-organisation: var(--c-agenda); --c-app-captures: var(--c-captures); }
+
+/* Personnaliser : galerie des thèmes. */
+.th-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.th-card { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 22px; border: 2px solid transparent; background: var(--chip); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.th-card.on { border-color: var(--text); }
+.th-card .sub { font-size: 12px; }
+.th-prev { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; aspect-ratio: 16 / 10; margin-bottom: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+.th-bar { height: 14px; border-radius: 7px; display: flex; align-items: center; gap: 4px; padding: 0 5px; }
+.th-bar i { width: 6px; height: 6px; border-radius: 3px; }
+.th-tiles { flex: 1; display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 5px; }
+.th-tiles i { border-radius: 8px; }
+.th-tiles i:first-child { grid-row: span 2; }
+.customize > .th-panel { grid-column: 1 / -1; }
+/* Boutons secondaires posés sur le fond de page (pas dans une tuile) : fond blanc pour ressortir. */
+.page-header .btn.secondary, .board-toolbar .btn.secondary, .board-actions .btn.secondary, .cz-tabs + * > .btn.secondary { background: var(--surface); box-shadow: var(--tile-shadow); }

@@ -8,7 +8,13 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
-import "@fontsource-variable/sora";
+import "@fontsource/plus-jakarta-sans/500.css";
+import "@fontsource/plus-jakarta-sans/600.css";
+import "@fontsource/plus-jakarta-sans/700.css";
+import "@fontsource/plus-jakarta-sans/800.css";
+import "@fontsource/dm-mono/400.css";
+import "@fontsource/dm-mono/500.css";
+import "./bento.css";
 import "@fontsource/jetbrains-mono/500.css";
 import logo from "./assets/logo.svg?raw";
 import { HOME_DEFAULTS } from "./core/defaults";

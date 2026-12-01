@@ -2,6 +2,15 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.12.0] - 2026-12-01
+
+### Modifié
+- Nouvelle direction artistique « Bento » sur toute l'app : tuiles de 28 px, une couleur par app et par widget, boutons en pilule, Plus Jakarta Sans et DM Mono, barre blanche avec pastilles de couleur.
+- Nouveau logo « Module » (quatre tuiles, une qui se lève) : barre, icônes de l'app, favicon. Charte du logo et fichiers dans docs/brand/module/.
+
+### Ajouté
+- 10 thèmes de couleur Bento : Papier, Lavande, Menthe, Pêche, Ciel (clairs) et Nuit, Graphite, Océan, Forêt, Cerise (sombres), dans Personnaliser › Apparence.
+
 ## [0.11.0] - 2026-12-01
 
 ### Ajouté

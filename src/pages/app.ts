@@ -4,6 +4,7 @@
  * uniquement sur l'Accueil et le Bureau.
  */
 
+import { icon } from "../core/icons";
 import {
   addModuleToApp, appModuleIds, createContext, getApp, getModule, installedModules, navigate, removeModuleFromApp,
 } from "../core/registry";
@@ -24,8 +25,8 @@ export function renderApp(page: HTMLElement, appId: string, tab?: string): Clean
   page.classList.add("app-page");
   page.innerHTML = `
     <div class="app-tabs">
-      <span class="app-name">${esc(app.icon)} ${esc(app.name)}</span>
-      ${withFull.map((m) => `<button class="tab ${active === m.id ? "active" : ""}" data-tab="${m.id}">${esc(m.icon)} ${esc(m.name)}</button>`).join("")}
+      <span class="app-name"><span class="app-badge" style="--app-c:var(--c-app-${esc(app.id)}, var(--text))">${icon(app.id, 16, esc(app.icon))}</span>${esc(app.name)}</span>
+      ${withFull.map((m) => `<button class="tab ${active === m.id ? "active" : ""}" data-tab="${m.id}">${esc(m.name)}</button>`).join("")}
       <span class="grow"></span>
       <button class="icon-btn" id="manage" title="Modules de l'app">⚙</button>
     </div>

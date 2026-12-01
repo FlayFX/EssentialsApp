@@ -9,6 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { getModule, installApp, installModule, installedApps, navigate, uninstallApp } from "../core/registry";
 import { HOME_PRESETS } from "../core/defaults";
+import { allThemes, currentTheme, setCurrentTheme } from "../core/themes";
 import { load, save } from "../core/storage";
 import { getDesks } from "./desks";
 import { renderSettings } from "./settings";
@@ -72,6 +73,9 @@ const PRESETS: { name: string; desc: string; apply: (s: UiSettings) => void }[] 
   { name: "Verre", desc: "Modules transparents et flous", apply: (s) => Object.assign(s.modules, { opacity: 0.45, blur: 18, border: true, shadow: true }) },
 ];
 
+/** Ordre des thèmes Bento : les clairs puis les sombres (thèmes perso à la fin). */
+const THEME_ORDER = ["bento", "lavande", "menthe", "peche", "ciel", "bento-nuit", "graphite", "ocean", "foret", "cerise"];
+
 const TABS: [string, string][] = [["barre", "Barre et apps"], ["accueil", "Page d'accueil"], ["apparence", "Apparence"], ["comptes", "Comptes"], ["systeme", "Système et raccourcis"]];
 
 export function renderCustomize(page: HTMLElement, initialTab?: string): Cleanup {
@@ -95,7 +99,16 @@ export function renderCustomize(page: HTMLElement, initialTab?: string): Cleanup
          <button class="btn secondary" id="import">Importer</button>
          <button class="btn secondary" id="reset">Tout réinitialiser</button>`) +
       `<div class="cz-tabs" role="tablist">${TABS.map(([t, l]) => `<button role="tab" class="cz-tab ${t === tab ? "on" : ""}" aria-selected="${t === tab}" data-cz="${t}">${l}</button>`).join("")}</div>` +
-      `<section class="panel" data-tab="apparence"><h2>Styles rapides</h2><div class="preset-grid">${PRESETS
+      `<section class="panel th-panel" data-tab="apparence"><h2>Thème de couleur</h2>
+        <p class="sub">Dix ambiances pour la direction Bento : cinq claires, cinq sombres.</p>
+        <div class="th-grid">${[...allThemes()].sort((a, b) => ((THEME_ORDER.indexOf(a.id) + 99) % 99) - ((THEME_ORDER.indexOf(b.id) + 99) % 99)).map((t) => `<button class="th-card ${t.id === currentTheme().id ? "on" : ""}" data-theme="${esc(t.id)}" aria-pressed="${t.id === currentTheme().id}">
+          <span class="th-prev" style="background:${t.colors.bg}">
+            <span class="th-bar" style="background:${t.colors.bar ?? t.colors.surface}"><i style="background:${t.colors.accent}"></i><i style="background:${t.colors.text}"></i></span>
+            <span class="th-tiles"><i style="background:${t.colors.surface}"></i><i style="background:${t.colors.player ?? t.colors.accent}"></i><i style="background:${t.colors.note ?? t.colors.surface}"></i></span>
+          </span>
+          <b>${esc(t.name)}</b><span class="sub">${t.mode === "dark" ? "Sombre" : "Clair"}</span></button>`).join("")}</div>
+      </section>
+      <section class="panel" data-tab="apparence"><h2>Styles rapides</h2><div class="preset-grid">${PRESETS
         .map((p, i) => `<button class="preset" data-preset="${i}"><b>${p.name}</b><span class="sub">${p.desc}</span></button>`).join("")}</div></section>
         <section class="panel nav-apps-panel" data-tab="barre">
           <div class="nav-apps-head">
@@ -299,6 +312,12 @@ export function renderCustomize(page: HTMLElement, initialTab?: string): Cleanup
         order.splice(to, 0, moved);
         s.nav.order = order;
         commit(true);
+      };
+    });
+    page.querySelectorAll<HTMLElement>("[data-theme]").forEach((b) => {
+      b.onclick = () => {
+        setCurrentTheme(b.dataset.theme!);
+        draw();
       };
     });
     page.querySelector<HTMLElement>("#edit-home")?.addEventListener("click", () => navigate("home:edit"));

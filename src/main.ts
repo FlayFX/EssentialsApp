@@ -14,7 +14,13 @@ import { icon } from "./core/icons";
 import { attachSearch, openSearch } from "./shared/search";
 import { bindAppShortcuts } from "./core/shortcuts";
 import { startAutoUpdate } from "./shared/updater";
-import "@fontsource-variable/sora";
+import "@fontsource/plus-jakarta-sans/500.css";
+import "@fontsource/plus-jakarta-sans/600.css";
+import "@fontsource/plus-jakarta-sans/700.css";
+import "@fontsource/plus-jakarta-sans/800.css";
+import "@fontsource/dm-mono/400.css";
+import "@fontsource/dm-mono/500.css";
+import "./bento.css";
 import "@fontsource/jetbrains-mono/500.css";
 import { renderApp } from "./pages/app";
 import { renderBoard, type WidgetItem } from "./pages/board";
@@ -156,6 +162,24 @@ if (!load<boolean>("migrations.visionnage", false)) {
     });
   }
   save("migrations.visionnage", true);
+}
+
+/** Refonte Bento : nouveau thème par défaut, anciennes surcharges (accent, police, arrondi) retirées. */
+if (!load<boolean>("migrations.bento", false)) {
+  const BENTO = ["bento", "lavande", "menthe", "peche", "ciel", "bento-nuit", "graphite", "ocean", "foret", "cerise"];
+  const cur = load<string>("themes.current", "bento");
+  if (!BENTO.includes(cur) && !cur.startsWith("custom")) save("themes.current", cur === "clair" ? "bento" : cur === "sombre" ? "bento-nuit" : "bento");
+  updateSettings((x) => {
+    x.accent = "";
+    x.font = "";
+    x.radius = null;
+    x.nav.position = "float";
+    x.nav.style = "full";
+    x.modules.opacity = Math.max(x.modules.opacity, 1);
+    x.modules.border = false;
+  });
+  save("migrations.bento", true);
+  applyTheme(currentTheme());
 }
 
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
