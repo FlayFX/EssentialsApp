@@ -30,6 +30,7 @@ const PATHS: Record<string, string> = {
   montage: "M4 5h16v14H4zM4 9h16M4 15h16M8 5v4M12 5v4M16 5v4M8 15v4M12 15v4M16 15v4",
   downloader: "M12 4v11M7 10l5 5 5-5M5 20h14",
   recorder: "M3 6h13v12H3zM16 10l5-3v10l-5-3",
+  visionnage: "M3 5h18v12H3zM8 21h8M10 8.5l5 3-5 3z",
   "mood-auto": "M13 2L4 14h7l-1 8 9-12h-7z",
   pc: "M3 5h18v11H3zM8 20h8M12 16v4",
   documents: "M6 3h9l4 4v14H6zM14 3v5h5",

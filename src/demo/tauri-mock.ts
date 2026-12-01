@@ -4,6 +4,8 @@
  * Les fonctions qui demandent vraiment le PC renvoient un message clair.
  */
 
+import { visionnageMock } from "./visionnage-mock";
+
 const DESKTOP_ONLY = "Disponible dans l'app Windows / macOS / Linux (pas dans la démo web).";
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -152,6 +154,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   ],
   mood_windows: () => [{ process: "Discord.exe", title: "Discord" }, { process: "Spotify.exe", title: "Spotify Premium" }, { process: "msedge.exe", title: "Tracker" }],
   power_plans: () => [{ guid: "381b4222-f694-41f0-9685-ff5bb260df2e", name: "Utilisation normale", active: true }, { guid: "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", name: "Performances élevées", active: false }],
+  visionnage_fetch: (a) => visionnageMock(String(a.url)),
   "plugin:dialog|open": () => null,
   "plugin:dialog|save": () => null,
   "plugin:event|listen": () => Math.floor(Math.random() * 1e6),
@@ -185,7 +188,7 @@ let cb = 1;
 try {
   if (!localStorage.getItem("essentials.demo.seeded")) {
     localStorage.setItem("essentials.demo.seeded", "1");
-    localStorage.setItem("essentials.apps.installed", JSON.stringify(["systeme", "fichiers", "organisation", "claude", "captures", "spotify", "social"]));
+    localStorage.setItem("essentials.apps.installed", JSON.stringify(["systeme", "fichiers", "organisation", "claude", "captures", "spotify", "social", "visionnage"]));
     localStorage.setItem("essentials.data.tasks", JSON.stringify([
       { id: "t1", text: "Tester l'app sur Windows", done: false, date: new Date().toISOString().slice(0, 10) },
       { id: "t2", text: "Choisir la licence (MIT ou GPL)", done: false },

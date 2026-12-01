@@ -21,6 +21,7 @@ mod quicksearch;
 mod screenshot;
 mod system;
 mod tools;
+mod visionnage;
 mod web;
 
 use tauri_plugin_global_shortcut::ShortcutState;
@@ -278,6 +279,7 @@ pub fn run() {
             web::web_close,
             web::web_url,
             web::web_back,
+            visionnage::visionnage_fetch,
         ])
         // Fermer la fenêtre principale quitte vraiment l'app (fenêtres cachées comprises),
         // sauf si l'Accueil est posé sur le Bureau Windows : il reste en place.
