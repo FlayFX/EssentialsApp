@@ -2,6 +2,27 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.11.0] - 2026-12-01
+
+### Ajouté
+- Maintenance PC (anciennement Performance) : gestionnaire de tâches, test de débit, état des services façon Downdetector (35 services), nettoyeur, pilotes et démarrage refaits, carte du disque façon WinDirStat.
+- Visionnage : catalogue façon Netflix (films du mois, dernières sorties, Top 10, genres), Netflix / Disney+ / Prime Video et autres dans l'app, tes sites, YouTube.
+- Social : navigateur à onglets façon Chrome pour WhatsApp, Instagram, TikTok, Discord, Messenger, X, Telegram… avec pastilles de messages non lus.
+- Fichiers : filtres partout, fichiers techniques cachés, vues Photos, Vidéos et Musique (avec lecteur), favoris.
+- Claude dans l'app avec ton compte et tout ton historique ; « claude question » dans la recherche l'ouvre.
+- Personnaliser › Comptes : tous les comptes utilisés, connectés ou non.
+- Setups : action « De la musique », raccourci sur le Bureau, page refaite.
+- Accueil : 5 dispositions toutes prêtes, modification depuis Personnaliser.
+
+### Modifié
+- Lecteur de musique sans connexion (commandes média de Windows) ; lecture lance Spotify s'il est fermé.
+- Barre épurée : Claude, Toutes les apps, Maintenance PC, Setups, Social, Visionnage.
+- Moniteur : températures retirées.
+
+### Corrigé
+- Boutons qui ne répondaient plus : les commandes du cœur ne tournent plus sur le fil de la fenêtre.
+- L'app se ferme vraiment quand on ferme la fenêtre ; journal des plantages dans %APPDATA%\EssentialsApp\crash.log.
+
 ## [0.10.0] - 2026-12-01
 
 ### Ajouté
