@@ -92,6 +92,7 @@ impl Index {
     }
 }
 
+#[derive(Clone)]
 pub struct FinderState {
     index: Arc<RwLock<Index>>,
     building: Arc<AtomicBool>,
@@ -239,8 +240,14 @@ pub fn finder_status(state: tauri::State<'_, FinderState>) -> FinderStatus {
 /// Recherche : tous les mots doivent être dans le nom.
 /// `ext:pdf` filtre l'extension, `dossier:` / `fichier:` le type,
 /// un mot avec `\` ou `/` est cherché dans le chemin complet.
+/// Lancée hors du fil de l'interface : chercher dans un gros index prend du temps.
 #[tauri::command]
-pub fn finder_search(state: tauri::State<'_, FinderState>, query: String, limit: Option<usize>) -> FinderResult {
+pub async fn finder_search(state: tauri::State<'_, FinderState>, query: String, limit: Option<usize>) -> Result<FinderResult, String> {
+    let st: FinderState = (*state).clone();
+    tauri::async_runtime::spawn_blocking(move || search(&st, query, limit)).await.map_err(|e| e.to_string())
+}
+
+fn search(state: &FinderState, query: String, limit: Option<usize>) -> FinderResult {
     let started = Instant::now();
     let limit = limit.unwrap_or(50).min(1000);
     let idx = state.index.read().unwrap();
@@ -357,7 +364,7 @@ pub fn finder_reindex(state: tauri::State<'_, FinderState>) {
 
 /// Montre un fichier dans l'explorateur (sélectionné quand c'est possible).
 #[tauri::command]
-pub fn reveal_path(path: String) -> Result<(), String> {
+pub async fn reveal_path(path: String) -> Result<(), String> {
     let p = Path::new(&path);
     if !p.exists() {
         return Err("Ce fichier n'existe plus.".into());

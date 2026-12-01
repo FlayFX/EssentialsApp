@@ -137,7 +137,7 @@ pub async fn phone_status() -> PhoneStatus {
 
 /// Ouvre la fenêtre scrcpy : l'écran du téléphone, contrôlable à la souris et au clavier.
 #[tauri::command]
-pub fn phone_mirror(id: String, turn_screen_off: bool) -> Result<(), String> {
+pub async fn phone_mirror(id: String, turn_screen_off: bool) -> Result<(), String> {
     if !valid_id(&id) {
         return Err("Appareil invalide".into());
     }

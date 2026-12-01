@@ -24,7 +24,7 @@ pub struct HwState(Mutex<Option<Hw>>);
 
 struct Hw {
     gpus: Option<Gpus>,
-    nets: Networks,
+    nets: Option<Networks>,
     comps: Option<Components>,
     last: Instant,
     /// nvidia-smi absent : on ne réessaie pas à chaque relevé.
@@ -213,7 +213,7 @@ pub async fn system_details(sys: State<'_, SysState>, hw: State<'_, HwState>) ->
     let first = guard.is_none();
     let h = guard.get_or_insert_with(|| Hw {
         gpus: Gpus::new_with_refreshed_list().ok(),
-        nets: Networks::new_with_refreshed_list().unwrap_or_else(|_| Networks::new().expect("réseau")),
+        nets: Networks::new_with_refreshed_list().ok(),
         comps: Components::new_with_refreshed_list().ok(),
         last: Instant::now(),
         no_nvidia_smi: false,
@@ -222,10 +222,10 @@ pub async fn system_details(sys: State<'_, SysState>, hw: State<'_, HwState>) ->
     // Réseau : octets échangés depuis le dernier relevé.
     let secs = h.last.elapsed().as_secs_f64().max(0.2);
     h.last = Instant::now();
-    if !first {
-        h.nets.refresh(true);
+    if let (false, Some(n)) = (first, h.nets.as_mut()) {
+        n.refresh(true);
     }
-    let (rx, tx) = h.nets.values().fold((0u64, 0u64), |(r, t), n| (r + n.received(), t + n.transmitted()));
+    let (rx, tx) = h.nets.iter().flat_map(|n| n.values()).fold((0u64, 0u64), |(r, t), n| (r + n.received(), t + n.transmitted()));
     let (net_rx, net_tx) = if first { (0.0, 0.0) } else { (rx as f64 / secs, tx as f64 / secs) };
 
     // Cartes graphiques.

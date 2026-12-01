@@ -122,7 +122,7 @@ pub async fn drivers_backup(dest: String) -> Result<(), String> {
 // ---------- Démarrage ----------
 
 #[tauri::command]
-pub fn startup_list() -> Result<Vec<StartupItem>, String> {
+pub async fn startup_list() -> Result<Vec<StartupItem>, String> {
     #[cfg(windows)]
     {
         let mut out = Vec::new();
@@ -191,7 +191,7 @@ fn is_guid(s: &str) -> bool {
 }
 
 #[tauri::command]
-pub fn power_plans() -> Result<Vec<PowerPlan>, String> {
+pub async fn power_plans() -> Result<Vec<PowerPlan>, String> {
     #[cfg(windows)]
     {
         let o = silent("powercfg")
@@ -218,7 +218,11 @@ pub fn power_plans() -> Result<Vec<PowerPlan>, String> {
 }
 
 #[tauri::command]
-pub fn power_set(guid: String) -> Result<(), String> {
+pub async fn power_set(guid: String) -> Result<(), String> {
+    power_set_sync(guid)
+}
+
+pub fn power_set_sync(guid: String) -> Result<(), String> {
     #[cfg(windows)]
     {
         if !is_guid(&guid) {
@@ -243,7 +247,7 @@ pub fn power_set(guid: String) -> Result<(), String> {
 
 /// Ouvre une page des Paramètres Windows (liste fermée).
 #[tauri::command]
-pub fn open_windows_settings(page: String) -> Result<(), String> {
+pub async fn open_windows_settings(page: String) -> Result<(), String> {
     const PAGES: &[&str] = &[
         "windowsupdate",
         "windowsupdate-optionalupdates",

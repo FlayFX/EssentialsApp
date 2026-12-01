@@ -32,7 +32,7 @@ fn modified_secs(meta: &fs::Metadata) -> u64 {
 }
 
 #[tauri::command]
-pub fn user_folders() -> Vec<FolderInfo> {
+pub async fn user_folders() -> Vec<FolderInfo> {
     let list: [(&str, &str, Option<PathBuf>); 7] = [
         ("home", "Dossier personnel", dirs::home_dir()),
         ("desktop", "Bureau", dirs::desktop_dir()),
@@ -161,7 +161,7 @@ fn recent_paths() -> Vec<PathBuf> {
 }
 
 #[tauri::command]
-pub fn recent_files(limit: Option<usize>) -> Vec<FileEntry> {
+pub async fn recent_files(limit: Option<usize>) -> Vec<FileEntry> {
     let mut out: Vec<FileEntry> = recent_paths()
         .into_iter()
         .filter_map(|p| {
@@ -237,7 +237,7 @@ pub async fn list_images(dir: String, limit: Option<usize>) -> Result<Vec<FileEn
 /// Lecture / écriture d'un fichier texte choisi par l'utilisateur dans une
 /// boîte de dialogue (import / export de thèmes et de dispositions).
 #[tauri::command]
-pub fn read_text_file(path: String) -> Result<String, String> {
+pub async fn read_text_file(path: String) -> Result<String, String> {
     let meta = fs::metadata(&path).map_err(|e| e.to_string())?;
     if meta.len() > 5 * 1024 * 1024 {
         return Err("Fichier trop volumineux".into());
@@ -246,14 +246,14 @@ pub fn read_text_file(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn write_text_file(path: String, contents: String) -> Result<(), String> {
+pub async fn write_text_file(path: String, contents: String) -> Result<(), String> {
     fs::write(&path, contents).map_err(|e| e.to_string())
 }
 
 /// Copie une image choisie par l'utilisateur dans le dossier de l'app pour
 /// l'utiliser comme fond d'écran (affichable quel que soit son emplacement).
 #[tauri::command]
-pub fn wallpaper_import(app: tauri::AppHandle, path: String) -> Result<String, String> {
+pub async fn wallpaper_import(app: tauri::AppHandle, path: String) -> Result<String, String> {
     use tauri::Manager;
     let src = PathBuf::from(&path);
     if !src.is_file() || !is_image(&src) {
@@ -282,7 +282,7 @@ pub fn wallpaper_import(app: tauri::AppHandle, path: String) -> Result<String, S
 
 /// Lit une image choisie par l'utilisateur (éditeur photo) sous forme de data URL.
 #[tauri::command]
-pub fn image_read(path: String) -> Result<String, String> {
+pub async fn image_read(path: String) -> Result<String, String> {
     use base64::Engine;
     let p = PathBuf::from(&path);
     if !is_image(&p) {
@@ -314,7 +314,7 @@ pub fn image_read(path: String) -> Result<String, String> {
 
 /// Enregistre une image (data URL) à l'emplacement choisi dans la boîte « Enregistrer sous ».
 #[tauri::command]
-pub fn image_save(path: String, data_url: String) -> Result<(), String> {
+pub async fn image_save(path: String, data_url: String) -> Result<(), String> {
     use base64::Engine;
     let p = PathBuf::from(&path);
     if !matches!(

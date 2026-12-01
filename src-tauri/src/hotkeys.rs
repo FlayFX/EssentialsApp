@@ -78,7 +78,7 @@ pub fn action_for(app: &AppHandle, shortcut: &Shortcut) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn hotkey_set(app: AppHandle, action: String, accelerator: String) -> Result<String, String> {
+pub async fn hotkey_set(app: AppHandle, action: String, accelerator: String) -> Result<String, String> {
     set(&app, &action, &accelerator)
 }
 
@@ -97,13 +97,13 @@ pub fn hotkey_get_all(state: State<'_, HotkeyState>) -> HashMap<String, String> 
 
 /// Raccourcis par défaut de chaque action (pour le bouton « Par défaut »).
 #[tauri::command]
-pub fn hotkey_defaults() -> HashMap<String, String> {
+pub async fn hotkey_defaults() -> HashMap<String, String> {
     ACTIONS.iter().map(|a| (a.to_string(), defaults(a).first().copied().unwrap_or("").to_string())).collect()
 }
 
 /// Retire le raccourci d'une action (ex. un mood supprimé).
 #[tauri::command]
-pub fn hotkey_clear(app: AppHandle, action: String) {
+pub async fn hotkey_clear(app: AppHandle, action: String) {
     let state = app.state::<HotkeyState>();
     if let Ok(mut map) = state.0.lock() {
         if let Some(s) = map.remove(&action) {

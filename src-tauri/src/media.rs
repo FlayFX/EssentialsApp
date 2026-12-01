@@ -106,7 +106,7 @@ pub struct ToolsStatus {
 }
 
 #[tauri::command]
-pub fn tools_status() -> ToolsStatus {
+pub async fn tools_status() -> ToolsStatus {
     let s = |n: &str| find_tool(n).map(|p| p.to_string_lossy().into_owned());
     ToolsStatus {
         ffmpeg: s("ffmpeg"),
@@ -117,7 +117,7 @@ pub fn tools_status() -> ToolsStatus {
 
 /// Lance l'installation d'un outil (Windows : WinGet, dans une console visible).
 #[tauri::command]
-pub fn tool_install(name: String) -> Result<(), String> {
+pub async fn tool_install(name: String) -> Result<(), String> {
     let id = match name.as_str() {
         "ffmpeg" => "Gyan.FFmpeg",
         "yt-dlp" => "yt-dlp.yt-dlp",
@@ -183,7 +183,7 @@ fn sub_dir(kind: &str) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-pub fn media_dir(kind: String) -> Result<String, String> {
+pub async fn media_dir(kind: String) -> Result<String, String> {
     Ok(sub_dir(&kind)?.to_string_lossy().into_owned())
 }
 
@@ -1107,7 +1107,7 @@ pub struct MediaFile {
 
 /// Vidéos d'un dossier de l'app (enregistrements, clips, téléchargements, montages).
 #[tauri::command]
-pub fn media_list(kind: String) -> Result<Vec<MediaFile>, String> {
+pub async fn media_list(kind: String) -> Result<Vec<MediaFile>, String> {
     let dir = sub_dir(&kind)?;
     let mut out: Vec<MediaFile> = fs::read_dir(dir)
         .map_err(|e| e.to_string())?

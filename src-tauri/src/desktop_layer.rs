@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 const LABEL: &str = "desktop-layer";
 
 #[tauri::command]
-pub fn desktop_layer_show(app: AppHandle) -> Result<(), String> {
+pub async fn desktop_layer_show(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(LABEL) {
         w.show().map_err(|e| e.to_string())?;
         return w.set_always_on_bottom(true).map_err(|e| e.to_string());
@@ -39,7 +39,7 @@ pub fn desktop_layer_show(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn desktop_layer_hide(app: AppHandle) -> Result<(), String> {
+pub async fn desktop_layer_hide(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(LABEL) {
         w.close().map_err(|e| e.to_string())?;
     }
@@ -47,7 +47,7 @@ pub fn desktop_layer_hide(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn desktop_layer_visible(app: AppHandle) -> bool {
+pub async fn desktop_layer_visible(app: AppHandle) -> bool {
     app.get_webview_window(LABEL).is_some_and(|w| w.is_visible().unwrap_or(false))
 }
 
@@ -60,7 +60,7 @@ pub struct Cursor {
 /// Position de la souris dans la fenêtre du Bureau (pixels CSS), même quand
 /// la fenêtre laisse passer les clics et ne reçoit donc pas les mouvements.
 #[tauri::command]
-pub fn desktop_layer_cursor(app: AppHandle) -> Option<Cursor> {
+pub async fn desktop_layer_cursor(app: AppHandle) -> Option<Cursor> {
     let w = app.get_webview_window(LABEL)?;
     let c = app.cursor_position().ok()?;
     let o = w.inner_position().ok()?;
@@ -70,7 +70,7 @@ pub fn desktop_layer_cursor(app: AppHandle) -> Option<Cursor> {
 
 /// La souris est-elle sur un module (clics pour l'app) ou sur du vide (clics pour le Bureau) ?
 #[tauri::command]
-pub fn desktop_layer_passthrough(app: AppHandle, through: bool) -> Result<(), String> {
+pub async fn desktop_layer_passthrough(app: AppHandle, through: bool) -> Result<(), String> {
     match app.get_webview_window(LABEL) {
         Some(w) => w.set_ignore_cursor_events(through).map_err(|e| e.to_string()),
         None => Ok(()),
@@ -79,7 +79,7 @@ pub fn desktop_layer_passthrough(app: AppHandle, through: bool) -> Result<(), St
 
 /// Met la couche au premier plan le temps d'écrire (Échap ou clic ailleurs : retour au fond).
 #[tauri::command]
-pub fn desktop_layer_front(app: AppHandle, front: bool) -> Result<(), String> {
+pub async fn desktop_layer_front(app: AppHandle, front: bool) -> Result<(), String> {
     let Some(w) = app.get_webview_window(LABEL) else { return Ok(()) };
     w.set_always_on_bottom(!front).map_err(|e| e.to_string())?;
     if front {

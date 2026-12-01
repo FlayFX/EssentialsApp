@@ -127,12 +127,12 @@ fn capture(app: &AppHandle, window_id: Option<u32>) -> Result<Shot, String> {
 }
 
 #[tauri::command]
-pub fn screenshot_dir() -> Result<String, String> {
+pub async fn screenshot_dir() -> Result<String, String> {
     Ok(shots_dir()?.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
-pub fn screenshot_windows() -> Vec<WindowInfo> {
+pub async fn screenshot_windows() -> Vec<WindowInfo> {
     Window::all()
         .unwrap_or_default()
         .into_iter()
@@ -279,7 +279,7 @@ pub fn capture_pending_image(state: State<'_, CaptureState>) -> Option<String> {
 
 /// Ferme la fenêtre de sélection et ramène l'app si demandé.
 #[tauri::command]
-pub fn capture_overlay_close(app: AppHandle, show_app: bool) {
+pub async fn capture_overlay_close(app: AppHandle, show_app: bool) {
     if let Some(w) = app.get_webview_window(OVERLAY) {
         let _ = w.close();
     }
@@ -304,7 +304,7 @@ fn decode_data_url(data_url: &str) -> Result<Vec<u8>, String> {
 
 /// Enregistre une image (data URL PNG) dans le dossier des captures.
 #[tauri::command]
-pub fn screenshot_save_data(app: AppHandle, data_url: String) -> Result<String, String> {
+pub async fn screenshot_save_data(app: AppHandle, data_url: String) -> Result<String, String> {
     let path = new_path("")?;
     fs::write(&path, decode_data_url(&data_url)?).map_err(|e| e.to_string())?;
     let _ = app.emit("screenshots-changed", ());
@@ -313,7 +313,7 @@ pub fn screenshot_save_data(app: AppHandle, data_url: String) -> Result<String, 
 
 /// Copie une image (data URL PNG) dans le presse-papiers sans l'enregistrer.
 #[tauri::command]
-pub fn screenshot_copy_data(data_url: String) -> Result<(), String> {
+pub async fn screenshot_copy_data(data_url: String) -> Result<(), String> {
     let img = xcap::image::load_from_memory(&decode_data_url(&data_url)?)
         .map_err(|e| e.to_string())?
         .to_rgba8();
@@ -373,7 +373,7 @@ pub async fn screenshot_upload(data_url: String, expiry: String) -> Result<Strin
 // ---------- Raccourci (géré par hotkeys.rs, gardés pour compatibilité) ----------
 
 #[tauri::command]
-pub fn screenshot_set_hotkey(app: AppHandle, accelerator: String) -> Result<String, String> {
+pub async fn screenshot_set_hotkey(app: AppHandle, accelerator: String) -> Result<String, String> {
     crate::hotkeys::set(&app, "screenshot", &accelerator)
 }
 
@@ -383,7 +383,7 @@ pub fn screenshot_get_hotkey(state: State<'_, crate::hotkeys::HotkeyState>) -> O
 }
 /// Enregistre une image retouchée (data URL PNG) comme nouvelle capture.
 #[tauri::command]
-pub fn screenshot_save_edit(data_url: String) -> Result<String, String> {
+pub async fn screenshot_save_edit(data_url: String) -> Result<String, String> {
     let b64 = data_url
         .strip_prefix("data:image/png;base64,")
         .ok_or("Format d'image inattendu")?;
@@ -397,7 +397,7 @@ pub fn screenshot_save_edit(data_url: String) -> Result<String, String> {
 
 /// Copie une capture dans le presse-papiers (pour la coller dans Discord, un mail…).
 #[tauri::command]
-pub fn screenshot_copy(path: String) -> Result<(), String> {
+pub async fn screenshot_copy(path: String) -> Result<(), String> {
     let p = inside(&path)?;
     let img = xcap::image::open(p).map_err(|e| e.to_string())?.to_rgba8();
     let (w, h) = img.dimensions();
@@ -413,13 +413,13 @@ pub fn screenshot_copy(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn screenshot_delete(path: String) -> Result<(), String> {
+pub async fn screenshot_delete(path: String) -> Result<(), String> {
     fs::remove_file(inside(&path)?).map_err(|e| e.to_string())
 }
 
 /// Lit une capture sous forme de data URL (pour l'éditeur).
 #[tauri::command]
-pub fn screenshot_read(path: String) -> Result<String, String> {
+pub async fn screenshot_read(path: String) -> Result<String, String> {
     let bytes = fs::read(inside(&path)?).map_err(|e| e.to_string())?;
     Ok(format!(
         "data:image/png;base64,{}",

@@ -13,7 +13,7 @@ use std::time::UNIX_EPOCH;
 /// Lance la commande d'un projet dans son dossier, dans un nouveau terminal
 /// quand c'est possible pour que l'utilisateur voie ce qui se passe.
 #[tauri::command]
-pub fn project_run(path: String, command: String, title: Option<String>) -> Result<(), String> {
+pub async fn project_run(path: String, command: String, title: Option<String>) -> Result<(), String> {
     let dir = Path::new(&path);
     if !dir.is_dir() {
         return Err(format!("Dossier introuvable : {path}"));
@@ -61,7 +61,7 @@ pub fn project_run(path: String, command: String, title: Option<String>) -> Resu
 
 /// Ouvre le dossier dans VS Code (ou l'éditeur `code` disponible).
 #[tauri::command]
-pub fn project_open_editor(path: String) -> Result<(), String> {
+pub async fn project_open_editor(path: String) -> Result<(), String> {
     #[cfg(windows)]
     let r = Command::new("cmd").args(["/C", "code", &path]).spawn();
     #[cfg(not(windows))]
@@ -209,7 +209,7 @@ pub struct ClaudeStatus {
 }
 
 #[tauri::command]
-pub fn claude_status() -> ClaudeStatus {
+pub async fn claude_status() -> ClaudeStatus {
     let dir = claude_projects_dir();
     let projects = dir
         .as_ref()

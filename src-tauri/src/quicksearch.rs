@@ -96,7 +96,7 @@ fn show(app: &AppHandle) {
 
 /// Cache la fenêtre de recherche du Bureau.
 #[tauri::command]
-pub fn quicksearch_hide(app: AppHandle) {
+pub async fn quicksearch_hide(app: AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.hide();
     }
@@ -104,8 +104,8 @@ pub fn quicksearch_hide(app: AppHandle) {
 
 /// Depuis la recherche du Bureau : ouvre l'app sur la bonne page.
 #[tauri::command]
-pub fn quicksearch_navigate(app: AppHandle, route: String) {
-    quicksearch_hide(app.clone());
+pub async fn quicksearch_navigate(app: AppHandle, route: String) {
+    quicksearch_hide(app.clone()).await;
     if let Some(w) = app.get_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -116,6 +116,6 @@ pub fn quicksearch_navigate(app: AppHandle, route: String) {
 
 /// Jeu en plein écran au premier plan ? (pour l'interface)
 #[tauri::command]
-pub fn is_fullscreen_app() -> bool {
+pub async fn is_fullscreen_app() -> bool {
     foreground_fullscreen()
 }

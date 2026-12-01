@@ -141,7 +141,7 @@ fn launcher_script(dir: &std::path::Path) -> String {
 /// Lanceur de l'app (mode code source) : sur le Bureau, ou au démarrage de Windows.
 /// `place` = « desktop » ou « startup » ; `enable` = créer ou retirer.
 #[tauri::command]
-pub fn dev_launcher(place: String, enable: bool) -> Result<String, String> {
+pub async fn dev_launcher(place: String, enable: bool) -> Result<String, String> {
     #[cfg(windows)]
     {
         let dir = repo().ok_or("Cette copie de l'app n'a pas été lancée depuis le code source (git).")?;
@@ -167,7 +167,7 @@ pub fn dev_launcher(place: String, enable: bool) -> Result<String, String> {
 
 /// Le lanceur de démarrage (mode code source) est-il en place ?
 #[tauri::command]
-pub fn dev_launcher_status() -> bool {
+pub async fn dev_launcher_status() -> bool {
     #[cfg(windows)]
     {
         dirs::data_dir()

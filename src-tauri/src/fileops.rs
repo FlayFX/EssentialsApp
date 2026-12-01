@@ -29,7 +29,7 @@ fn entry(p: &Path) -> Option<DirEntry> {
 
 /// Contenu d'un dossier : dossiers d'abord, puis fichiers, par nom.
 #[tauri::command]
-pub fn dir_list(path: String, hidden: Option<bool>) -> Result<Vec<DirEntry>, String> {
+pub async fn dir_list(path: String, hidden: Option<bool>) -> Result<Vec<DirEntry>, String> {
     let read = std::fs::read_dir(&path).map_err(|e| format!("Impossible d'ouvrir ce dossier : {e}"))?;
     let mut out: Vec<DirEntry> = read
         .flatten()
@@ -111,7 +111,7 @@ pub async fn files_trash(paths: Vec<String>) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn file_rename(path: String, name: String) -> Result<String, String> {
+pub async fn file_rename(path: String, name: String) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() || name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) {
         return Err("Ce nom contient des caractères interdits (/ \\ : * ? \" < > |).".into());
@@ -126,7 +126,7 @@ pub fn file_rename(path: String, name: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn folder_create(dir: String, name: Option<String>) -> Result<String, String> {
+pub async fn folder_create(dir: String, name: Option<String>) -> Result<String, String> {
     let target = free_name(Path::new(&dir), name.as_deref().unwrap_or("Nouveau dossier"));
     std::fs::create_dir(&target).map_err(|e| e.to_string())?;
     Ok(target.to_string_lossy().into_owned())
@@ -207,7 +207,7 @@ pub async fn archive_extract(path: String) -> Result<String, String> {
 
 /// Fenêtre « Propriétés » de Windows pour un fichier.
 #[tauri::command]
-pub fn file_properties(path: String) -> Result<(), String> {
+pub async fn file_properties(path: String) -> Result<(), String> {
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_INVOKEIDLIST, SHELLEXECUTEINFOW};
@@ -235,7 +235,7 @@ pub fn file_properties(path: String) -> Result<(), String> {
 /// Met des fichiers dans le presse-papiers de Windows (collables dans
 /// l'Explorateur). `cut` : ils seront déplacés au lieu d'être copiés.
 #[tauri::command]
-pub fn clipboard_set_files(paths: Vec<String>, cut: bool) -> Result<(), String> {
+pub async fn clipboard_set_files(paths: Vec<String>, cut: bool) -> Result<(), String> {
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::Foundation::POINT;
@@ -291,7 +291,7 @@ pub struct ClipFiles {
 
 /// Fichiers copiés dans l'Explorateur (pour « Coller » dans l'app).
 #[tauri::command]
-pub fn clipboard_get_files() -> ClipFiles {
+pub async fn clipboard_get_files() -> ClipFiles {
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard, RegisterClipboardFormatW};

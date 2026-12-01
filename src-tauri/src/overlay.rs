@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 const LABEL: &str = "overlay";
 
 #[tauri::command]
-pub fn overlay_show(app: AppHandle) -> Result<(), String> {
+pub async fn overlay_show(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(LABEL) {
         return w.show().map_err(|e| e.to_string());
     }
@@ -39,7 +39,7 @@ pub fn overlay_show(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn overlay_hide(app: AppHandle) -> Result<(), String> {
+pub async fn overlay_hide(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(LABEL) {
         w.close().map_err(|e| e.to_string())?;
     }

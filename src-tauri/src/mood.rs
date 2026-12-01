@@ -26,7 +26,7 @@ pub struct MonitorInfo {
 
 /// Écrans branchés, dans l'ordre du système (positions en pixels réels).
 #[tauri::command]
-pub fn mood_monitors(app: AppHandle) -> Vec<MonitorInfo> {
+pub async fn mood_monitors(app: AppHandle) -> Vec<MonitorInfo> {
     let primary = app.primary_monitor().ok().flatten().map(|m| *m.position());
     app.available_monitors()
         .unwrap_or_default()
@@ -461,7 +461,7 @@ pub struct OpenWindow {
 
 /// Fenêtres ouvertes : aide à trouver le nom de processus d'une app.
 #[tauri::command]
-pub fn mood_windows() -> Vec<OpenWindow> {
+pub async fn mood_windows() -> Vec<OpenWindow> {
     #[cfg(windows)]
     {
         let mut v: Vec<OpenWindow> = win::windows()
@@ -582,7 +582,7 @@ pub async fn mood_run(app: AppHandle, run: String, steps: Vec<Step>) -> Result<(
                     Ok(String::new())
                 }
                 Step::Power { guid } => {
-                    crate::optimize::power_set(guid.clone()).map(|_| "Plan activé".into())
+                    crate::optimize::power_set_sync(guid.clone()).map(|_| "Plan activé".into())
                 }
                 Step::Page { route } => {
                     let _ = app.emit("mood-page", route.clone());

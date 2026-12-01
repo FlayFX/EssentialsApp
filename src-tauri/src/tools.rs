@@ -62,7 +62,7 @@ const TOOLS: &[(&str, &str, &str, &[&str])] = &[
 ];
 
 #[tauri::command]
-pub fn list_system_tools() -> Vec<SystemTool> {
+pub async fn list_system_tools() -> Vec<SystemTool> {
     TOOLS
         .iter()
         .map(|(id, label, _, _)| SystemTool { id, label })
@@ -70,7 +70,7 @@ pub fn list_system_tools() -> Vec<SystemTool> {
 }
 
 #[tauri::command]
-pub fn open_system_tool(id: String) -> Result<(), String> {
+pub async fn open_system_tool(id: String) -> Result<(), String> {
     let (_, label, program, args) = TOOLS
         .iter()
         .find(|(tid, ..)| *tid == id)
@@ -84,13 +84,13 @@ pub fn open_system_tool(id: String) -> Result<(), String> {
 
 /// Lance une application ou un fichier choisi par l'utilisateur dans le lanceur.
 #[tauri::command]
-pub fn launch_path(path: String) -> Result<(), String> {
+pub async fn launch_path(path: String) -> Result<(), String> {
     tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())
 }
 
 /// Ouvre « Ce PC » (Windows), la racine du disque ailleurs.
 #[tauri::command]
-pub fn open_this_pc() -> Result<(), String> {
+pub async fn open_this_pc() -> Result<(), String> {
     #[cfg(windows)]
     {
         std::process::Command::new("explorer.exe")
@@ -107,7 +107,7 @@ pub fn open_this_pc() -> Result<(), String> {
 
 /// Lance l'app Spotify installée sur le PC (version classique ou Microsoft Store).
 #[tauri::command]
-pub fn spotify_launch() -> Result<(), String> {
+pub async fn spotify_launch() -> Result<(), String> {
     #[cfg(windows)]
     {
         if let Some(appdata) = std::env::var_os("APPDATA") {
@@ -138,7 +138,7 @@ pub fn spotify_launch() -> Result<(), String> {
 
 /// Ouvre une adresse web dans le navigateur par défaut (http/https uniquement).
 #[tauri::command]
-pub fn open_url(url: String) -> Result<(), String> {
+pub async fn open_url(url: String) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("Seules les adresses http(s) peuvent être ouvertes.".into());
     }

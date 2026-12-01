@@ -138,7 +138,7 @@ pub fn web_open(
 }
 
 #[tauri::command]
-pub fn web_bounds(
+pub async fn web_bounds(
     app: AppHandle,
     id: String,
     x: f64,
@@ -162,7 +162,7 @@ pub fn web_bounds(
 }
 
 #[tauri::command]
-pub fn web_reload(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
+pub async fn web_reload(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
     for id in ids {
         if let Some(wv) = app.get_webview(&label(&id)) {
             wv.reload().map_err(|e| e.to_string())?;
@@ -172,7 +172,7 @@ pub fn web_reload(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn web_zoom(app: AppHandle, id: String, zoom: f64) -> Result<(), String> {
+pub async fn web_zoom(app: AppHandle, id: String, zoom: f64) -> Result<(), String> {
     match app.get_webview(&label(&id)) {
         Some(wv) => wv
             .set_zoom(zoom.clamp(0.25, 3.0))
@@ -184,7 +184,7 @@ pub fn web_zoom(app: AppHandle, id: String, zoom: f64) -> Result<(), String> {
 /// Affiche ou masque des vues (masquées quand on quitte la page ou qu'une
 /// fenêtre modale doit passer au-dessus).
 #[tauri::command]
-pub fn web_visible(app: AppHandle, ids: Vec<String>, visible: bool) -> Result<(), String> {
+pub async fn web_visible(app: AppHandle, ids: Vec<String>, visible: bool) -> Result<(), String> {
     for id in ids {
         if let Some(wv) = app.get_webview(&label(&id)) {
             if visible {
@@ -198,7 +198,7 @@ pub fn web_visible(app: AppHandle, ids: Vec<String>, visible: bool) -> Result<()
 }
 
 #[tauri::command]
-pub fn web_close(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
+pub async fn web_close(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
     for id in ids {
         if let Some(wv) = app.get_webview(&label(&id)) {
             wv.close().map_err(|e| e.to_string())?;
@@ -209,7 +209,7 @@ pub fn web_close(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
 
 /// Adresse actuellement affichée par une vue.
 #[tauri::command]
-pub fn web_url(app: AppHandle, id: String) -> Option<String> {
+pub async fn web_url(app: AppHandle, id: String) -> Option<String> {
     app.get_webview(&label(&id))
         .and_then(|wv| wv.url().ok())
         .map(|u| u.to_string())
@@ -217,7 +217,7 @@ pub fn web_url(app: AppHandle, id: String) -> Option<String> {
 
 /// Page précédente.
 #[tauri::command]
-pub fn web_back(app: AppHandle, id: String) -> Result<(), String> {
+pub async fn web_back(app: AppHandle, id: String) -> Result<(), String> {
     match app.get_webview(&label(&id)) {
         Some(wv) => wv.eval("history.back()").map_err(|e| e.to_string()),
         None => Ok(()),

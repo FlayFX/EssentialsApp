@@ -91,6 +91,19 @@ fn set_glass(app: tauri::AppHandle, effect: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Plantage du cœur : on garde une trace lisible (Personnaliser > Système > Journal).
+    std::panic::set_hook(Box::new(|info| {
+        let line = format!("[{}] {info}\n", chrono_now());
+        eprintln!("{line}");
+        if let Some(dir) = dirs::data_dir() {
+            let dir = dir.join("EssentialsApp");
+            let _ = std::fs::create_dir_all(&dir);
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("crash.log")) {
+                let _ = f.write_all(line.as_bytes());
+            }
+        }
+    }));
     tauri::Builder::default()
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -242,6 +255,7 @@ pub fn run() {
             desktop_layer::desktop_layer_passthrough,
             desktop_layer::desktop_layer_front,
             set_glass,
+            crash_log,
             open_main,
             hwmon::system_details,
             quicksearch::quicksearch_hide,
@@ -265,6 +279,35 @@ pub fn run() {
             web::web_url,
             web::web_back,
         ])
+        // Fermer la fenêtre principale quitte vraiment l'app (fenêtres cachées comprises),
+        // sauf si l'Accueil est posé sur le Bureau Windows : il reste en place.
+        .on_window_event(|window, event| {
+            use tauri::Manager;
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                if window.label() == "main" {
+                    let app = window.app_handle();
+                    let layer = app.get_webview_window("desktop-layer").is_some_and(|w| w.is_visible().unwrap_or(false));
+                    if !layer {
+                        app.exit(0);
+                    }
+                }
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// Date et heure (UTC) pour le journal des plantages.
+fn chrono_now() -> String {
+    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let (d, t) = (s / 86400, s % 86400);
+    format!("jour {d} {:02}:{:02}:{:02} UTC", t / 3600, t % 3600 / 60, t % 60)
+}
+
+/// Journal des plantages (vide s'il n'y en a pas eu).
+#[tauri::command]
+async fn crash_log() -> String {
+    dirs::data_dir()
+        .and_then(|d| std::fs::read_to_string(d.join("EssentialsApp").join("crash.log")).ok())
+        .unwrap_or_default()
 }

@@ -245,7 +245,7 @@ pub fn toggle_popup(app: &AppHandle) {
 }
 
 #[tauri::command]
-pub fn clipboard_popup_hide(app: AppHandle) {
+pub async fn clipboard_popup_hide(app: AppHandle) {
     if let Some(w) = app.get_webview_window(POPUP) {
         let _ = w.close();
     }
