@@ -1,5 +1,8 @@
 //! Optimisation Windows : pilotes, programmes au démarrage, plans
 //! d'alimentation. Sur macOS / Linux ces commandes renvoient une erreur claire.
+//!
+//! Les fonctions d'aide (PowerShell caché, PowerShell administrateur…) sont
+//! partagées avec `cleaner`, `drivers` et `startup`.
 
 use serde::Serialize;
 #[cfg(windows)]
@@ -11,14 +14,12 @@ pub struct Driver {
     version: String,
     date: String,
     manufacturer: String,
+    /// Éditeur du pilote (« Microsoft » = pilote fourni avec Windows).
+    provider: String,
     class: String,
-}
-
-#[derive(Serialize)]
-pub struct StartupItem {
-    name: String,
-    command: String,
-    location: String,
+    device_id: String,
+    /// Code d'erreur du Gestionnaire de périphériques (0 = fonctionne).
+    error_code: i64,
 }
 
 #[derive(Serialize)]
@@ -29,11 +30,11 @@ pub struct PowerPlan {
 }
 
 #[cfg(not(windows))]
-const WINDOWS_ONLY: &str = "Disponible uniquement sur Windows.";
+pub(crate) const WINDOWS_ONLY: &str = "Disponible uniquement sur Windows.";
 
 /// Lance une commande sans ouvrir de fenêtre de console.
 #[cfg(windows)]
-fn silent(program: &str) -> Command {
+pub(crate) fn silent(program: &str) -> Command {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let mut c = Command::new(program);
@@ -42,15 +43,95 @@ fn silent(program: &str) -> Command {
 }
 
 #[cfg(windows)]
-fn powershell(script: &str) -> Result<String, String> {
+pub(crate) fn powershell(script: &str) -> Result<String, String> {
     let out = silent("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
         .output()
         .map_err(|e| e.to_string())?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Lance `script` dans un PowerShell administrateur (Windows affiche sa
+/// demande d'autorisation) et attend la fin. Le script est passé encodé
+/// (-EncodedCommand) : aucun souci de guillemets.
+#[cfg(windows)]
+pub(crate) fn powershell_elevated(script: &str) -> Result<(), String> {
+    use base64::Engine;
+    let utf16: Vec<u8> = script.encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
+    let enc = base64::engine::general_purpose::STANDARD.encode(utf16);
+    let outer = format!(
+        "$ErrorActionPreference='Stop'; \
+         $p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden \
+         -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','{enc}'; \
+         exit $p.ExitCode"
+    );
+    let out = silent("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &outer])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let err = String::from_utf8_lossy(&out.stderr).to_lowercase();
+    if err.contains("annul") || err.contains("cancel") {
+        Err("Autorisation refusée : Windows n'a rien changé.".into())
+    } else {
+        Err("L'opération administrateur n'a pas abouti.".into())
+    }
+}
+
+/// L'app tourne-t-elle déjà en administrateur ?
+#[cfg(windows)]
+pub(crate) fn is_elevated() -> bool {
+    unsafe { windows_sys::Win32::UI::Shell::IsUserAnAdmin() != 0 }
+}
+
+/// Fichier temporaire où un script administrateur écrit son résultat.
+#[cfg(windows)]
+pub(crate) fn temp_result_file(tag: &str) -> std::path::PathBuf {
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!("essentials-{tag}-{}-{ts}.txt", std::process::id()))
+}
+
+/// Lit (puis supprime) un fichier résultat écrit par PowerShell (UTF-8, BOM possible).
+#[cfg(windows)]
+pub(crate) fn read_result_file(path: &std::path::Path) -> Option<String> {
+    let bytes = std::fs::read(path).ok()?;
+    let _ = std::fs::remove_file(path);
+    let s = String::from_utf8_lossy(&bytes).trim_start_matches('\u{feff}').trim().to_string();
+    (!s.is_empty()).then_some(s)
+}
+
+/// Littéral PowerShell entre apostrophes.
+#[cfg(windows)]
+pub(crate) fn ps_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "''"))
+}
+
+/// Tableau JSON (ou objet seul) renvoyé par ConvertTo-Json -> liste.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn json_list(text: &str) -> Result<Vec<serde_json::Value>, String> {
+    let t = text.trim();
+    if t.is_empty() {
+        return Ok(Vec::new());
+    }
+    let v: serde_json::Value = serde_json::from_str(t).map_err(|e| e.to_string())?;
+    Ok(match v {
+        serde_json::Value::Array(a) => a,
+        serde_json::Value::Null => Vec::new(),
+        other => vec![other],
+    })
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn jstr(x: &serde_json::Value, k: &str) -> String {
+    x.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string()
 }
 
 // ---------- Pilotes ----------
@@ -60,28 +141,36 @@ pub async fn drivers_list() -> Result<Vec<Driver>, String> {
     #[cfg(windows)]
     {
         tauri::async_runtime::spawn_blocking(|| {
+            // Pilotes signés + périphériques en erreur (dont ceux sans pilote, code 28).
             let json = powershell(
                 "[Console]::OutputEncoding=[Text.Encoding]::UTF8; \
-                 Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceName } | \
-                 Select-Object @{n='name';e={$_.DeviceName}}, @{n='version';e={[string]$_.DriverVersion}}, \
-                 @{n='date';e={ if ($_.DriverDate) { $_.DriverDate.ToString('yyyy-MM-dd') } else { '' } }}, \
-                 @{n='manufacturer';e={[string]$_.Manufacturer}}, @{n='class';e={[string]$_.DeviceClass}} | \
-                 ConvertTo-Json -Compress",
+                 $err=@{}; Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 } | \
+                   ForEach-Object { $err[[string]$_.PNPDeviceID]=$_ }; \
+                 $seen=@{}; \
+                 $o=@(Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceName } | ForEach-Object { \
+                   $id=[string]$_.DeviceID; $seen[$id]=1; $e=$err[$id]; \
+                   [pscustomobject]@{ name=[string]$_.DeviceName; version=[string]$_.DriverVersion; \
+                     date=$(if ($_.DriverDate) { $_.DriverDate.ToString('yyyy-MM-dd') } else { '' }); \
+                     manufacturer=[string]$_.Manufacturer; provider=[string]$_.DriverProviderName; \
+                     class=[string]$_.DeviceClass; device_id=$id; \
+                     error_code=$(if ($e) { [int]$e.ConfigManagerErrorCode } else { 0 }) } }); \
+                 $o += @($err.Values | Where-Object { -not $seen[[string]$_.PNPDeviceID] } | ForEach-Object { \
+                   [pscustomobject]@{ name=[string]$_.Name; version=''; date=''; manufacturer=[string]$_.Manufacturer; \
+                     provider=''; class=[string]$_.PNPClass; device_id=[string]$_.PNPDeviceID; \
+                     error_code=[int]$_.ConfigManagerErrorCode } }); \
+                 ConvertTo-Json -InputObject $o -Compress",
             )?;
-            let v: serde_json::Value = serde_json::from_str(json.trim()).map_err(|e| e.to_string())?;
-            let items = match v {
-                serde_json::Value::Array(a) => a,
-                other => vec![other],
-            };
-            let s = |x: &serde_json::Value, k: &str| x.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let mut list: Vec<Driver> = items
+            let mut list: Vec<Driver> = json_list(&json)?
                 .iter()
                 .map(|x| Driver {
-                    name: s(x, "name"),
-                    version: s(x, "version"),
-                    date: s(x, "date"),
-                    manufacturer: s(x, "manufacturer"),
-                    class: s(x, "class"),
+                    name: Some(jstr(x, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| "Périphérique inconnu".into()),
+                    version: jstr(x, "version"),
+                    date: jstr(x, "date"),
+                    manufacturer: jstr(x, "manufacturer"),
+                    provider: jstr(x, "provider"),
+                    class: jstr(x, "class"),
+                    device_id: jstr(x, "device_id"),
+                    error_code: x.get("error_code").and_then(|v| v.as_i64()).unwrap_or(0),
                 })
                 .collect();
             list.sort_by(|a, b| a.class.cmp(&b.class).then(a.name.cmp(&b.name)));
@@ -119,68 +208,13 @@ pub async fn drivers_backup(dest: String) -> Result<(), String> {
     }
 }
 
-// ---------- Démarrage ----------
+// ---------- Démarrage (voir startup.rs) ----------
 
 #[tauri::command]
-pub async fn startup_list() -> Result<Vec<StartupItem>, String> {
-    #[cfg(windows)]
-    {
-        let mut out = Vec::new();
-        for (hive, label) in [
-            (
-                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                "Utilisateur (registre)",
-            ),
-            (
-                r"HKLM\Software\Microsoft\Windows\CurrentVersion\Run",
-                "Tous les utilisateurs (registre)",
-            ),
-        ] {
-            let Ok(o) = silent("reg").args(["query", hive]).output() else {
-                continue;
-            };
-            for line in String::from_utf8_lossy(&o.stdout).lines() {
-                let line = line.trim();
-                if let Some(idx) = line.find("REG_") {
-                    let name = line[..idx].trim().to_string();
-                    let rest = &line[idx..];
-                    let command = rest
-                        .split_once(char::is_whitespace)
-                        .map(|(_, v)| v.trim().to_string())
-                        .unwrap_or_default();
-                    if !name.is_empty() {
-                        out.push(StartupItem {
-                            name,
-                            command,
-                            location: label.into(),
-                        });
-                    }
-                }
-            }
-        }
-        if let Some(dir) =
-            dirs::data_dir().map(|d| d.join(r"Microsoft\Windows\Start Menu\Programs\Startup"))
-        {
-            if let Ok(entries) = std::fs::read_dir(&dir) {
-                for e in entries.flatten() {
-                    let p = e.path();
-                    if p.extension().is_some_and(|x| x != "ini") {
-                        out.push(StartupItem {
-                            name: p
-                                .file_stem()
-                                .map(|s| s.to_string_lossy().into_owned())
-                                .unwrap_or_default(),
-                            command: p.to_string_lossy().into_owned(),
-                            location: "Dossier Démarrage".into(),
-                        });
-                    }
-                }
-            }
-        }
-        Ok(out)
-    }
-    #[cfg(not(windows))]
-    Err(WINDOWS_ONLY.into())
+pub async fn startup_list() -> Result<Vec<crate::startup::StartupItem>, String> {
+    tauri::async_runtime::spawn_blocking(crate::startup::list)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 // ---------- Alimentation ----------
@@ -194,24 +228,25 @@ fn is_guid(s: &str) -> bool {
 pub async fn power_plans() -> Result<Vec<PowerPlan>, String> {
     #[cfg(windows)]
     {
-        let o = silent("powercfg")
-            .arg("/list")
-            .output()
-            .map_err(|e| e.to_string())?;
-        // Lignes du type « … GUID : 381b4222-…  (Utilisation normale) * » (texte traduit selon la langue).
-        let text = String::from_utf8_lossy(&o.stdout).into_owned();
-        Ok(text
-            .lines()
-            .filter_map(|l| {
-                let guid = l.split_whitespace().find(|w| is_guid(w))?.to_string();
-                let name = l.split_once('(')?.1.rsplit_once(')')?.0.to_string();
-                Some(PowerPlan {
-                    guid,
-                    name,
-                    active: l.trim_end().ends_with('*'),
+        tauri::async_runtime::spawn_blocking(|| {
+            let o = silent("powercfg").arg("/list").output().map_err(|e| e.to_string())?;
+            // Lignes du type « … GUID : 381b4222-…  (Utilisation normale) * » (texte traduit selon la langue).
+            let text = String::from_utf8_lossy(&o.stdout).into_owned();
+            Ok(text
+                .lines()
+                .filter_map(|l| {
+                    let guid = l.split_whitespace().find(|w| is_guid(w))?.to_string();
+                    let name = l.split_once('(')?.1.rsplit_once(')')?.0.to_string();
+                    Some(PowerPlan {
+                        guid,
+                        name,
+                        active: l.trim_end().ends_with('*'),
+                    })
                 })
-            })
-            .collect())
+                .collect())
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
     #[cfg(not(windows))]
     Err(WINDOWS_ONLY.into())
@@ -219,7 +254,9 @@ pub async fn power_plans() -> Result<Vec<PowerPlan>, String> {
 
 #[tauri::command]
 pub async fn power_set(guid: String) -> Result<(), String> {
-    power_set_sync(guid)
+    tauri::async_runtime::spawn_blocking(move || power_set_sync(guid))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 pub fn power_set_sync(guid: String) -> Result<(), String> {

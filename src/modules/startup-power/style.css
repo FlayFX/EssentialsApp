@@ -1,0 +1,67 @@
+/* Démarrage & énergie */
+.sp-summary { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
+.sp-summary h2 { margin: 0 0 4px; }
+.sp-summary p { margin: 0; }
+.sp-count {
+  width: 64px; height: 64px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg)); color: var(--accent);
+  border: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.sp-count b { font-size: 26px; }
+
+.sp-item { display: flex; align-items: center; gap: 14px; padding: 10px 6px; border-top: 1px solid var(--border); transition: opacity 0.15s; }
+.sp-item.off .sp-ico, .sp-item.off .sp-text, .sp-item.off .sp-impact { opacity: 0.5; }
+.sp-text strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-text .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-ico {
+  width: 40px; height: 40px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--r-sm); background: var(--bg); border: 1px solid var(--border); font-weight: 700; font-size: 16px; color: var(--muted);
+}
+.sp-ico.has-img { background: transparent; border-color: transparent; }
+.sp-ico img { width: 36px; height: 36px; object-fit: contain; }
+.sp-ico.sm { width: 22px; height: 22px; font-size: 11px; }
+.sp-ico.sm img { width: 20px; height: 20px; }
+
+.sp-impact { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 99px; white-space: nowrap; min-width: 58px; text-align: center; }
+.sp-impact.high { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.sp-impact.medium { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.sp-impact.low { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.sp-impact.unknown { color: var(--muted); background: var(--border); }
+
+.sp-switch { position: relative; width: 44px; height: 24px; flex: none; cursor: pointer; }
+.sp-switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.sp-switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--border); transition: background 0.15s; pointer-events: none; }
+.sp-switch span::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; transition: transform 0.15s; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.sp-switch input:checked + span { background: var(--accent); }
+.sp-switch input:checked + span::after { transform: translateX(20px); }
+.sp-switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sp-switch input:disabled + span { opacity: 0.6; }
+
+.sp-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--border); }
+
+.sp-plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.sp-plan {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left;
+  padding: 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg);
+  color: var(--text); font: inherit; cursor: pointer; transition: border-color 0.15s, transform 0.15s;
+}
+.sp-plan:hover { border-color: var(--accent); transform: translateY(-1px); }
+.sp-plan.active { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+.sp-plan-ico { font-size: 26px; line-height: 1; }
+.sp-plan-name { font-weight: 600; }
+.sp-plan-text { color: var(--muted); font-size: 12px; }
+.sp-plan-on { position: absolute; top: 10px; right: 12px; font-size: 11px; font-weight: 600; color: var(--accent); }
+.sp-plans.compact { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin-top: 10px; }
+.sp-plans.compact .sp-plan { padding: 8px; gap: 2px; font-size: 12px; }
+.sp-plans.compact .sp-plan-ico { font-size: 18px; }
+.sp-plans.compact .sp-plan-on { top: 6px; right: 8px; font-size: 10px; }
+
+.sp-widget { display: flex; flex-direction: column; gap: 2px; height: 100%; }
+.sp-wlist { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12px; }
+.sp-wrow { display: flex; align-items: center; gap: 8px; }
+.sp-wrow .sp-impact { min-width: 0; padding: 1px 6px; font-size: 10px; }
+.sp-whead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.sp-wname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
