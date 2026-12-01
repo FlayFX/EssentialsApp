@@ -4,6 +4,8 @@ mod clipboard;
 mod desktop_layer;
 mod devupdate;
 mod disk;
+mod drivers;
+mod exeicon;
 mod fileops;
 mod files;
 mod finder;
@@ -19,6 +21,7 @@ mod phone;
 mod projects;
 mod quicksearch;
 mod screenshot;
+mod startup;
 mod system;
 mod tools;
 mod web;
@@ -199,6 +202,12 @@ pub fn run() {
             optimize::power_plans,
             optimize::power_set,
             optimize::open_windows_settings,
+            exeicon::exe_icon,
+            startup::startup_set,
+            drivers::drivers_check_updates,
+            drivers::drivers_install_updates,
+            drivers::drivers_restore_point,
+            drivers::drivers_open_vendor,
             phone::phone_status,
             phone::phone_mirror,
             phone::phone_connect,

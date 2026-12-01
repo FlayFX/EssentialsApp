@@ -39,6 +39,82 @@ let clip = [
   { id: 1, text: "npm run tauri dev", at: Date.now() - 3_600_000, pinned: false },
 ];
 
+// ---- Nettoyeur / Pilotes / Démarrage (démo)
+const MB = 1024 ** 2;
+const cleaned = new Set<string>();
+const top = (dir: string, names: string[], size: number) =>
+  names.map((n, i) => ({ name: n, path: `${dir}\\${n}`, bytes: size / (i + 1.6), days: 3 + i * 11 }));
+const junk = (id: string, label: string, description: string, group: string, emoji: string, bytes: number, files: number, extra: Record<string, unknown> = {}) => ({
+  id, label, description, group, emoji, app_icon: null as string | null, exists: true, files, bytes,
+  admin: false, opt_in: false, running: null as string | null, note: null as string | null,
+  top: top(`C:\\Users\\Demo\\AppData\\Local\\${label.split(" ")[0]}`, ["data_3", "f_00a1b2", "index", "data_1", "f_00c4d9"], bytes / 4), ...extra,
+});
+const JUNK = [
+  junk("user_temp", "Fichiers temporaires", "Fichiers laissés par les programmes et les installations", "windows", "🗂️", 2.4 * GB, 1843, { app_icon: "C:\\Windows\\explorer.exe" }),
+  junk("windows_temp", "Temporaires de Windows", "Dossier Windows\\Temp", "windows", "🪟", 612 * MB, 312, { admin: true, app_icon: "C:\\Windows\\explorer.exe" }),
+  junk("thumbnails", "Miniatures des images", "Aperçus des photos et vidéos, Windows les recrée au besoin", "windows", "🖼️", 184 * MB, 9),
+  junk("windows_update", "Cache de Windows Update", "Mises à jour déjà installées, téléchargées en double", "windows", "🔄", 3.1 * GB, 77, { admin: true }),
+  junk("crash_dumps", "Rapports de plantage", "Fichiers créés quand un programme plante", "windows", "💥", 0, 0, { top: [] }),
+  junk("logs", "Journaux de Windows", "Fichiers de suivi (.log) de plus d'une semaine", "windows", "📜", 96 * MB, 140, { admin: true }),
+  junk("recycle_bin", "Corbeille", "Fichiers que tu as déjà supprimés", "windows", "🗑️", 1.3 * GB, 58, { top: [] }),
+  junk("chrome", "Google Chrome", "Cache des pages web (tes mots de passe et ton historique restent)", "browsers", "🟡", 1.2 * GB, 8211, { app_icon: "chrome.exe", running: "Chrome" }),
+  junk("edge", "Microsoft Edge", "Cache des pages web (tes mots de passe et ton historique restent)", "browsers", "🔵", 420 * MB, 3120, { app_icon: "msedge.exe" }),
+  junk("firefox", "Mozilla Firefox", "Cache des pages web (tes mots de passe et ton historique restent)", "browsers", "🦊", 268 * MB, 1904, { app_icon: "firefox.exe" }),
+  junk("discord", "Discord", "Images et vidéos déjà vues dans les salons", "apps", "💬", 730 * MB, 4410, { app_icon: "discord.exe" }),
+  junk("spotify", "Spotify", "Musiques gardées en cache (elles se rechargent en streaming)", "apps", "🎵", 2.2 * GB, 610, { app_icon: "spotify.exe" }),
+  junk("steam", "Steam", "Cache web et shaders des jeux (recréés au besoin)", "apps", "🎮", 1.6 * GB, 2380, { app_icon: "steam.exe", note: "Le premier lancement d'un jeu peut être un peu plus long." }),
+  junk("shaders", "Shaders de la carte graphique", "Cache DirectX / NVIDIA / AMD, recréé par les jeux", "apps", "🖥️", 540 * MB, 1203),
+  junk("old_downloads", "Anciens téléchargements", "Fichiers du dossier Téléchargements pas modifiés depuis plus de 90 jours", "optional", "📥", 4.7 * GB, 36,
+    { opt_in: true, note: "Ils vont dans la corbeille : tu peux encore les récupérer.", top: [{ name: "Win11_24H2_French_x64.iso", path: "C:\\Users\\Demo\\Downloads\\Win11_24H2_French_x64.iso", bytes: 5.4 * GB, days: 212 }, { name: "setup_jeu.exe", path: "C:\\Users\\Demo\\Downloads\\setup_jeu.exe", bytes: 380 * MB, days: 140 }] }),
+];
+
+const ICON_COLORS: [RegExp, string, string][] = [
+  [/chrome/i, "#fbbc04", "C"], [/edge/i, "#0c8fd6", "e"], [/firefox/i, "#ff7139", "F"], [/discord/i, "#5865f2", "D"],
+  [/spotify/i, "#1db954", "S"], [/steam/i, "#1b2838", "S"], [/explorer/i, "#f5b400", "▤"], [/onedrive/i, "#0364b8", "☁"],
+  [/teams/i, "#5b5fc7", "T"], [/nvidia/i, "#76b900", "N"], [/realtek/i, "#2a6ebb", "R"], [/security/i, "#0078d4", "⛨"], [/epic/i, "#2a2a2a", "E"],
+];
+function demoIcon(path: string): string | null {
+  const m = ICON_COLORS.find(([re]) => re.test(path));
+  if (!m) return null;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect x="2" y="2" width="44" height="44" rx="11" fill="${m[1]}"/><text x="24" y="33" font-family="Segoe UI,Arial" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">${m[2]}</text></svg>`;
+  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+}
+
+const drv = (name: string, cls: string, manufacturer: string, version: string, date: string, extra: Record<string, unknown> = {}) =>
+  ({ name, class: cls, manufacturer, version, date, provider: manufacturer, device_id: `PCI\\${name.replace(/\W+/g, "_")}`, error_code: 0, ...extra });
+const DRIVERS = [
+  drv("NVIDIA GeForce RTX 4070", "Display", "NVIDIA", "32.0.15.6614", "2025-10-28"),
+  drv("Realtek High Definition Audio", "MEDIA", "Realtek", "6.0.9549.1", "2023-06-12"),
+  drv("NVIDIA High Definition Audio", "MEDIA", "NVIDIA", "1.4.2.6", "2025-01-09"),
+  drv("Realtek PCIe 2.5GbE Family Controller", "Net", "Realtek", "10.61.1004.2022", "2022-10-04"),
+  drv("Intel(R) Wi-Fi 6E AX211 160MHz", "Net", "Intel Corporation", "23.60.0.10", "2025-03-14"),
+  drv("Intel(R) Wireless Bluetooth(R)", "Bluetooth", "Intel Corporation", "22.250.0.2", "2023-09-01"),
+  drv("AMD SMBus", "System", "Advanced Micro Devices, Inc", "5.12.0.38", "2021-02-08"),
+  drv("AMD GPIO Controller", "System", "Advanced Micro Devices, Inc", "2.2.0.130", "2024-05-21"),
+  drv("Port racine USB 3.0", "USB", "(Contrôleur USB standard)", "10.0.22621.1", "2006-06-21", { provider: "Microsoft" }),
+  drv("Concentrateur USB générique", "USB", "(Concentrateur USB standard)", "10.0.22621.3672", "2006-06-21", { provider: "Microsoft" }),
+  drv("Samsung SSD 990 PRO 2TB", "DiskDrive", "(Lecteurs de disque standard)", "10.0.22621.3672", "2006-06-21", { provider: "Microsoft" }),
+  drv("Contrôleur NVM Express standard", "SCSIAdapter", "Contrôleur NVM Express standard", "10.0.22621.3672", "2006-06-21", { provider: "Microsoft" }),
+  drv("Souris HID", "Mouse", "Microsoft", "10.0.22621.1", "2006-06-21", { provider: "Microsoft" }),
+  drv("Manette Xbox", "XnaComposite", "Microsoft", "10.0.22621.1", "2006-06-21", { provider: "Microsoft" }),
+  drv("Logitech BRIO", "Camera", "Logitech", "1.0.85.0", "2019-03-11"),
+  drv("HP DeskJet 2700 series", "Printer", "HP", "48.4.4542.18069", "2018-09-12"),
+  drv("Périphérique inconnu", "", "", "", "", { error_code: 28, provider: "" }),
+];
+
+const st = (id: string, name: string, publisher: string, path: string, impact: string, enabled = true, all_users = false) =>
+  ({ id, name, entry: name, publisher, command: `"${path}" --autostart`, path, enabled, impact, size: 0, all_users });
+const STARTUP = [
+  st("hkcu_run|Discord", "Discord", "Discord Inc.", "C:\\Users\\Demo\\AppData\\Local\\Discord\\Update.exe discord", "high"),
+  st("hkcu_run|Spotify", "Spotify", "Spotify Ltd", "C:\\Users\\Demo\\AppData\\Roaming\\Spotify\\Spotify.exe", "high"),
+  st("hkcu_run|Steam", "Steam", "Valve Corporation", "C:\\Program Files (x86)\\Steam\\steam.exe", "high", false),
+  st("hkcu_run|OneDrive", "Microsoft OneDrive", "Microsoft Corporation", "C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe", "high"),
+  st("hklm_run|SecurityHealth", "Notification de Sécurité Windows", "Microsoft Corporation", "C:\\Windows\\System32\\SecurityHealthSystray.exe", "low", true, true),
+  st("hklm_run|RtkAudUService", "Realtek HD Audio Universal Service", "Realtek Semiconductor", "C:\\Windows\\System32\\RtkAudUService64.exe", "medium", true, true),
+  st("hkcu_run|EpicGamesLauncher", "Epic Games Launcher", "Epic Games, Inc.", "C:\\Program Files (x86)\\Epic Games\\Launcher\\EpicGamesLauncher.exe", "high", false),
+  st("user_folder|NVIDIA Broadcast.lnk", "NVIDIA Broadcast", "NVIDIA Corporation", "C:\\Program Files\\NVIDIA Corporation\\NVIDIA Broadcast\\NVIDIA Broadcast.exe", "medium"),
+];
+
 function diskTree(path: string, depth: number): unknown {
   const names = ["Windows", "Program Files", "Users", "Jeux", "ProgramData", "Steam", "Vidéos", "Téléchargements", "Projets", "Temp"];
   const children = depth > 0
@@ -69,12 +145,32 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     { name: "Système", mount: "C:\\", total: 1000 * GB, available: 312 * GB },
     { name: "Jeux", mount: "D:\\", total: 2000 * GB, available: 1404 * GB },
   ],
-  scan_junk: () => [
-    { id: "user_temp", label: "Fichiers temporaires", description: "Dossier temporaire de l'utilisateur", path: "%TEMP%", exists: true, files: 1843, bytes: 2.4 * GB },
-    { id: "windows_temp", label: "Temporaires Windows", description: "C:\\Windows\\Temp", path: "C:\\Windows\\Temp", exists: true, files: 312, bytes: 0.6 * GB },
-    { id: "inet_cache", label: "Cache Internet (Edge / IE)", description: "Fichiers Internet temporaires", path: "INetCache", exists: true, files: 5210, bytes: 0.9 * GB },
-  ],
-  clean_junk: (a) => (a.ids as string[]).map((id) => ({ id, deleted_files: 500, freed_bytes: 0.8 * GB, skipped: 3 })),
+  scan_junk: () => JUNK.map((j) => ({ ...j, bytes: cleaned.has(j.id) ? 0 : j.bytes, files: cleaned.has(j.id) ? 0 : j.files, top: cleaned.has(j.id) ? [] : j.top })),
+  clean_junk: async (a) => {
+    await new Promise((r) => setTimeout(r, 700));
+    return (a.ids as string[]).map((id) => {
+      const j = JUNK.find((x) => x.id === id);
+      cleaned.add(id);
+      return { id, deleted_files: Math.round((j?.files ?? 0) * 0.97), freed_bytes: (j?.bytes ?? 0) * 0.96, skipped: j?.running ? 14 : 2, note: null };
+    });
+  },
+  exe_icon: (a) => demoIcon(String(a.path)),
+  drivers_list: () => DRIVERS,
+  drivers_check_updates: async () => {
+    await new Promise((r) => setTimeout(r, 1500));
+    return [
+      { id: "6b3f1c2a-1111-4c1e-9a8b-0d2f3e4a5b6c", title: "Realtek Semiconductor Corp. - Net - 10.68.815.2023", model: "Realtek PCIe 2.5GbE Family Controller", manufacturer: "Realtek Semiconductor Corp.", class: "Net", date: "2025-08-15", size: 2.1 * 1024 ** 2 },
+      { id: "7c4a2d3b-2222-4d2f-8b9c-1e3f4a5b6c7d", title: "Intel - Bluetooth - 23.100.1.1", model: "Intel(R) Wireless Bluetooth(R)", manufacturer: "Intel", class: "Bluetooth", date: "2025-06-02", size: 11.4 * 1024 ** 2 },
+    ];
+  },
+  drivers_restore_point: async () => (await new Promise((r) => setTimeout(r, 800)), "ok"),
+  drivers_install_updates: async (a) => (await new Promise((r) => setTimeout(r, 1500)), { installed: (a.ids as string[]).length, failed: 0, reboot: true }),
+  startup_list: () => STARTUP,
+  startup_set: (a) => {
+    const it = STARTUP.find((s) => s.id === a.id);
+    if (it) it.enabled = !!a.enabled;
+    return null;
+  },
   list_system_tools: () => [
     { id: "taskmgr", label: "Gestionnaire des tâches" }, { id: "devmgmt", label: "Gestionnaire de périphériques" },
     { id: "control", label: "Panneau de configuration" }, { id: "services", label: "Services" },
@@ -151,7 +247,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     { index: 1, name: "Écran 2", x: 2560, y: 180, width: 1920, height: 1080, primary: false },
   ],
   mood_windows: () => [{ process: "Discord.exe", title: "Discord" }, { process: "Spotify.exe", title: "Spotify Premium" }, { process: "msedge.exe", title: "Tracker" }],
-  power_plans: () => [{ guid: "381b4222-f694-41f0-9685-ff5bb260df2e", name: "Utilisation normale", active: true }, { guid: "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", name: "Performances élevées", active: false }],
+  power_plans: () => [{ guid: "381b4222-f694-41f0-9685-ff5bb260df2e", name: "Utilisation normale", active: true }, { guid: "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", name: "Performances élevées", active: false }, { guid: "a1841308-3541-4fab-bc81-f71556f20b4a", name: "Économie d'énergie", active: false }],
   "plugin:dialog|open": () => null,
   "plugin:dialog|save": () => null,
   "plugin:event|listen": () => Math.floor(Math.random() * 1e6),
