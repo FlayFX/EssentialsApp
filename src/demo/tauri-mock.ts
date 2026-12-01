@@ -4,6 +4,8 @@
  * Les fonctions qui demandent vraiment le PC renvoient un message clair.
  */
 
+import { diskHandlers } from "./disk-mock";
+
 const DESKTOP_ONLY = "Disponible dans l'app Windows / macOS / Linux (pas dans la démo web).";
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -39,16 +41,8 @@ let clip = [
   { id: 1, text: "npm run tauri dev", at: Date.now() - 3_600_000, pinned: false },
 ];
 
-function diskTree(path: string, depth: number): unknown {
-  const names = ["Windows", "Program Files", "Users", "Jeux", "ProgramData", "Steam", "Vidéos", "Téléchargements", "Projets", "Temp"];
-  const children = depth > 0
-    ? names.map((n, i) => ({ ...(diskTree(`${path}\\${n}`, depth - 1) as object), name: n, size: Math.round((names.length - i) ** 2 * rand(1, 4) * GB) }))
-    : ["film.mkv", "jeu.pak", "archive.zip", "photo.raw", "setup.exe"].map((n, i) => ({ name: n, path: `${path}\\${n}`, size: Math.round((6 - i) * rand(0.2, 2) * GB), files: 1, is_dir: false, grouped: false, children: [] }));
-  const size = (children as { size: number }[]).reduce((a, c) => a + c.size, 0);
-  return { name: path, path, size, files: Math.round(size / 3e6), is_dir: true, grouped: false, children };
-}
-
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
+  ...diskHandlers,
   // Titres des pages web (pastilles de non-lus de l'app Social).
   web_title: (a) => ({ whatsapp: "(3) WhatsApp", discord: "(12) Discord | Amis" } as Record<string, string>)[String(a.id).replace(/^(sb|hub)-/, "").replace(/-.*$/, "")] ?? null,
   system_info: () => ({ os: "Windows", os_version: "11 Pro (démo)", host: "PC-GAMER", cpu: "AMD Ryzen 7 7800X3D", cores: 16, uptime: 3 * 3600 + 1240 }),
@@ -86,7 +80,6 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     { id: "taskmgr", label: "Gestionnaire des tâches" }, { id: "devmgmt", label: "Gestionnaire de périphériques" },
     { id: "control", label: "Panneau de configuration" }, { id: "services", label: "Services" },
   ],
-  disk_scan: (a) => diskTree(String(a.path), 2),
   user_folders: () => [
     { id: "home", label: "Dossier personnel", path: "C:\\Users\\Demo" }, { id: "desktop", label: "Bureau", path: "C:\\Users\\Demo\\Desktop" },
     { id: "documents", label: "Documents", path: "C:\\Users\\Demo\\Documents" }, { id: "downloads", label: "Téléchargements", path: "C:\\Users\\Demo\\Downloads" },
