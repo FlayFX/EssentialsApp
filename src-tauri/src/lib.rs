@@ -299,6 +299,7 @@ pub fn run() {
             web::web_visible,
             web::web_close,
             web::web_url,
+            web::web_probe,
             web::web_back,
         ])
         // Fermer la fenêtre principale quitte vraiment l'app (fenêtres cachées comprises),

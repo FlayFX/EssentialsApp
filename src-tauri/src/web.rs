@@ -100,7 +100,7 @@ fn parse_url(url: &str) -> Result<Url, String> {
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub fn web_open(
+pub async fn web_open(
     app: AppHandle,
     id: String,
     url: String,
@@ -222,4 +222,40 @@ pub async fn web_back(app: AppHandle, id: String) -> Result<(), String> {
         Some(wv) => wv.eval("history.back()").map_err(|e| e.to_string()),
         None => Ok(()),
     }
+}
+
+/// Es-tu connecté à ce site ? Une page invisible ouvre l'adresse (avec les
+/// cookies de l'app) et on regarde où elle atterrit après quelques secondes :
+/// une page de connexion veut dire « pas connecté ». Renvoie l'adresse finale.
+#[tauri::command]
+pub async fn web_probe(app: AppHandle, id: String, url: String) -> Result<String, String> {
+    let url = parse_url(&url)?;
+    let lbl = label(&format!("probe-{id}"));
+    let window = app.get_window("main").ok_or("Fenêtre principale introuvable")?;
+    if let Some(old) = app.get_webview(&lbl) {
+        let _ = old.close();
+    }
+    window
+        .add_child(
+            WebviewBuilder::new(&lbl, WebviewUrl::External(url)),
+            LogicalPosition::new(-3000.0, -3000.0),
+            LogicalSize::new(400.0, 300.0),
+        )
+        .map_err(|e| e.to_string())?;
+    // Les redirections vers la page de connexion arrivent en général en 1 à 4 s.
+    let mut last = String::new();
+    for _ in 0..12 {
+        tokio_sleep(700).await;
+        if let Some(wv) = app.get_webview(&lbl) {
+            last = wv.url().map(|u| u.to_string()).unwrap_or_default();
+        }
+    }
+    if let Some(wv) = app.get_webview(&lbl) {
+        let _ = wv.close();
+    }
+    Ok(last)
+}
+
+async fn tokio_sleep(ms: u64) {
+    let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(std::time::Duration::from_millis(ms))).await;
 }

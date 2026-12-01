@@ -1441,3 +1441,52 @@ body.layer .board-title:empty { display: none; }
 .widget-body > .sp-root, .sp-full-panel .sp-root { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .sp-root > .sp { flex: 1; min-height: 0; }
 .sp-full-panel { height: 70vh; }
+
+/* ---------- Claude (claude.ai dans l'app) ---------- */
+.cw { display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 150px); min-height: 0; }
+.widget-body .cw { height: 100%; }
+.cw-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cw-bar .sub { font-size: 12px; }
+.cw-body { flex: 1; min-height: 0; border-radius: var(--r-sm); overflow: hidden; }
+
+/* ---------- Comptes ---------- */
+.acc-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.acc-head h2 { margin-top: 0; }
+.acc-sum { display: flex; align-items: center; gap: 12px; }
+.acc-sum b { font-size: 34px; line-height: 1; }
+.acc-sum span { color: var(--muted); }
+.acc-group { margin: 22px 0 10px; font-size: 15px; }
+.acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; }
+.acc-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+.acc-logo { width: 36px; height: 36px; border-radius: 10px; flex: none; background: #fff; padding: 4px; object-fit: contain; }
+.acc-logo.emoji { background: var(--bg); display: grid; place-items: center; font-size: 20px; padding: 0; }
+.acc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.acc-main .sub { font-size: 12px; }
+.acc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.acc-badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.acc-badge.ok { background: color-mix(in srgb, #2fbf71 18%, transparent); color: #2fbf71; }
+.acc-badge.off { background: color-mix(in srgb, #ef4444 16%, transparent); color: #ef4444; }
+.acc-badge.unknown, .acc-badge.wait { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
+.acc-badge.wait { animation: sp-pulse 1s infinite; }
+
+/* ---------- Accueil épuré : outils seulement en mode modification ---------- */
+.board-minimal:not(.editing) .board-actions > .btn { display: none; }
+.board-minimal.editing .board-corner { display: none; }
+.board-corner { position: fixed; right: 18px; bottom: 18px; z-index: 20; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--muted); font: 600 12px var(--font); cursor: pointer; opacity: 0.45; backdrop-filter: blur(8px); transition: opacity 0.15s; }
+.board-corner:hover, .board-corner:focus-visible { opacity: 1; color: var(--text); }
+body:has(.demo-banner) .board-corner { bottom: 46px; }
+
+/* ---------- Dispositions toutes prêtes de l'Accueil ---------- */
+.hp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.hp-head h2 { margin-top: 0; }
+.hp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+.hp-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.hp-card:hover { border-color: var(--accent); }
+.hp-card .sub { font-size: 12px; }
+.hp-prev { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; background: color-mix(in srgb, var(--surface) 70%, var(--bg)); overflow: hidden; margin-bottom: 4px; }
+.hp-prev i { position: absolute; box-sizing: border-box; border: 2px solid var(--bg); border-radius: 6px; background: color-mix(in srgb, var(--accent) 30%, var(--surface)); display: grid; place-items: center; overflow: hidden; }
+.hp-prev em { font-style: normal; font-size: 9px; font-weight: 700; padding: 2px; text-align: center; line-height: 1.1; color: var(--text); opacity: 0.85; }
+.board-corner { position: static; align-self: center; }
+body:has(.demo-banner) .board-corner { bottom: auto; }
+.customize > .home-presets, .customize > .layer-panel { grid-column: 1 / -1; }

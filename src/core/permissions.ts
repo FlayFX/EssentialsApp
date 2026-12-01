@@ -10,6 +10,7 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   system_stats: "system.info",
   system_details: "system.info",
   media_now: "media",
+  web_probe: "web",
   media_control: "media",
   setup_shortcut: "apps.run",
   list_disks: "system.info",

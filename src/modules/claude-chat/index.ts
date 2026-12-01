@@ -203,7 +203,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "claude-chat",
-  name: "Chat Claude",
+  name: "Réponses rapides (API)",
   description: "Discute avec Claude directement dans l'app, avec le contexte de ton projet. Nécessite une clé API Anthropic.",
   icon: "✳️",
   version: "1.0.0",

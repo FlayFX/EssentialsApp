@@ -17,9 +17,6 @@ import { getSettings, updateSettings } from "../core/settings";
 import type { Cleanup } from "../core/types";
 import { esc, pageHeader, toast } from "../core/ui";
 import { checkForUpdates } from "../shared/updater";
-import { claudeKey, connectClaude } from "../shared/claude-ai";
-import { disconnect as spotifyDisconnect, isConnected as spotifyConnected } from "../shared/spotify";
-import { openModule } from "../core/registry";
 
 export interface DevStatus { available: boolean; branch: string; head: string; behind: number; changes: string[]; dirty: boolean }
 interface DevUpdate { updated: boolean; from: string; to: string; files: string[]; npm: boolean; rebuild: boolean }
@@ -108,11 +105,7 @@ export function renderSettings(page: HTMLElement, withHeader = true): Cleanup {
         <button class="btn secondary small" id="reindex">Réindexer maintenant</button>
       </section>
 
-      <section class="panel"><h2>Comptes</h2>
-        <div class="key-row"><span class="grow">Spotify</span><span class="sub" id="sp-state"></span><button class="chip" id="sp-action"></button></div>
-        <div class="key-row"><span class="grow">Claude <span class="sub">— tape « claude ta question » dans la recherche</span></span><span class="sub" id="cl-state"></span><button class="chip" id="cl-action"></button></div>
-        <p class="sub">Les clés et jetons de connexion restent sur ce PC, ils ne sont jamais exportés.</p>
-      </section>
+
 
       <section class="panel settings-wide shortcuts-panel"><h2>Raccourcis clavier</h2>
         <p class="sub">Dans l'app : quand EssentialsApp est au premier plan.</p>
@@ -204,18 +197,7 @@ export function renderSettings(page: HTMLElement, withHeader = true): Cleanup {
   $("reindex").onclick = () => invoke("finder_reindex").then(() => (toast("Indexation relancée"), setTimeout(drawIndex, 1500))).catch(fail);
   drawIndex();
 
-  // --- Comptes
-  const drawAccounts = () => {
-    const on = spotifyConnected();
-    $("sp-state").textContent = on ? "Connecté" : "Non connecté";
-    $("sp-action").textContent = on ? "Se déconnecter" : "Se connecter";
-    $("sp-action").onclick = () => (on ? (spotifyDisconnect(), drawAccounts()) : openModule("spotify-player"));
-    const cl = !!claudeKey();
-    $("cl-state").textContent = cl ? "Connecté" : "Non connecté";
-    $("cl-action").textContent = cl ? "Gérer" : "Connecter mon compte";
-    $("cl-action").onclick = () => connectClaude(drawAccounts);
-  };
-  drawAccounts();
+
 
   // --- Raccourcis
   const drawShortcuts = async () => {

@@ -16,7 +16,7 @@ function hue(id: string): number {
   return h;
 }
 
-export function renderAllApps(el: HTMLElement, navigate: (r: string) => void): Cleanup {
+export function renderAllApps(el: HTMLElement, navigate: (r: string) => void, embedded = false): Cleanup {
   const draw = () => {
     const hidden = new Set(getSettings().nav.hidden);
     const mine = installedApps();
@@ -35,9 +35,9 @@ export function renderAllApps(el: HTMLElement, navigate: (r: string) => void): C
           : `<span class="aa-pin ghost">＋ Installer</span>`}
       </div>`;
     };
-    el.innerHTML = `<div class="page-header"><div><h1>Toutes les apps</h1>
-        <p>Clique pour ouvrir. L'interrupteur choisit si l'app apparaît dans la barre du haut (${mine.length - mine.filter((a) => hidden.has(a.id)).length} sur ${mine.length}).</p></div>
-        <div class="row"><button class="btn secondary" data-all="show">Tout dans la barre</button><button class="btn secondary" data-all="hide">Vider la barre</button></div></div>
+    const head = `<div class="row aa-tools"><span class="sub grow">L'interrupteur choisit si l'app apparaît dans la barre du haut (${mine.length - mine.filter((a) => hidden.has(a.id)).length} sur ${mine.length}).</span>
+        <button class="btn secondary small" data-all="show">Tout dans la barre</button><button class="btn secondary small" data-all="hide">Vider la barre</button></div>`;
+    el.innerHTML = (embedded ? head : `<div class="page-header"><div><h1>Toutes les apps</h1><p>Clique pour ouvrir une app.</p></div></div>${head}`) + `
       <h2 class="aa-section">Mes apps</h2>
       <div class="aa-grid">${mine.map((a) => tile(a, true)).join("")}</div>
       ${others.length ? `<h2 class="aa-section">À découvrir</h2><div class="aa-grid">${others.map((a) => tile(a, false)).join("")}</div>` : ""}`;

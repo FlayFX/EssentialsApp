@@ -1,10 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
-  addModuleToApp, appModuleIds, createContext, getModule, installApp, installModule, isAppInstalled, isModuleInstalled, openModule, installedApps, installedModules, onRegistryChanged, setNavigate,
+  ALL_APPS, addModuleToApp, appModuleIds, createContext, getModule, installApp, installModule, isAppInstalled, isModuleInstalled, openModule, installedApps, installedModules, onRegistryChanged, setNavigate,
 } from "./core/registry";
 import { getMoods, runMood } from "./shared/moods";
-import { applySettings, getSettings, navApps, onSettingsChanged } from "./core/settings";
+import { applySettings, getSettings, navApps, onSettingsChanged, updateSettings } from "./core/settings";
 import { applyTheme, currentTheme } from "./core/themes";
 import type { Cleanup } from "./core/types";
 import { esc, toast } from "./core/ui";
@@ -99,6 +99,20 @@ if (!load<boolean>("migrations.v0100", false)) {
   installModule("social-hub");
   if (!appModuleIds("social").includes("social-hub")) addModuleToApp("social", "social-hub");
   save("migrations.v0100", true);
+}
+
+/** v0.11 : barre épurée — Claude, Toutes les apps, Maintenance PC, Setups, Social, Visionnage. */
+if (!load<boolean>("migrations.v0110", false)) {
+  const main = ["claude", "systeme", "mood-auto", "social", "visionnage"];
+  for (const id of main) if (ALL_APPS.some((a) => a.id === id) && !isAppInstalled(id)) installApp(id);
+  if (!isModuleInstalled("claude-web")) installModule("claude-web");
+  if (isAppInstalled("claude") && !appModuleIds("claude").includes("claude-web")) addModuleToApp("claude", "claude-web");
+  updateSettings((x) => {
+    x.nav.hidden = installedApps().map((a) => a.id).filter((id) => !main.includes(id));
+    x.nav.order = [...main, ...x.nav.order.filter((id) => !main.includes(id))];
+    Object.assign(x.nav, { showHome: false, showDesk: false, showLibrary: false, showThemes: false, showAllApps: true });
+  });
+  save("migrations.v0110", true);
 }
 
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
@@ -197,7 +211,10 @@ async function navigate(to: string) {
         break;
       default:
         page.classList.add("home");
-        result = renderBoard(page, { id: "home", title: greeting(), modules: installedModules, defaults: HOME_DEFAULTS });
+        result = renderBoard(page, {
+          id: "home", title: greeting(), modules: installedModules, defaults: HOME_DEFAULTS,
+          minimal: { onCustomize: () => navigate("customize:accueil"), startEditing: kind === "home" && id === "edit" },
+        });
     }
     const c = await result;
     if (typeof c === "function") {
@@ -211,6 +228,17 @@ async function navigate(to: string) {
 }
 
 setNavigate(navigate);
+// Le logo ramène à l'Accueil (même quand le bouton Accueil est masqué de la barre).
+{
+  const logo = document.querySelector<HTMLElement>(".brand-dot");
+  if (logo) {
+    Object.assign(logo, { title: "Accueil", tabIndex: 0, role: "button" });
+    logo.setAttribute("aria-label", "Accueil");
+    logo.style.cursor = "pointer";
+    logo.onclick = () => navigate("home");
+    logo.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && navigate("home");
+  }
+}
 
 /** Effet « verre » de la fenêtre (Mica / Acrylique), appliqué par le cœur natif. */
 let glassMode = "";

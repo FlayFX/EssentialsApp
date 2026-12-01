@@ -26,7 +26,8 @@ import { esc, fmtBytes, toast } from "../core/ui";
 import { getMoods, runMood } from "./moods";
 import { getTasks } from "./tasks";
 import { checkForUpdates } from "./updater";
-import { askShort, claudeError, claudeKey, formatAnswer, queueDetailed } from "./claude-ai";
+import { askShort, claudeError, claudeKey, formatAnswer } from "./claude-ai";
+import { askOnClaudeAi } from "../modules/claude-web";
 
 interface Item {
   kind: string;
@@ -240,22 +241,19 @@ export function attachSearch(
     answerBox.innerHTML = `<div class="claude-q"><span class="claude-mark">${ico("claude", "✳️")}</span><span class="ellipsis">${esc(q)}</span>${busy ? `<span class="claude-dots" aria-label="Claude écrit"><i></i><i></i><i></i></span>` : ""}</div>
       <div class="claude-text">${html || `<span class="muted">Claude réfléchit…</span>`}</div>
       <div class="claude-actions">${busy ? `<button class="chip" data-stop>Arrêter</button>` : ""}<span class="grow"></span>
-        <button class="btn small" data-detail>Réponse détaillée dans l'app Claude ↗</button></div>`;
+        <button class="btn small" data-detail>Continuer dans Claude ↗</button></div>`;
     answerBox.querySelector<HTMLElement>("[data-stop]")?.addEventListener("click", () => claudeAbort?.abort());
     answerBox.querySelector<HTMLElement>("[data-detail]")!.onclick = () => openDetailed(q);
   };
+  // Réponse détaillée : dans Claude (claude.ai, ton compte et ton historique).
   const openDetailed = (q: string) => {
     claudeAbort?.abort();
-    queueDetailed(q);
+    askOnClaudeAi(q);
     close();
-    navigate("app:claude:claude-chat");
+    navigate("app:claude:claude-web");
   };
   const ask = async (q: string) => {
-    if (!claudeKey()) {
-      close();
-      navigate("app:claude:claude-chat");
-      return;
-    }
+    if (!claudeKey()) return openDetailed(q);
     claudeAbort?.abort();
     const ctl = (claudeAbort = new AbortController());
     asked = q;
@@ -272,8 +270,8 @@ export function attachSearch(
   const claudeRow = (): Item | null => {
     const q = claudeQuery();
     if (q === null) return null;
-    if (!claudeKey()) return { kind: "Claude", label: "Connecter mon compte Claude", hint: "Pour poser tes questions à Claude depuis la recherche", icon: ico("claude", "✳️"), run: () => navigate("app:claude:claude-chat") };
     if (!q) return { kind: "Claude", label: "Pose ta question à Claude…", hint: "Tape ta question après « claude », puis Entrée", icon: ico("claude", "✳️"), keep: true, run: () => input.focus() };
+    if (!claudeKey()) return { kind: "Claude", label: `Demander à Claude : ${q}`, hint: "Ouvre Claude avec ton compte (et ton historique)", icon: ico("claude", "✳️"), run: () => openDetailed(q), alt: () => openDetailed(q) };
     return { kind: "Claude", label: `Demander à Claude : ${q}`, hint: "Entrée : réponse courte ici · Ctrl+Entrée : réponse détaillée dans l'app", icon: ico("claude", "✳️"), keep: true, run: () => ask(q), alt: () => openDetailed(q) };
   };
 

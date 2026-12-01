@@ -7,10 +7,13 @@
 import { icon } from "../core/icons";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { ALL_APPS, installApp, installedApps, uninstallApp } from "../core/registry";
+import { getModule, installApp, installModule, installedApps, navigate, uninstallApp } from "../core/registry";
+import { HOME_PRESETS } from "../core/defaults";
 import { load, save } from "../core/storage";
 import { getDesks } from "./desks";
 import { renderSettings } from "./settings";
+import { renderAccounts } from "./accounts";
+import { renderAllApps } from "./allapps";
 import { DEFAULT_SETTINGS, getSettings, navApps, resetSettings, setSettings, type UiSettings } from "../core/settings";
 import type { Cleanup } from "../core/types";
 import { esc, pageHeader, toast } from "../core/ui";
@@ -69,7 +72,7 @@ const PRESETS: { name: string; desc: string; apply: (s: UiSettings) => void }[] 
   { name: "Verre", desc: "Modules transparents et flous", apply: (s) => Object.assign(s.modules, { opacity: 0.45, blur: 18, border: true, shadow: true }) },
 ];
 
-const TABS: [string, string][] = [["barre", "Barre et apps"], ["apparence", "Apparence"], ["accueil", "Accueil et Bureaux"], ["systeme", "Système, raccourcis et comptes"]];
+const TABS: [string, string][] = [["barre", "Barre et apps"], ["accueil", "Page d'accueil"], ["apparence", "Apparence"], ["comptes", "Comptes"], ["systeme", "Système et raccourcis"]];
 
 export function renderCustomize(page: HTMLElement, initialTab?: string): Cleanup {
   let tab = TABS.some(([t]) => t === initialTab) ? initialTab! : load<string>("customize.tab", "barre");
@@ -80,7 +83,6 @@ export function renderCustomize(page: HTMLElement, initialTab?: string): Cleanup
     const s = getSettings();
     const apps = installedApps();
     const ordered = [...navApps(apps, { ...s, nav: { ...s.nav, hidden: [] } })];
-    const notInstalled = ALL_APPS.filter((a) => !apps.some((x) => x.id === a.id));
     const inBar = ordered.filter((a) => !s.nav.hidden.includes(a.id));
     const fixed: [keyof UiSettings["nav"], string, string][] = [
       ["showHome", "home", "Accueil"], ["showDesk", "desk", "Bureau"], ["showAllApps", "allapps", "Toutes les apps"],
@@ -98,24 +100,21 @@ export function renderCustomize(page: HTMLElement, initialTab?: string): Cleanup
         <section class="panel nav-apps-panel" data-tab="barre">
           <div class="nav-apps-head">
             <div><h2>Ta barre, à 100 %</h2>
-            <p class="sub">Coche ce qui apparaît dans la barre, glisse les lignes (ou utilise les flèches) pour l'ordre. Cocher une app pas encore installée l'installe.</p></div>
+            <p class="sub">Allume les apps à afficher dans la barre du haut. Cliquer sur une app pas encore installée l'installe.</p></div>
             <div class="nav-preview" aria-label="Aperçu de la barre">${fixed.filter(([k]) => s.nav[k]).slice(0, 2).map(([, i, l]) => `<span title="${l}">${icon(i, 18)}</span>`).join("")}${
               inBar.map((a) => `<span title="${esc(a.name)}">${icon(a.id, 18, esc(a.icon))}</span>`).join("")}</div>
           </div>
           <h3 class="cz-sub">Boutons fixes</h3>
           <div class="nav-fixed">${fixed.map(([k, i, l]) => `<label class="nav-chip ${s.nav[k] ? "on" : ""}"><input type="checkbox" data-path="nav.${k}" data-type="check" ${s.nav[k] ? "checked" : ""} />${icon(i, 16)}<span>${l}</span></label>`).join("")}
             <span class="nav-chip on locked" title="Toujours présent">${icon("settings", 16)}<span>Personnaliser</span></span></div>
-          <h3 class="cz-sub">Apps installées <span class="sub">(${inBar.length} dans la barre sur ${ordered.length})</span></h3>
-          <div class="nav-apps" data-sortable>${ordered.map((a, i) => `<div class="nav-app ${s.nav.hidden.includes(a.id) ? "off" : ""}" draggable="true" data-idx="${i}">
+          <div class="cz-allapps"></div>
+          <h3 class="cz-sub">Ordre dans la barre <span class="sub">— glisse les lignes</span></h3>
+          <div class="nav-apps" data-sortable>${ordered.map((a, i) => `<div class="nav-app ${s.nav.hidden.includes(a.id) ? "off" : ""}" draggable="true" data-idx="${i}" ${s.nav.hidden.includes(a.id) ? "hidden" : ""}>
             <span class="nav-grip" aria-hidden="true">⋮⋮</span>
-            <label class="nav-app-main"><input type="checkbox" data-show="${a.id}" ${s.nav.hidden.includes(a.id) ? "" : "checked"} />
-            <span class="nav-app-ico">${icon(a.id, 20, esc(a.icon))}</span><span class="grow ellipsis">${esc(a.name)}</span></label>
+            <span class="nav-app-main"><span class="nav-app-ico">${icon(a.id, 20, esc(a.icon))}</span><span class="grow ellipsis">${esc(a.name)}</span></span>
             <button class="icon-btn" data-move="${i}" data-dir="-1" ${i === 0 ? "disabled" : ""} title="Monter" aria-label="Monter ${esc(a.name)}">↑</button>
             <button class="icon-btn" data-move="${i}" data-dir="1" ${i === ordered.length - 1 ? "disabled" : ""} title="Descendre" aria-label="Descendre ${esc(a.name)}">↓</button>
-            <button class="chip danger" data-uninstall="${a.id}" title="Désinstaller ${esc(a.name)}">Retirer</button>
-          </div>`).join("") || `<p class="muted">Aucune app installée.</p>`}</div>
-          ${notInstalled.length ? `<h3 class="cz-sub">À ajouter</h3><div class="nav-add">${notInstalled
-            .map((a) => `<button class="nav-chip add" data-install="${a.id}" title="${esc(a.description)}">${icon(a.id, 16, esc(a.icon))}<span>${esc(a.name)}</span><b>＋</b></button>`).join("")}</div>` : ""}
+          </div>`).join("")}</div>
         </section>
 
 
@@ -145,6 +144,14 @@ export function renderCustomize(page: HTMLElement, initialTab?: string): Cleanup
           ${field(s, { path: "glass.opacity", label: "Opacité du fond", type: "range", min: 0.1, max: 1, step: 0.05 })}
           ${field(s, { path: "glass.panels", label: "Opacité des panneaux et cartes", type: "range", min: 0.3, max: 1, step: 0.05 })}
           <p class="sub">Mica demande Windows 11. Sous Windows 10, choisis Acrylique. Pour les modules de l'Accueil, règle aussi « Opacité du fond » juste en dessous.</p>
+        </section>
+
+        <section class="panel home-presets" data-tab="accueil">
+          <div class="hp-head"><div><h2>Ta page d'accueil</h2><p class="sub">Choisis une disposition toute prête, puis ajuste-la : ajoute, déplace, agrandis, aligne les modules.</p></div>
+            <button class="btn" id="edit-home">✎ Modifier la page d'accueil</button></div>
+          <div class="hp-grid">${HOME_PRESETS.map((p) => `<button class="hp-card" data-hp="${p.id}">
+            <span class="hp-prev">${p.items.map((i) => `<i style="left:${(i.x / 12) * 100}%;top:${(i.y / 8) * 100}%;width:${(i.w / 12) * 100}%;height:${(Math.min(i.h, 8 - i.y) / 8) * 100}%"><em>${esc(getModule(i.module)?.name ?? i.module)}</em></i>`).join("")}</span>
+            <b>${esc(p.name)}</b><span class="sub">${esc(p.desc)}</span></button>`).join("")}</div>
         </section>
 
         <section class="panel" data-tab="accueil"><h2>Modules (Accueil et Bureau)</h2>
@@ -183,7 +190,8 @@ export function renderCustomize(page: HTMLElement, initialTab?: string): Cleanup
         </section>
 
       </div>
-      <div class="cz-system" data-tab="systeme"></div>`;
+      <div class="cz-system" data-tab="systeme"></div>
+      <div class="cz-accounts" data-tab="comptes"></div>`;
 
     // Seul l'onglet choisi reste affiché.
     page.querySelectorAll<HTMLElement>("[data-tab]").forEach((el) => el.dataset.tab !== tab && el.remove());
@@ -191,6 +199,10 @@ export function renderCustomize(page: HTMLElement, initialTab?: string): Cleanup
     if (preset) page.querySelector(".customize")?.prepend(preset);
     const sys = page.querySelector<HTMLElement>(".cz-system");
     if (sys) sysCleanup = renderSettings(sys, false);
+    const cards = page.querySelector<HTMLElement>(".cz-allapps");
+    if (cards) renderAllApps(cards, navigate, true);
+    const acc = page.querySelector<HTMLElement>(".cz-accounts");
+    if (acc) sysCleanup = renderAccounts(acc, navigate);
     page.querySelectorAll<HTMLElement>("[data-cz]").forEach((b) => {
       b.onclick = () => {
         tab = b.dataset.cz!;
@@ -287,6 +299,17 @@ export function renderCustomize(page: HTMLElement, initialTab?: string): Cleanup
         order.splice(to, 0, moved);
         s.nav.order = order;
         commit(true);
+      };
+    });
+    page.querySelector<HTMLElement>("#edit-home")?.addEventListener("click", () => navigate("home:edit"));
+    page.querySelectorAll<HTMLElement>("[data-hp]").forEach((b) => {
+      b.onclick = () => {
+        const p = HOME_PRESETS.find((x) => x.id === b.dataset.hp)!;
+        if (!confirm(`Remplacer ta page d'accueil par « ${p.name} » ?`)) return;
+        p.items.forEach((i) => installModule(i.module));
+        save("board.home.layout", p.items.map((i, n) => ({ ...i, id: `p${n}${Date.now().toString(36)}` })));
+        toast(`Page d'accueil « ${p.name} » appliquée`);
+        navigate("home");
       };
     });
     // Accueil sur le Bureau Windows.

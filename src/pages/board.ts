@@ -35,6 +35,11 @@ export interface BoardOptions {
   empty?: { title: string; text: string };
   /** Finesse de la grille : 1 = 12 colonnes de 90 px, 2 = 24 colonnes de 45 px (Bureau). */
   scale?: 1 | 2;
+  /**
+   * Page épurée : pas de boutons, seulement un petit « Personnaliser » discret
+   * (qui mène aux réglages). Les outils n'apparaissent qu'en mode modification.
+   */
+  minimal?: { onCustomize: () => void; startEditing?: boolean };
 }
 
 const SLOT_COUNT = 5;
@@ -70,6 +75,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
 
   const scale = opts.scale ?? 1;
   host.classList.add("board");
+  host.classList.toggle("board-minimal", !!opts.minimal);
   host.innerHTML = `
     <div class="board-toolbar">
       <div class="board-title">${opts.title ?? ""}</div>
@@ -78,6 +84,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
         <button class="btn secondary" data-b="align" aria-haspopup="menu" title="Aligner les modules">⇔ Aligner ▾</button>
         <button class="btn secondary" data-b="slots">Dispositions</button>
         <button class="btn" data-b="edit">Personnaliser</button>
+        ${opts.minimal ? `<button class="board-corner" data-b="customize" title="Personnaliser la page d'accueil">⚙ Personnaliser</button>` : ""}
       </div>
     </div>
     <div class="grid-stack"></div>
@@ -291,6 +298,11 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
     $("edit").textContent = editing ? "Terminer" : "Personnaliser";
     if (!editing) persist();
   };
+
+  if (opts.minimal) {
+    host.querySelector<HTMLElement>('[data-b="customize"]')!.onclick = opts.minimal.onCustomize;
+    if (opts.minimal.startEditing) setTimeout(() => !editing && $("edit").click(), 50);
+  }
 
   // Bouton de l'état vide : passe en édition puis ouvre la liste des modules.
   $("empty-add").onclick = () => {
