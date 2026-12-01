@@ -1,10 +1,14 @@
 /**
- * Grille de fichiers façon Explorateur Windows, partagée par « Mes fichiers »
- * (Accueil et vue complète) :
- * - tailles d'icônes (petites, moyennes, grandes) ou liste détaillée ;
- * - aperçu des photos et vidéos, visionneuse intégrée (← → pour naviguer) ;
- * - clic droit : ouvrir, emplacement, couper, copier, coller, renommer,
- *   extraire, corbeille, propriétés ; raccourcis Ctrl+C / X / V, Suppr, F2 ;
+ * Grille de fichiers façon Explorateur Windows, partagée par l'app Fichiers
+ * (Mes fichiers, Photos, Vidéos, Recherche) :
+ * - tailles d'icônes (petites, moyennes, grandes), liste détaillée, mosaïque
+ *   de photos (`tiles`) ou cartes vidéo (`cards`) ;
+ * - groupes (« Aujourd'hui », « Hier », mois…) et affichage par morceaux pour
+ *   les longues listes ; aperçus chargés seulement quand ils sont visibles ;
+ * - visionneuse photo / vidéo intégrée (← → pour naviguer), lecture audio
+ *   dans la barre du lecteur ;
+ * - clic droit : ouvrir, emplacement, favoris, couper, copier, coller,
+ *   renommer, extraire, corbeille, propriétés ; Ctrl+C / X / V, Suppr, F2 ;
  * - glisser un fichier vers une autre app (Discord, Bureau…) et déposer des
  *   fichiers dans le dossier ouvert.
  */
@@ -12,8 +16,13 @@
 import { Channel, convertFileSrc } from "@tauri-apps/api/core";
 import type { ModuleContext } from "../core/types";
 import { esc, fmtBytes, fmtDate, modal } from "../core/ui";
+import { playTracks } from "./audiobar";
+import { type FileLike, extOf, fmtDuration, folderOf, isFavorite, kindOf, lazyLoader, nameOf, paginate, realPath, toggleFavorite } from "./filelib";
 
-export interface FileItem { name: string; path: string; dir?: boolean; size?: number | null; modified?: number | null }
+export interface FileItem extends FileLike {
+  /** Durée en secondes (vidéos, musique), si connue. */
+  duration?: number | null;
+}
 export type ViewSize = "small" | "medium" | "large" | "list";
 
 export interface GridOptions {
@@ -23,16 +32,24 @@ export interface GridOptions {
   openDir?: (path: string) => void;
   /** À rappeler après une action (corbeille, renommage, collage…). */
   refresh: () => void;
+  /** Titre de groupe de chaque élément (les éléments doivent être triés en conséquence). */
+  groupBy?: (f: FileItem) => string;
+  /** Mosaïque de photos carrées (`tiles`) ou cartes vidéo 16:9 (`cards`). */
+  variant?: "tiles" | "cards";
+  /** Texte quand la liste est vide. */
+  empty?: string;
 }
 
-const IMG = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "ico", "svg"];
-const VID = ["mp4", "webm", "mov", "m4v", "ogv"];
+const IMG = ["png", "jpg", "jpeg", "jfif", "gif", "webp", "bmp", "avif", "ico", "svg"];
+const VID = ["mp4", "webm", "mov", "m4v", "ogv", "mkv"];
 const ARCH = ["zip", "rar", "7z", "tar", "gz", "tgz", "xz", "bz2"];
-const ext = (n: string) => (n.includes(".") ? n.split(".").pop()!.toLowerCase() : "");
-export const isImage = (f: FileItem) => !f.dir && IMG.includes(ext(f.name));
-export const isVideo = (f: FileItem) => !f.dir && VID.includes(ext(f.name));
-const isArchive = (f: FileItem) => !f.dir && ARCH.includes(ext(f.name));
-const folderOf = (p: string) => p.replace(/[\\/][^\\/]*$/, "");
+const realExt = (f: FileItem) => extOf(nameOf(realPath(f)));
+/** Image que la fenêtre sait afficher (pas les HEIC ni les RAW). */
+export const isImage = (f: FileItem) => !f.dir && IMG.includes(realExt(f));
+export const isVideo = (f: FileItem) => !f.dir && VID.includes(realExt(f));
+export const isAudio = (f: FileItem) => !f.dir && kindOf(nameOf(realPath(f))) === "music";
+const isArchive = (f: FileItem) => !f.dir && ARCH.includes(extOf(f.name));
+const src = (f: FileItem) => esc(convertFileSrc(realPath(f)));
 
 /** Couleur d'étiquette par type de fichier (comme les icônes de Windows). */
 function typeColor(e: string): string {
@@ -41,20 +58,25 @@ function typeColor(e: string): string {
   if (["xls", "xlsx", "csv", "ods"].includes(e)) return "#1f9d55";
   if (["ppt", "pptx", "odp"].includes(e)) return "#e8692c";
   if (ARCH.includes(e)) return "#b07d2b";
-  if (["mp3", "wav", "flac", "ogg", "m4a"].includes(e)) return "#9b5de5";
+  if (["mp3", "wav", "flac", "ogg", "m4a", "opus", "aac", "wma"].includes(e)) return "#9b5de5";
   if (["exe", "msi", "lnk", "bat"].includes(e)) return "#5b6475";
-  if (VID.includes(e) || ["mkv", "avi"].includes(e)) return "#d6336c";
+  if (VID.includes(e) || ["avi", "wmv"].includes(e)) return "#d6336c";
+  if (["heic", "heif", "raw", "cr2", "nef", "arw", "dng", "tif", "tiff"].includes(e)) return "#0e9f9a";
   return "#6b7385";
 }
 
 const FOLDER_SVG = `<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M2 6a4 4 0 0 1 4-4h12l4 5h20a4 4 0 0 1 4 4v23a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z" fill="#f2b84b"/><path d="M2 13h44v21a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z" fill="#f7cb6b"/></svg>`;
 const fileSvg = (e: string) => `<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M4 2h22l10 10v32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="var(--chip)" stroke="var(--border)"/><path d="M26 2v10h10" fill="none" stroke="var(--border)"/>${e ? `<rect x="2" y="28" width="${Math.min(36, 8 + e.length * 7)}" height="12" rx="3" fill="${typeColor(e)}"/><text x="${4 + 2}" y="37.5" font-size="8.5" font-family="var(--mono)" font-weight="700" fill="#fff">${esc(e.slice(0, 4).toUpperCase())}</text>` : ""}</svg>`;
+const FALLBACK = `this.replaceWith(Object.assign(document.createElement('span'),{className:'fg-fallback'}))`;
 
 function thumb(f: FileItem): string {
   if (f.dir) return `<span class="fg-ico">${FOLDER_SVG}</span>`;
-  if (isImage(f)) return `<span class="fg-ico fg-media"><img src="${esc(convertFileSrc(f.path))}" alt="" loading="lazy" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'fg-fallback'}))" /></span>`;
-  if (isVideo(f)) return `<span class="fg-ico fg-media"><video src="${esc(convertFileSrc(f.path))}#t=1" preload="metadata" muted playsinline></video><span class="fg-play" aria-hidden="true">▶</span></span>`;
-  return `<span class="fg-ico">${fileSvg(ext(f.name))}</span>`;
+  const lnk = f.target ? `<span class="fg-lnk" aria-hidden="true">↗</span>` : "";
+  // Les aperçus ne se chargent qu'en approchant de l'écran (voir lazyLoader).
+  if (isImage(f)) return `<span class="fg-ico fg-media"><img data-src="${src(f)}" alt="" decoding="async" draggable="false" onerror="${FALLBACK}" />${lnk}</span>`;
+  if (isVideo(f))
+    return `<span class="fg-ico fg-media"><video data-vsrc="${src(f)}#t=1" muted playsinline preload="none" onerror="${FALLBACK}"></video><span class="fg-play" aria-hidden="true">▶</span>${f.duration ? `<span class="fg-dur">${fmtDuration(f.duration)}</span>` : ""}${lnk}</span>`;
+  return `<span class="fg-ico">${fileSvg(realExt(f))}${lnk}</span>`;
 }
 
 // ---------- Presse-papiers de fichiers ----------
@@ -86,6 +108,7 @@ async function paste(ctx: ModuleContext, dest: string, refresh: () => void) {
 
 export function openViewer(items: FileItem[], start: number, ctx: ModuleContext) {
   const media = items.filter((f) => isImage(f) || isVideo(f));
+  if (!media.length) return;
   let i = Math.max(0, media.indexOf(items[start]));
   const wrap = document.createElement("div");
   wrap.className = "viewer";
@@ -94,19 +117,34 @@ export function openViewer(items: FileItem[], start: number, ctx: ModuleContext)
   document.body.appendChild(wrap);
   const draw = () => {
     const f = media[i];
-    wrap.innerHTML = `<div class="viewer-top"><span class="ellipsis">${esc(f.name)}</span><span class="sub">${i + 1} / ${media.length}</span><span class="grow"></span>
+    const fav = isFavorite(f.path);
+    const info = [f.modified ? fmtDate(f.modified) : "", f.size != null ? fmtBytes(f.size) : ""].filter(Boolean).join(" · ");
+    wrap.innerHTML = `<div class="viewer-top"><span class="ellipsis">${esc(f.name)}</span><span class="sub">${i + 1} / ${media.length}${info ? ` · ${info}` : ""}</span><span class="grow"></span>
+        <button class="chip" data-v="fav" aria-pressed="${fav}">${fav ? "★ Favori" : "☆ Favori"}</button>
         <button class="chip" data-v="open">Ouvrir avec…</button><button class="chip" data-v="reveal">Emplacement</button><button class="icon-btn" data-v="close" aria-label="Fermer">×</button></div>
-      <div class="viewer-stage">${isVideo(f) ? `<video src="${esc(convertFileSrc(f.path))}" controls autoplay></video>` : `<img src="${esc(convertFileSrc(f.path))}" alt="${esc(f.name)}" />`}</div>
+      <div class="viewer-stage">${isVideo(f) ? `<video src="${src(f)}" controls autoplay></video>` : `<img src="${src(f)}" alt="${esc(f.name)}" />`}</div>
       ${media.length > 1 ? `<button class="viewer-nav prev" data-v="prev" aria-label="Précédent">‹</button><button class="viewer-nav next" data-v="next" aria-label="Suivant">›</button>` : ""}`;
     wrap.querySelectorAll<HTMLElement>("[data-v]").forEach((b) => (b.onclick = () => act(b.dataset.v!)));
+    // Format que la fenêtre ne sait pas lire (codec, MKV…) : on propose l'app par défaut.
+    const m = wrap.querySelector<HTMLVideoElement | HTMLImageElement>(".viewer-stage video, .viewer-stage img");
+    if (m)
+      m.onerror = () => {
+        const stage = wrap.querySelector<HTMLElement>(".viewer-stage")!;
+        stage.innerHTML = `<div class="viewer-fail"><p>Ce fichier ne s'affiche pas ici.</p><button class="btn" data-v="open">Ouvrir avec l'app par défaut</button></div>`;
+        stage.querySelector<HTMLElement>("[data-v]")!.onclick = () => act("open");
+      };
+    // Précharge la photo suivante pour un défilement fluide.
+    const next = media[(i + 1) % media.length];
+    if (next && next !== f && isImage(next)) new Image().src = convertFileSrc(realPath(next));
   };
   const act = (a: string) => {
     const f = media[i];
     if (a === "close") return close();
     if (a === "prev") (i = (i - 1 + media.length) % media.length), draw();
     if (a === "next") (i = (i + 1) % media.length), draw();
-    if (a === "open") ctx.invoke("launch_path", { path: f.path }).catch((e) => ctx.toast(String(e), true));
-    if (a === "reveal") ctx.invoke("reveal_path", { path: f.path }).catch((e) => ctx.toast(String(e), true));
+    if (a === "fav") (toggleFavorite(f), draw());
+    if (a === "open") ctx.invoke("launch_path", { path: realPath(f) }).catch((e) => ctx.toast(String(e), true));
+    if (a === "reveal") ctx.invoke("reveal_path", { path: realPath(f) }).catch((e) => ctx.toast(String(e), true));
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") close();
@@ -118,11 +156,18 @@ export function openViewer(items: FileItem[], start: number, ctx: ModuleContext)
   };
   const close = () => {
     window.removeEventListener("keydown", onKey, true);
+    wrap.querySelectorAll("video").forEach((v) => v.pause());
     wrap.remove();
   };
   wrap.addEventListener("mousedown", (e) => (e.target as HTMLElement).classList.contains("viewer-stage") && close());
   window.addEventListener("keydown", onKey, true);
   draw();
+}
+
+/** Lit un fichier audio de la liste dans la barre du lecteur (la suite enchaîne). */
+export function playAudio(items: FileItem[], f: FileItem) {
+  const list = items.filter(isAudio);
+  playTracks(list.map((x) => ({ path: realPath(x), name: x.name })), list.indexOf(f));
 }
 
 // ---------- Menu clic droit ----------
@@ -140,8 +185,8 @@ export function showMenu(x: number, y: number, entries: MenuEntry[]) {
     .join("");
   document.body.appendChild(m);
   const r = m.getBoundingClientRect();
-  m.style.left = `${Math.min(x, window.innerWidth - r.width - 8)}px`;
-  m.style.top = `${Math.min(y, window.innerHeight - r.height - 8)}px`;
+  m.style.left = `${Math.max(8, Math.min(x, window.innerWidth - r.width - 8))}px`;
+  m.style.top = `${Math.max(8, Math.min(y, window.innerHeight - r.height - 8))}px`;
   const close = () => (m.remove(), window.removeEventListener("mousedown", out, true), window.removeEventListener("keydown", esc_, true));
   const out = (e: MouseEvent) => !m.contains(e.target as Node) && close();
   const esc_ = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -179,7 +224,7 @@ function dragImage(count: number): string {
   return c.toDataURL("image/png");
 }
 
-async function dragOut(ctx: ModuleContext, paths: string[]) {
+export async function dragOut(ctx: ModuleContext, paths: string[]) {
   try {
     const onEvent = new Channel<unknown>();
     await ctx.invoke("plugin:drag|start_drag", { item: paths, image: dragImage(paths.length), onEvent });
@@ -190,24 +235,77 @@ async function dragOut(ctx: ModuleContext, paths: string[]) {
 
 // ---------- La grille ----------
 
-export function renderFileGrid(el: HTMLElement, ctx: ModuleContext, items: FileItem[], size: ViewSize, opts: GridOptions) {
+const CHUNK = 240;
+
+function itemHtml(f: FileItem, i: number, size: ViewSize, variant?: "tiles" | "cards"): string {
+  const star = isFavorite(f.path) ? `<span class="fg-star" title="Favori" aria-label="Favori">★</span>` : "";
+  const title = esc(f.target ? `${f.path}\n→ ${f.target}` : f.path);
+  if (variant === "tiles") return `<div class="fg-item" role="option" data-i="${i}" title="${esc(f.name)}">${thumb(f)}${star}</div>`;
+  if (variant === "cards")
+    return `<div class="fg-item" role="option" data-i="${i}" title="${title}">${thumb(f)}${star}<span class="fg-name ellipsis">${esc(f.name.replace(/\.[^.]+$/, ""))}</span>
+      <span class="fg-meta">${[f.modified ? fmtDate(f.modified) : "", f.size != null ? fmtBytes(f.size) : ""].filter(Boolean).join(" · ")}</span></div>`;
+  if (size === "list")
+    return `<div class="fg-item" role="option" data-i="${i}" title="${title}">${thumb(f)}<span class="fg-name ellipsis">${star}${esc(f.name)}</span>
+      <span class="fg-meta ellipsis">${esc(folderOf(f.path))}</span><span class="fg-meta">${f.size != null ? fmtBytes(f.size) : ""}</span><span class="fg-meta">${f.modified ? fmtDate(f.modified) : ""}</span></div>`;
+  return `<div class="fg-item" role="option" data-i="${i}" title="${title}">${thumb(f)}${star}<span class="fg-name">${esc(f.target ? f.name.replace(/\.lnk$/i, "") : f.name)}</span></div>`;
+}
+
+type Host = HTMLElement & { _fgCleanup?: () => void };
+
+/**
+ * Affiche `items` dans `el`. Renvoie une fonction de nettoyage (observateurs
+ * des aperçus et de la pagination) ; elle est aussi appelée au rendu suivant.
+ */
+export function renderFileGrid(el: HTMLElement, ctx: ModuleContext, items: FileItem[], size: ViewSize, opts: GridOptions): () => void {
   const selected = new Set<number>();
+  let anchor = -1;
   el.classList.add("fg-host");
   el.tabIndex = 0;
-  el.innerHTML = items.length
-    ? `<div class="fg fg-${size}" role="listbox" aria-multiselectable="true">${items
-        .map((f, i) => size === "list"
-          ? `<div class="fg-item" role="option" data-i="${i}" title="${esc(f.path)}">${thumb(f)}<span class="fg-name ellipsis">${esc(f.name)}</span>
-              <span class="fg-meta ellipsis">${esc(folderOf(f.path))}</span><span class="fg-meta">${f.size != null ? fmtBytes(f.size) : ""}</span><span class="fg-meta">${f.modified ? fmtDate(f.modified) : ""}</span></div>`
-          : `<div class="fg-item" role="option" data-i="${i}" title="${esc(f.path)}">${thumb(f)}<span class="fg-name">${esc(f.name)}</span></div>`)
-        .join("")}</div>`
-    : `<p class="sub fg-empty">${opts.folder ? "Ce dossier est vide." : "Aucun fichier."}</p>`;
+  (el as Host)._fgCleanup?.();
+  const lazy = lazyLoader();
+  let stopPages = () => {};
 
   const sel = () => [...selected].map((i) => items[i]);
-  const mark = () => el.querySelectorAll<HTMLElement>(".fg-item").forEach((n) => n.classList.toggle("sel", selected.has(Number(n.dataset.i))));
+  const mark = () =>
+    el.querySelectorAll<HTMLElement>(".fg-item").forEach((n) => {
+      const on = selected.has(Number(n.dataset.i));
+      n.classList.toggle("sel", on);
+      n.setAttribute("aria-selected", String(on));
+    });
+
+  if (!items.length) {
+    el.innerHTML = `<p class="sub fg-empty">${esc(opts.empty ?? (opts.folder ? "Ce dossier est vide." : "Aucun fichier."))}</p>`;
+  } else {
+    el.innerHTML = `<div class="fg ${opts.variant ? `fg-${opts.variant}` : `fg-${size}`}" role="listbox" aria-multiselectable="true"></div>`;
+    const box = el.firstElementChild as HTMLElement;
+    let lastGroup: string | null = null;
+    // Les longues listes s'affichent par morceaux, au fil du défilement.
+    stopPages = paginate(box, items.length, CHUNK, (from, to) => {
+      let html = "";
+      for (let i = from; i < to; i++) {
+        if (opts.groupBy) {
+          const g = opts.groupBy(items[i]);
+          if (g !== lastGroup) {
+            let n = 0;
+            for (let k = i; k < items.length && opts.groupBy(items[k]) === g; k++) n++;
+            html += `<div class="fg-group" role="presentation"><b>${esc(g)}</b><span class="sub">${n.toLocaleString("fr-FR")}</span></div>`;
+            lastGroup = g;
+          }
+        }
+        html += itemHtml(items[i], i, size, opts.variant);
+      }
+      box.insertAdjacentHTML("beforeend", html);
+      lazy.watch(box);
+      mark();
+    });
+  }
+  const cleanup = () => (lazy.disconnect(), stopPages());
+  (el as Host)._fgCleanup = cleanup;
+
   const open = (f: FileItem, i: number) => {
     if (f.dir && opts.openDir) return opts.openDir(f.path);
     if (isImage(f) || isVideo(f)) return openViewer(items, i, ctx);
+    if (isAudio(f)) return playAudio(items, f);
     ctx.invoke("launch_path", { path: f.path }).catch((e) => ctx.toast(String(e), true));
   };
   const trash = async (list: FileItem[]) => {
@@ -235,7 +333,7 @@ export function renderFileGrid(el: HTMLElement, ctx: ModuleContext, items: FileI
     ctx.toast(`Extraction de ${f.name}…`);
     try {
       const dest = await ctx.invoke<string>("archive_extract", { path: f.path });
-      ctx.toast("Extrait dans " + dest.split(/[\\/]/).pop());
+      ctx.toast("Extrait dans " + nameOf(dest));
       opts.refresh();
     } catch (e) {
       ctx.toast(String(e), true);
@@ -250,16 +348,27 @@ export function renderFileGrid(el: HTMLElement, ctx: ModuleContext, items: FileI
       ctx.toast(String(e), true);
     }
   };
+  const fav = (f: FileItem, i: number) => {
+    ctx.toast(toggleFavorite(f) ? "Ajouté aux favoris" : "Retiré des favoris");
+    const n = el.querySelector<HTMLElement>(`.fg-item[data-i="${i}"]`);
+    if (n) n.outerHTML = itemHtml(f, i, size, opts.variant);
+    lazy.watch(el);
+    mark();
+  };
 
   const itemMenu = (x: number, y: number, i: number) => {
     if (!selected.has(i)) (selected.clear(), selected.add(i), mark());
     const list = sel();
     const f = items[i];
     const one = list.length === 1;
+    const parent = folderOf(f.path);
+    const media = isImage(f) || isVideo(f) || isAudio(f);
     const entries: MenuEntry[] = [
-      [f.dir ? "Ouvrir" : isImage(f) || isVideo(f) ? "Aperçu" : "Ouvrir", () => open(f, i), "Entrée"],
-      ...(!f.dir && (isImage(f) || isVideo(f)) ? [["Ouvrir avec l'app par défaut", () => ctx.invoke("launch_path", { path: f.path })] as MenuEntry] : []),
+      [f.dir ? "Ouvrir" : isImage(f) || isVideo(f) ? "Aperçu" : isAudio(f) ? "Écouter" : "Ouvrir", () => open(f, i), "Entrée"],
+      ...(media ? [["Ouvrir avec l'app par défaut", () => ctx.invoke("launch_path", { path: realPath(f) }).catch((e) => ctx.toast(String(e), true))] as MenuEntry] : []),
+      ...(opts.openDir && parent !== opts.folder ? [["Afficher dans son dossier", () => opts.openDir!(parent)] as MenuEntry] : []),
       ["Ouvrir l'emplacement", () => ctx.invoke("reveal_path", { path: f.path }).catch((e) => ctx.toast(String(e), true))],
+      ...(one ? [[isFavorite(f.path) ? "Retirer des favoris" : "Ajouter aux favoris", () => fav(f, i)] as MenuEntry] : []),
       "-",
       ["Couper", () => copyFiles(ctx, list.map((x) => x.path), true), "Ctrl+X"],
       ["Copier", () => copyFiles(ctx, list.map((x) => x.path), false), "Ctrl+C"],
@@ -281,11 +390,11 @@ export function renderFileGrid(el: HTMLElement, ctx: ModuleContext, items: FileI
       ["Nouveau dossier", newFolder],
       "-",
       ["Actualiser", opts.refresh, "F5"],
-      ["Ouvrir dans l'Explorateur", () => ctx.invoke("launch_path", { path: opts.folder })],
+      ["Ouvrir dans l'Explorateur", () => ctx.invoke("launch_path", { path: opts.folder }).catch((e) => ctx.toast(String(e), true))],
     ]);
   };
 
-  // Souris : sélection, double-clic, clic droit, glisser vers l'extérieur.
+  // Souris : sélection (Ctrl, Maj), double-clic, clic droit, glisser vers l'extérieur.
   let down: { x: number; y: number; i: number } | null = null;
   el.onmousedown = (e) => {
     const n = (e.target as HTMLElement).closest<HTMLElement>(".fg-item");
@@ -295,8 +404,12 @@ export function renderFileGrid(el: HTMLElement, ctx: ModuleContext, items: FileI
     }
     const i = Number(n.dataset.i);
     if (e.button === 0) {
-      if (e.ctrlKey || e.metaKey) selected.has(i) ? selected.delete(i) : selected.add(i);
+      if (e.shiftKey && anchor >= 0) {
+        selected.clear();
+        for (let k = Math.min(anchor, i); k <= Math.max(anchor, i); k++) selected.add(k);
+      } else if (e.ctrlKey || e.metaKey) selected.has(i) ? selected.delete(i) : selected.add(i);
       else if (!selected.has(i)) (selected.clear(), selected.add(i));
+      if (!e.shiftKey) anchor = i;
       mark();
       down = { x: e.clientX, y: e.clientY, i };
     }
@@ -334,8 +447,7 @@ export function renderFileGrid(el: HTMLElement, ctx: ModuleContext, items: FileI
     else return;
     e.preventDefault();
   };
-  // Les vidéos montrent leur image à 1 s sans se lancer.
-  el.querySelectorAll<HTMLVideoElement>("video").forEach((v) => (v.onerror = () => v.replaceWith(Object.assign(document.createElement("span"), { className: "fg-fallback" }))));
+  return cleanup;
 }
 
 /** Boutons de taille d'affichage (petit, moyen, grand, liste). */

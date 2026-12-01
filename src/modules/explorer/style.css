@@ -1,0 +1,32 @@
+/* Mes fichiers : emplacements à gauche, fichiers à droite. */
+.fm-host > .fx { flex: 1; }
+.fx { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; min-height: 0; height: 100%; }
+.fx-side { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; padding-right: 10px; border-right: 1px solid var(--border); }
+.fx-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 12px 10px 4px; }
+.fx-place { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); position: relative; flex-wrap: wrap; }
+.fx-place > .ico { flex-shrink: 0; color: var(--muted); }
+.fx-place > .ellipsis { flex: 1; min-width: 0; }
+.fx-place:hover { background: var(--chip); }
+.fx-place:focus-visible { outline: 2px solid var(--accent); }
+.fx-place.on { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.fx-place.on > .ico { color: var(--accent); }
+.fx-count { font-size: 11px; color: var(--muted); font-weight: 500; }
+.fx-disk { flex-basis: 100%; height: 4px; margin: 2px 0 0 28px; border-radius: 4px; background: var(--chip); overflow: hidden; }
+.fx-disk > span { display: block; height: 100%; background: var(--accent); }
+.fx-pc { margin-top: 8px; }
+.fx-main { min-width: 0; }
+.fx-info { min-height: 16px; }
+.fm-here { padding: 4px 6px; font-size: 14px; }
+.fm-path { overflow-x: auto; scrollbar-width: none; }
+.fm-bar .icon-btn { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; }
+.fm-bar .icon-btn:disabled { opacity: 0.35; cursor: default; background: none; }
+.fx .fm-grid { background: var(--surface); }
+
+@media (max-width: 820px) {
+  .fx { grid-template-columns: minmax(0, 1fr); }
+  .fx-side { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 0 0 8px; }
+  .fx-title, .fx-disk { display: none; }
+  .fx-place { flex-wrap: nowrap; white-space: nowrap; }
+  .fx-place > .ellipsis { overflow: visible; }
+  .fx-pc { margin-top: 0; }
+}

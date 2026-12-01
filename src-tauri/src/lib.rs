@@ -14,6 +14,8 @@ mod hwmon;
 mod launchers;
 mod media;
 mod mediactl;
+mod medialib;
+mod mediatags;
 mod mood;
 mod oauth;
 mod optimize;
@@ -272,6 +274,8 @@ pub fn run() {
             tools::open_this_pc,
             tools::spotify_launch,
             fileops::dir_list,
+            medialib::media_library,
+            medialib::media_meta,
             fileops::files_paste,
             fileops::files_trash,
             fileops::file_rename,

@@ -38,6 +38,8 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   disk_clear: "fs.scan",
   user_folders: "fs.recent",
   recent_files: "fs.recent",
+  media_library: "fs.recent",
+  media_meta: "fs.recent",
   finder_search: "fs.search",
   dir_list: "fs.manage",
   files_paste: "fs.manage",

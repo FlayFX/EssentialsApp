@@ -132,6 +132,17 @@ if (!load<boolean>("migrations.maintenance", false)) {
   save("migrations.maintenance", true);
 }
 
+/** Fichiers : vues Vidéos et Musique ajoutées aux installations existantes. */
+if (!load<boolean>("migrations.fichiers2", false)) {
+  if (isAppInstalled("fichiers")) {
+    for (const m of ["videos", "music"]) {
+      installModule(m);
+      if (!appModuleIds("fichiers").includes(m)) addModuleToApp("fichiers", m);
+    }
+  }
+  save("migrations.fichiers2", true);
+}
+
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
 function renderDesk(el: HTMLElement, deskId = lastDesk()): Cleanup {
   const desk = getDesks().find((d) => d.id === deskId) ?? getDesks()[0];

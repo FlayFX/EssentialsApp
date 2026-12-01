@@ -3,13 +3,13 @@ import type { AppDefinition } from "../core/types";
 const app: AppDefinition = {
   id: "fichiers",
   name: "Fichiers",
-  description: "Dossiers, fichiers récents, recherche instantanée, photos et carte de l’espace disque.",
+  description: "Tes photos, vidéos, musiques et documents : récents, favoris, dossiers, recherche instantanée et carte de l’espace disque.",
   icon: "📁",
   version: "1.0.0",
   author: "EssentialsApp",
   category: "fichiers",
   default: true,
-  modules: ["explorer", "file-search", "gallery", "disk"],
+  modules: ["explorer", "gallery", "videos", "music", "file-search", "disk"],
   defaultTab: "explorer",
 };
 

@@ -1,0 +1,10 @@
+/* Photos : frise par mois. */
+.ph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ph-filters { margin-bottom: 10px; }
+.ph-host { padding: 10px; }
+.ph-grid { outline: none; min-height: 200px; }
+.ph-z { display: block; border: 1.8px solid currentColor; border-radius: 3px; }
+.ph-z-s { width: 8px; height: 8px; }
+.ph-z-m { width: 12px; height: 12px; }
+.ph-z-l { width: 16px; height: 16px; }
+.ph-widget { height: 100%; overflow-y: auto; --tile: 84px; }
