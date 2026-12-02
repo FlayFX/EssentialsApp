@@ -214,7 +214,7 @@ if (!load<boolean>("migrations.jeux", false)) {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key || !/^essentials\.(board\.[^]*\.(layout|slots)|home\.layout)$/.test(key)) continue;
+      if (!key || !/^essentials\.(board\.[^]*\.(layout|slots)|home\.(layout|slots))$/.test(key)) continue;
       const raw = localStorage.getItem(key);
       if (raw?.includes('"mood-launcher"')) localStorage.setItem(key, raw.split('"mood-launcher"').join('"games-carousel"'));
     }
