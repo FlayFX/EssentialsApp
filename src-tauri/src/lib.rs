@@ -292,6 +292,7 @@ pub fn run() {
             launchers::apps_recent,
             launchers::apps_installed,
             launchers::game_art,
+            launchers::process_running,
             devupdate::dev_status,
             devupdate::dev_update,
             devupdate::dev_launcher,

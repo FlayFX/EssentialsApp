@@ -183,6 +183,41 @@ if (!load<boolean>("migrations.bento", false)) {
   applyTheme(currentTheme());
 }
 
+/**
+ * Jeux remplace Setups : l'app Jeux prend la place de Setups dans la barre,
+ * le carrousel « Mes jeux » remplace « Mes setups » sur l'Accueil et les
+ * Bureaux. Les setups sont gardés (Setups libres, ou reliés à leur jeu).
+ */
+if (!load<boolean>("migrations.jeux", false)) {
+  if (ALL_APPS.some((a) => a.id === "jeux")) {
+    if (!isAppInstalled("jeux")) installApp("jeux");
+    save("apps.installed", load<string[]>("apps.installed", []).filter((id) => id !== "mood-auto"));
+    save("modules.installed", load<string[]>("modules.installed", []).filter((id) => id !== "mood-launcher"));
+    updateSettings((x) => {
+      const at = x.nav.order.indexOf("mood-auto");
+      x.nav.order = x.nav.order.filter((id) => id !== "jeux");
+      if (at >= 0) x.nav.order.splice(x.nav.order.indexOf("mood-auto"), 1, "jeux");
+      else {
+        const i = x.nav.order.indexOf("systeme");
+        x.nav.order.splice(i >= 0 ? i + 1 : x.nav.order.length, 0, "jeux");
+      }
+      x.nav.hidden = x.nav.hidden.filter((id) => id !== "jeux" && id !== "mood-auto");
+    });
+  }
+  // Dispositions enregistrées (Accueil, Bureaux et leurs sauvegardes).
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !/^essentials\.(board\.[^]*\.(layout|slots)|home\.layout)$/.test(key)) continue;
+      const raw = localStorage.getItem(key);
+      if (raw?.includes('"mood-launcher"')) localStorage.setItem(key, raw.split('"mood-launcher"').join('"games-carousel"'));
+    }
+  } catch {
+    /* stockage indisponible */
+  }
+  save("migrations.jeux", true);
+}
+
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
 function renderDesk(el: HTMLElement, deskId = lastDesk()): Cleanup {
   const desk = getDesks().find((d) => d.id === deskId) ?? getDesks()[0];

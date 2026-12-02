@@ -141,7 +141,7 @@ export function renderSettings(page: HTMLElement, withHeader = true): Cleanup {
         <div id="keys-app"></div>
         <p class="sub mt">Partout dans Windows (même en jeu).</p>
         <div id="keys-global"></div>
-        <p class="sub">Chaque setup peut aussi avoir son raccourci, dans l'app Setups.</p>
+        <p class="sub">Chaque setup peut aussi avoir son raccourci, dans l'app Jeux.</p>
       </section>
 
       <section class="panel"><h2>À propos</h2>

@@ -17,6 +17,7 @@ import {
 import { showMenu } from "../../shared/filegrid";
 import { api } from "../../shared/spotify";
 import { icon } from "../../core/icons";
+import { allMeta } from "../../shared/games";
 
 const ICONS = ["✨", "💼", "🎯", "🎮", "🛋️", "🎧", "📚", "🎬", "🌙", "☀️", "🔥", "🧠", "🏋️", "🍿", "💬", "🚀"];
 const COLORS = ["#4f8cff", "#8b5cf6", "#ec4899", "#ff4655", "#f59e0b", "#10b981", "#06b6d4", "#64748b"];
@@ -186,7 +187,11 @@ function stepFields(s: MoodStep, i: number, monitors: Monitor[]): string {
   }
 }
 
-async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () => void) {
+/**
+ * Éditeur d'un setup, réutilisé par la Bibliothèque de jeux (setup d'un jeu).
+ * `backLabel` : texte du bouton retour.
+ */
+export async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () => void, backLabel = "← Setups libres") {
   const monitors = await ctx.invoke<Monitor[]>("mood_monitors").catch(() => []);
   const plans = await ctx.invoke<{ guid: string; name: string }[]>("power_plans").catch(() => []);
   const isNew = !getMoods().some((m) => m.id === mood.id);
@@ -200,7 +205,7 @@ async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, back: () 
   const draw = () => {
     el.innerHTML =
       pageHeader(`${mood.icon} ${mood.name}`, `${mood.steps.length} étape${mood.steps.length > 1 ? "s" : ""}`,
-        `<button class="btn secondary" id="back">← Mes setups</button>
+        `<button class="btn secondary" id="back">${esc(backLabel)}</button>
          ${isNew ? "" : `<button class="btn secondary" id="shortcut" title="Crée une icône sur le Bureau Windows qui lance ce setup">🖥️ Raccourci Bureau</button>`}
          <button class="btn secondary" id="save">💾 Enregistrer</button>
          <button class="btn" id="run" style="background:${mood.color}">▶ Lancer</button>`) +
@@ -440,9 +445,11 @@ function full(el: HTMLElement, ctx: ModuleContext) {
   let stopEditor: (() => void) | void;
   const list = () => {
     stopEditor?.();
-    const moods = getMoods();
+    // Les setups reliés à un jeu sont dans la Bibliothèque (fiche du jeu).
+    const linked = new Set(Object.values(allMeta()).map((x) => x.setupId).filter(Boolean));
+    const moods = getMoods().filter((m) => !linked.has(m.id));
     el.innerHTML =
-      pageHeader("Setups", "Prépare ton PC en un clic : tes apps et ton jeu, ta musique, chaque fenêtre sur le bon écran",
+      pageHeader("Setups libres", `Prépare ton PC en un clic pour travailler, te poser ou streamer : tes apps sur le bon écran, ta musique, le reste rangé.${linked.size ? ` Les setups de tes jeux (${linked.size}) sont dans la Bibliothèque.` : ""}`,
         `<button class="btn" id="new">＋ Nouveau setup</button>`) +
       (moods.length
         ? `<div class="su-grid">${moods.map((m) => `<article class="su-card" style="--mood:${m.color}">
@@ -527,12 +534,12 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
 const module: EssentialsModule = {
   id: "moods",
-  name: "Mes setups",
-  description: "Crée tes setups : ton jeu et tes apps sur les bons écrans, ta musique, le volume, le reste rangé — en un clic ou depuis le Bureau.",
+  name: "Setups libres",
+  description: "Tes setups sans jeu (Travail, Chill…) : tes apps sur les bons écrans, ta musique, le volume, le reste rangé — en un clic ou depuis le Bureau.",
   icon: "🪄",
   version: "1.0.0",
   author: "EssentialsApp",
-  apps: ["mood-auto"],
+  apps: ["jeux"],
   category: "productivité",
   permissions: ["apps.run", "media", "system.optimize", "audio"],
   full,

@@ -206,6 +206,40 @@ const STARTUP = [
 let demoWebSleeping = 0;
 let demoGameMode = true;
 
+/** Bibliothèque de jeux de la démo : vrais identifiants Steam (jaquettes en ligne), les autres boutiques sans image. */
+function demoGames() {
+  const steam = (appid: number, name: string, process: string, dir: string) => {
+    const b = `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}`;
+    return { name, path: `steam://rungameid/${appid}`, args: "", process, source: "Steam", image: `${b}/header.jpg`, last_used: 0,
+      cover: `${b}/library_600x900.jpg`, hero: `${b}/library_hero.jpg`, logo: `${b}/logo.png`, dir: `D:\\SteamLibrary\\steamapps\\common\\${dir}`, appid: String(appid) };
+  };
+  const other = (name: string, source: string, path: string, process: string, dir: string, args = "") =>
+    ({ name, path, args, process, source, image: "", last_used: 0, cover: "", hero: "", logo: "", dir, appid: "" });
+  const epic = (name: string, app: string, process: string) => other(name, "Epic", `com.epicgames.launcher://apps/${app}?action=launch&silent=true`, process, `C:\\Program Files\\Epic Games\\${name.replace(/[^\w ]/g, "")}`);
+  const riot = "C:\\Riot Games\\Riot Client\\RiotClientServices.exe";
+  return [
+    steam(730, "Counter-Strike 2", "cs2.exe", "Counter-Strike Global Offensive"),
+    steam(1086940, "Baldur's Gate 3", "bg3.exe", "Baldurs Gate 3"),
+    steam(1091500, "Cyberpunk 2077", "Cyberpunk2077.exe", "Cyberpunk 2077"),
+    steam(1245620, "ELDEN RING", "eldenring.exe", "ELDEN RING"),
+    steam(1145350, "Hades II", "Hades2.exe", "Hades II"),
+    steam(367520, "Hollow Knight", "hollow_knight.exe", "Hollow Knight"),
+    steam(413150, "Stardew Valley", "Stardew Valley.exe", "Stardew Valley"),
+    steam(1172470, "Apex Legends", "r5apex.exe", "Apex Legends"),
+    epic("Rocket League", "Sugar%3A9773aa1aa54f4f7b80e44bef04986cea%3ASugar", "RocketLeague.exe"),
+    epic("Fortnite", "fn%3A4fe75bbc5a674f4f9b356b5c90567da5%3AFortnite", "FortniteClient-Win64-Shipping.exe"),
+    epic("Alan Wake 2", "dc9d2e595d0e4650b35d659f90d41059%3A4f0c34d469bb47b2bcf5b377f47ccfe3%3ADawnwalker", "AlanWake2.exe"),
+    other("VALORANT", "Riot", riot, "VALORANT-Win64-Shipping.exe", "", "--launch-product=valorant --launch-patchline=live"),
+    other("League of Legends", "Riot", riot, "League of Legends.exe", "", "--launch-product=league_of_legends --launch-patchline=live"),
+    other("Forza Horizon 5", "Xbox", "%SystemRoot%\\explorer.exe", "ForzaHorizon5.exe", "D:\\XboxGames\\Forza Horizon 5\\Content", "shell:AppsFolder\\Microsoft.624F8B84B80_8wekyb3d8bbwe!Game"),
+    other("Halo Infinite", "Xbox", "%SystemRoot%\\explorer.exe", "HaloInfinite.exe", "D:\\XboxGames\\Halo Infinite\\Content", "shell:AppsFolder\\Microsoft.254428597CFE2_8wekyb3d8bbwe!Game"),
+    other("The Witcher 3: Wild Hunt", "GOG", "C:\\GOG Games\\The Witcher 3 Wild Hunt\\bin\\x64\\witcher3.exe", "witcher3.exe", "C:\\GOG Games\\The Witcher 3 Wild Hunt"),
+    other("Disco Elysium", "GOG", "C:\\GOG Games\\Disco Elysium\\disco.exe", "disco.exe", "C:\\GOG Games\\Disco Elysium"),
+    other("Assassin's Creed Mirage", "Ubisoft", "uplay://launch/13227/0", "ACMirage.exe", "C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\games\\Assassin's Creed Mirage"),
+    other("Rainbow Six Siege", "Ubisoft", "uplay://launch/635/0", "RainbowSix.exe", "C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\games\\Tom Clancy's Rainbow Six Siege"),
+  ];
+}
+
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   ...diskHandlers,
   app_memory: () => ({ bytes: Math.round((demoWebSleeping ? 268 : 412) * 1024 ** 2 + rand(-6, 6) * 1024 ** 2), processes: demoWebSleeping ? 7 : 11, web_views: demoWebSleeping ? 1 : 3, sleeping: demoWebSleeping }),
@@ -286,11 +320,8 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     .map((n, i) => ({ name: n, path: `C:\\Users\\Demo\\Documents\\${n}`, modified: now() - i * 5400, size: 1e6, dir: false })),
   list_images: () => demoLibrary().filter((f) => f.kind === "photo"),
   dev_status: () => ({ available: true, branch: "main", head: "280eb57 Setups: no duplicate games", behind: 2, changes: ["Paramètres : bouton Récupérer les nouveautés", "Setups : plus de doublons dans les jeux"], dirty: false }),
-  games_list: () => [
-    { name: "Counter-Strike 2", path: "steam://rungameid/730", args: "", process: "cs2.exe", source: "Steam", image: "", last_used: 0 },
-    { name: "Rocket League", path: "com.epicgames.launcher://apps/rl", args: "", process: "RocketLeague.exe", source: "Epic", image: "", last_used: 0 },
-    { name: "VALORANT", path: "C:\\Riot Games\\Riot Client\\RiotClientServices.exe", args: "--launch-product=valorant --launch-patchline=live", process: "VALORANT-Win64-Shipping.exe", source: "Riot", image: "", last_used: 0 },
-  ],
+  games_list: () => demoGames(),
+  process_running: () => [],
   apps_recent: () => ["Discord", "Spotify", "Google Chrome", "Visual Studio Code", "OBS Studio"].map((n, i) => ({ name: n, path: `C:\\Apps\\${n}.lnk`, args: "", process: `${n.split(" ")[0]}.exe`, source: "Récent", image: "", last_used: now() - i * 7200 })),
   apps_installed: () => ["7-Zip", "Discord", "Google Chrome", "OBS Studio", "Spotify", "Steam", "VibranceGUI", "Visual Studio Code"].map((n) => ({ name: n, path: `C:\\Apps\\${n}.lnk`, args: "", process: `${n.split(" ")[0]}.exe`, source: "Menu Démarrer", image: "", last_used: 0 })),
   dir_list: (a) => demoDir(a),
@@ -410,4 +441,29 @@ try {
 import { newMood, templates } from "../shared/moods";
 if (localStorage.getItem("essentials.data.moods") === null) {
   localStorage.setItem("essentials.data.moods", JSON.stringify(templates().map((t) => newMood(t))));
+}
+
+// Démo : une bibliothèque de jeux déjà vécue (favoris, temps de jeu, carrousel, un jeu ajouté à la main).
+import { gameId } from "../shared/games";
+if (localStorage.getItem("essentials.data.games.meta") === null) {
+  const day = 86400000;
+  const t = Date.now();
+  const all = demoGames();
+  const id = (name: string) => gameId(all.find((g) => g.name === name)!);
+  const minecraft = { name: "Minecraft", path: "C:\\XboxGames\\Minecraft Launcher\\Content\\Minecraft.exe", args: "", process: "Minecraft.exe", source: "Manuel", image: "", last_used: 0 };
+  localStorage.setItem("essentials.data.games.manual", JSON.stringify([minecraft]));
+  const meta: Record<string, Record<string, unknown>> = {
+    [id("Counter-Strike 2")]: { favorite: true, inCarousel: true, carouselOrder: 0, playMinutes: 3126, lastPlayed: t - 3 * 3600000, addedAt: t - 200 * day },
+    [id("VALORANT")]: { favorite: true, inCarousel: true, carouselOrder: 1, playMinutes: 1874, lastPlayed: t - day, addedAt: t - 160 * day, outline: "fire" },
+    [id("Baldur's Gate 3")]: { inCarousel: true, carouselOrder: 2, playMinutes: 412, lastPlayed: t - 2 * day, addedAt: t - 40 * day },
+    [id("Hades II")]: { favorite: true, inCarousel: true, carouselOrder: 3, playMinutes: 96, lastPlayed: t - 5 * day, addedAt: t - 9 * day },
+    [id("Rocket League")]: { inCarousel: true, carouselOrder: 4, playMinutes: 640, lastPlayed: t - 12 * day, addedAt: t - 300 * day },
+    [id("Forza Horizon 5")]: { inCarousel: true, carouselOrder: 5, playMinutes: 205, lastPlayed: t - 20 * day, addedAt: t - 90 * day },
+    [id("ELDEN RING")]: { inCarousel: true, carouselOrder: 6, playMinutes: 7310, lastPlayed: t - 30 * day, addedAt: t - 400 * day },
+    [id("Stardew Valley")]: { favorite: true, playMinutes: 2290, lastPlayed: t - 45 * day, addedAt: t - 500 * day },
+    [id("The Witcher 3: Wild Hunt")]: { playMinutes: 4400, lastPlayed: t - 120 * day, addedAt: t - 700 * day },
+    [id("Rainbow Six Siege")]: { hidden: true, addedAt: t - 350 * day },
+    [gameId(minecraft)]: { inCarousel: true, carouselOrder: 7, playMinutes: 860, lastPlayed: t - 8 * day, addedAt: t - 3 * day },
+  };
+  localStorage.setItem("essentials.data.games.meta", JSON.stringify(meta));
 }

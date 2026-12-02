@@ -22,10 +22,44 @@ pub struct Launchable {
     image: String,
     /// Dernière utilisation (secondes Unix), pour les apps récentes.
     last_used: u64,
+    /// Jaquette portrait 600×900 (bibliothèque de jeux), si connue.
+    cover: String,
+    /// Grande image de fond 1920×620, si connue.
+    hero: String,
+    /// Logo du jeu (PNG transparent), si connu.
+    logo: String,
+    /// Dossier d'installation, si connu (« Ouvrir l'emplacement »).
+    dir: String,
+    /// Identifiant Steam du jeu (vide pour les autres boutiques).
+    appid: String,
 }
 
 fn item(name: &str, path: String, args: &str, process: String, source: &str) -> Launchable {
-    Launchable { name: name.to_string(), path, args: args.to_string(), process, source: source.to_string(), image: String::new(), last_used: 0 }
+    Launchable {
+        name: name.to_string(),
+        path,
+        args: args.to_string(),
+        process,
+        source: source.to_string(),
+        image: String::new(),
+        last_used: 0,
+        cover: String::new(),
+        hero: String::new(),
+        logo: String::new(),
+        dir: String::new(),
+        appid: String::new(),
+    }
+}
+
+/// Images Steam d'un jeu (CDN public) : bannière, jaquette, fond, logo.
+fn with_steam_art(mut g: Launchable, id: &str) -> Launchable {
+    let base = format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}");
+    g.image = format!("{base}/header.jpg");
+    g.cover = format!("{base}/library_600x900.jpg");
+    g.hero = format!("{base}/library_hero.jpg");
+    g.logo = format!("{base}/logo.png");
+    g.appid = id.to_string();
+    g
 }
 
 /// Exécutables à ignorer quand on devine celui d'un jeu.
@@ -135,8 +169,8 @@ fn steam_games() -> Vec<Launchable> {
             }
             let dir = vdf_values(&t, "installdir").into_iter().next().map(|d| apps.join("common").join(d));
             let process = dir.as_deref().and_then(guess_exe).unwrap_or_default();
-            let mut g = item(&name, format!("steam://rungameid/{id}"), "", process, "Steam");
-            g.image = format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/header.jpg");
+            let mut g = with_steam_art(item(&name, format!("steam://rungameid/{id}"), "", process, "Steam"), &id);
+            g.dir = dir.map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
             out.push(g);
         }
     }
@@ -156,7 +190,9 @@ fn epic_games() -> Vec<Launchable> {
                 let (ns, item_id, app) = (j["CatalogNamespace"].as_str()?, j["CatalogItemId"].as_str()?, j["AppName"].as_str()?);
                 let exe = j["LaunchExecutable"].as_str().unwrap_or("");
                 let process = Path::new(exe).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
-                Some(item(name, format!("com.epicgames.launcher://apps/{ns}%3A{item_id}%3A{app}?action=launch&silent=true"), "", process, "Epic"))
+                let mut g = item(name, format!("com.epicgames.launcher://apps/{ns}%3A{item_id}%3A{app}?action=launch&silent=true"), "", process, "Epic");
+                g.dir = j["InstallLocation"].as_str().unwrap_or("").to_string();
+                Some(g)
             })
             .collect()
     }
@@ -231,7 +267,9 @@ fn xbox_games() -> Vec<Launchable> {
                     .map(|n| n.rsplit(['\\', '/']).next().unwrap_or(&n).to_string())
                     .unwrap_or_default();
                 let title = e.file_name().to_string_lossy().into_owned();
-                out.push(item(&title, "%SystemRoot%\\explorer.exe".into(), &format!("shell:AppsFolder\\{name}_{publisher}!{app}"), process, "Xbox"));
+                let mut g = item(&title, "%SystemRoot%\\explorer.exe".into(), &format!("shell:AppsFolder\\{name}_{publisher}!{app}"), process, "Xbox");
+                g.dir = content.to_string_lossy().into_owned();
+                out.push(g);
             }
         }
         out
@@ -252,7 +290,10 @@ fn gog_games() -> Vec<Launchable> {
                 let name = reg::get_string(reg::HKLM, &k, "gameName")?;
                 let exe = reg::get_string(reg::HKLM, &k, "exe")?;
                 let process = Path::new(&exe).file_name()?.to_string_lossy().into_owned();
-                Some(item(&name, exe, "", process, "GOG"))
+                let dir = reg::get_string(reg::HKLM, &k, "path").unwrap_or_default();
+                let mut g = item(&name, exe, "", process, "GOG");
+                g.dir = dir;
+                Some(g)
             })
             .collect()
     }
@@ -272,7 +313,9 @@ fn ubisoft_games() -> Vec<Launchable> {
                 let p = PathBuf::from(dir.replace('/', "\\"));
                 let name = p.components().next_back()?.as_os_str().to_string_lossy().into_owned();
                 let process = guess_exe(&p).unwrap_or_default();
-                Some(item(&name, format!("uplay://launch/{id}/0"), "", process, "Ubisoft"))
+                let mut g = item(&name, format!("uplay://launch/{id}/0"), "", process, "Ubisoft");
+                g.dir = p.to_string_lossy().into_owned();
+                Some(g)
             })
             .collect()
     }
@@ -553,6 +596,10 @@ pub struct GameArt {
     header: String,
     /// Grande image de fond (1920×620).
     hero: String,
+    /// Jaquette portrait 600×900 (bibliothèque de jeux).
+    cover: String,
+    /// Logo du jeu (PNG transparent).
+    logo: String,
 }
 
 /// Image d'un jeu d'après son nom, via la recherche de la boutique Steam
@@ -584,5 +631,34 @@ fn art_for(id: u64, name: &str) -> GameArt {
         capsule: format!("{base}/capsule_616x353.jpg"),
         header: format!("{base}/header.jpg"),
         hero: format!("{base}/library_hero.jpg"),
+        cover: format!("{base}/library_600x900.jpg"),
+        logo: format!("{base}/logo.png"),
     }
+}
+
+/// Parmi `names` (ex. « cs2.exe »), ceux qui tournent en ce moment.
+/// Sert à mesurer le temps de jeu des jeux lancés depuis l'app.
+#[tauri::command]
+pub async fn process_running(app: tauri::AppHandle, names: Vec<String>) -> Result<Vec<String>, String> {
+    use tauri::Manager;
+    tauri::async_runtime::spawn_blocking(move || {
+        if names.iter().all(|n| n.trim().is_empty()) {
+            return Ok(vec![]);
+        }
+        crate::system::with_system(&app.state::<crate::system::SysState>(), |sys| {
+            sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing());
+            let running: std::collections::HashSet<String> = sys.processes().values().map(|p| p.name().to_string_lossy().to_lowercase()).collect();
+            names
+                .iter()
+                .filter(|n| {
+                    let low = n.trim().to_lowercase();
+                    // « cs2.exe » ou « cs2 » (Linux / macOS n'ont pas d'extension).
+                    !low.is_empty() && (running.contains(&low) || running.contains(low.trim_end_matches(".exe")))
+                })
+                .cloned()
+                .collect()
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }

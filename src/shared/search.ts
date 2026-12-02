@@ -1,7 +1,7 @@
 /**
  * Recherche globale (Ctrl+K), en deux parties :
  *
- * 1. Le contenu de l'app : pages, apps et leurs onglets, modules, setups,
+ * 1. Le contenu de l'app : pages, apps et leurs onglets, modules, jeux, setups,
  *    actions rapides, thèmes, réglages, tâches, pense-bête, presse-papiers.
  *    L'index est construit à l'ouverture de la recherche (instantané).
  * 2. Les fichiers du PC, façon Everything : le cœur natif garde en mémoire
@@ -24,6 +24,7 @@ import { allThemes, setCurrentTheme } from "../core/themes";
 import { updateSettings } from "../core/settings";
 import { esc, fmtBytes, toast } from "../core/ui";
 import { getMoods, runMood } from "./moods";
+import { allMeta, cachedGames, displayName, playGame, setupOf, SOURCE_LABEL } from "./games";
 import { getTasks } from "./tasks";
 import { checkForUpdates } from "./updater";
 import { askShort, claudeError, claudeKey, formatAnswer } from "./claude-ai";
@@ -64,7 +65,8 @@ function actions(navigate: (r: string) => void): Item[] {
     a("Faire une capture d'écran", "screenshot capture zone impr écran", "captures", () => invoke("screenshot_region", {}).catch(fail), "Zone ou écran entier"),
     a("Garder un clip (dernières secondes)", "clip replay enregistrement", "recorder", () => invoke("clip_save").catch(fail), "Le replay doit être actif"),
     a("Ouvrir Ce PC", "explorateur disque c: ordinateur", "pc", () => invoke("open_this_pc").catch(fail)),
-    a("Nouveau setup", "mood scénario créer setup", "mood-auto", () => openModule("moods")),
+    a("Bibliothèque de jeux", "jeux games steam epic xbox riot gog ubisoft playnite", "jeux", () => openModule("games")),
+    a("Nouveau setup libre", "mood scénario créer setup travail chill", "bolt", () => openModule("moods")),
     a("Récupérer les nouveautés (git pull)", "mise à jour update pull code nouveautés", "downloader", () => import("../pages/settings").then((m) => m.pullUpdates())),
     a("Vérifier les mises à jour", "update version nouvelle mise à jour", "downloader", () => checkForUpdates(true)),
     a("Réindexer les fichiers", "everything index recherche fichiers", "search", () => invoke("finder_reindex").then(() => toast("Indexation relancée")).catch(fail)),
@@ -97,8 +99,18 @@ function appIndex(navigate: (r: string) => void, clips: ClipEntry[]): Item[] {
     { kind: "Page", label: "Paramètres", hint: "Personnaliser › Système : mises à jour, démarrage, raccourcis, comptes", keys: "réglages options settings raccourcis", icon: ico("settings"), run: () => navigate("settings") },
     { kind: "Action", label: "Afficher l'Accueil sur le Bureau Windows", hint: "L'app transparente posée sur le fond d'écran", keys: "bureau windows transparent fond d'écran widgets desktop", icon: ico("desk"), run: () => (save("layer.enabled", true), invoke("desktop_layer_show").then(() => toast("Ton Accueil est sur le Bureau Windows")).catch(fail)) },
   ];
-  for (const m of getMoods()) {
-    out.push({ kind: "Setup", label: `Lancer ${m.name}`, hint: m.steps.length ? `${m.steps.length} étapes` : "", keys: `setup mood ${m.name}`, icon: ico("mood-auto"), run: () => runMood(m) });
+  // Jeux de la bibliothèque (avec leur setup s'ils en ont un).
+  const meta = allMeta();
+  const linked = new Set<string>();
+  for (const g of cachedGames()) {
+    const x = meta[g.id] ?? {};
+    if (x.hidden) continue;
+    const setup = setupOf(g, x);
+    if (setup) linked.add(setup.id);
+    out.push({ kind: "Jeu", label: `Lancer ${displayName(g, x)}`, hint: `${SOURCE_LABEL[g.source] ?? g.source}${setup ? " · avec son setup" : ""}`, keys: `jeu game jouer play ${g.name} ${g.source}`, icon: ico("jeux"), run: () => playGame(g) });
+  }
+  for (const m of getMoods().filter((x) => !linked.has(x.id))) {
+    out.push({ kind: "Setup", label: `Lancer ${m.name}`, hint: m.steps.length ? `${m.steps.length} étapes` : "", keys: `setup mood ${m.name}`, icon: ico("bolt"), run: () => runMood(m) });
   }
   out.push(...actions(navigate));
   for (const a of installedApps()) {
@@ -152,8 +164,8 @@ function score(item: Item, words: string[]): number {
   return 4;
 }
 
-/** Préférence : pages, setups et actions avant les éléments plus « lointains ». */
-const KIND_RANK: Record<string, number> = { Page: 0, Setup: 0, Action: 1, App: 1, Onglet: 2, Module: 2, Réglage: 3, Thème: 3, Tâche: 4, "Pense-bête": 4, Copié: 5, "À installer": 6 };
+/** Préférence : pages, jeux, setups et actions avant les éléments plus « lointains ». */
+const KIND_RANK: Record<string, number> = { Page: 0, Jeu: 0, Setup: 0, Action: 1, App: 1, Onglet: 2, Module: 2, Réglage: 3, Thème: 3, Tâche: 4, "Pense-bête": 4, Copié: 5, "À installer": 6 };
 
 function searchApp(index: Item[], q: string): Item[] {
   const words = norm(q).split(/\s+/).filter(Boolean);
@@ -296,7 +308,7 @@ export function attachSearch(
       (appHits.length ? `<div class="search-section">${q ? "Dans l'app" : "Suggestions"}</div>${appHits.map((r, i) => rowHtml(r, i)).join("")}` : "") +
       (q && fileRows.length ? `<div class="search-section">Sur le PC</div>${fileRows.map((r, i) => rowHtml(r, appHits.length + i)).join("")}` : "") +
       (!all.length && q ? `<p class="search-empty">Rien trouvé pour « ${esc(q)} ».</p>` : "") +
-      `<div class="search-foot"><span>${esc(status || "Apps, setups, actions, réglages, fichiers du PC… et « claude ta question »")}</span><span><kbd>↑↓</kbd> <kbd>Entrée</kbd> ouvrir · <kbd>Ctrl+Entrée</kbd> dossier · <kbd>ext:pdf</kbd></span></div>`;
+      `<div class="search-foot"><span>${esc(status || "Apps, jeux, setups, actions, réglages, fichiers du PC… et « claude ta question »")}</span><span><kbd>↑↓</kbd> <kbd>Entrée</kbd> ouvrir · <kbd>Ctrl+Entrée</kbd> dossier · <kbd>ext:pdf</kbd></span></div>`;
     panel.querySelectorAll<HTMLElement>("[data-i]").forEach((b) => {
       b.onmousedown = (e) => e.preventDefault();
       b.onclick = (e) => pick(Number(b.dataset.i), e.ctrlKey);
