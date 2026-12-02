@@ -353,6 +353,7 @@ pub fn run() {
             use tauri::Manager;
             if let tauri::WindowEvent::CloseRequested { .. } = event {
                 if window.label() == "main" {
+                    web::main_window_closing();
                     let app = window.app_handle();
                     let layer = desktop_layer::is_on(app);
                     if !layer {
