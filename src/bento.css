@@ -237,3 +237,9 @@ input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px;
 .mon-self[hidden] { display: none; }
 /* Mode jeu : plus aucune animation pendant un jeu en plein écran. */
 body.game-mode *, body.game-mode *::before, body.game-mode *::after { animation-play-state: paused !important; }
+
+/* Icônes (et non plus le caractère ⚙) : bouton Modules d'une app, Personnaliser de l'Accueil. */
+#manage { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; }
+.board-corner { display: inline-flex; align-items: center; gap: 6px; }
+/* Boutons avec une icône (ligne) devant le texte. */
+.btn:has(> .ico) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }

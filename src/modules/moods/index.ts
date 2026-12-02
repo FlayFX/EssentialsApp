@@ -206,9 +206,9 @@ export async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, ba
     el.innerHTML =
       pageHeader(`${mood.icon} ${mood.name}`, `${mood.steps.length} étape${mood.steps.length > 1 ? "s" : ""}`,
         `<button class="btn secondary" id="back">${esc(backLabel)}</button>
-         ${isNew ? "" : `<button class="btn secondary" id="shortcut" title="Crée une icône sur le Bureau Windows qui lance ce setup">🖥️ Raccourci Bureau</button>`}
-         <button class="btn secondary" id="save">💾 Enregistrer</button>
-         <button class="btn" id="run" style="background:${mood.color}">▶ Lancer</button>`) +
+         ${isNew ? "" : `<button class="btn secondary" id="shortcut" title="Crée une icône sur le Bureau Windows qui lance ce setup">${icon("pc", 16)} Raccourci Bureau</button>`}
+         <button class="btn secondary" id="save">Enregistrer</button>
+         <button class="btn" id="run" style="background:${mood.color}">${icon("play", 16)} Lancer</button>`) +
       `<div class="mood-editor">
         <section class="panel">
           <h2>Réglages</h2>
@@ -224,7 +224,7 @@ export async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, ba
             <div class="row"><button class="chip" id="img-file">Choisir une image…</button><button class="chip" id="img-auto" ${mood.image ? "" : "disabled"}>Image du jeu (auto)</button></div>
             <input class="input small" id="img-url" value="${esc(mood.image ?? "")}" placeholder="…ou colle un lien d'image (https://…)" />
             <span class="sub">${mood.image ? "Image personnalisée." : "Automatique : l'image du jeu du setup est cherchée toute seule."}</span></div>
-          ${isNew ? "" : `<div class="row mt"><button class="btn secondary small" id="dup">⧉ Dupliquer</button><button class="btn danger small" id="delete">Supprimer ce setup</button></div>`}
+          ${isNew ? "" : `<div class="row mt"><button class="btn secondary small" id="dup">Dupliquer</button><button class="btn danger small" id="delete">Supprimer ce setup</button></div>`}
         </section>
         <section class="panel">
           <h2>Ce qui s'ouvre où</h2>
@@ -463,7 +463,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
               <div class="su-steps">${m.steps.slice(0, 7).map((st) => `<span title="${esc(stepTitle(st))}">${STEP_INFO[st.kind][0]}</span>`).join("")}${m.steps.length > 7 ? `<span>+${m.steps.length - 7}</span>` : ""}
                 <span class="sub">${m.steps.length} étape${m.steps.length > 1 ? "s" : ""}</span></div>
               <div class="su-tags">${m.hotkey ? `<kbd>${esc(prettyKey(m.hotkey))}</kbd>` : ""}${m.onStartup ? `<span class="chip">Au démarrage</span>` : ""}</div>
-              <div class="row"><button class="btn small su-launch" data-run="${m.id}">▶ Lancer</button><button class="btn secondary small" data-edit="${m.id}">Modifier</button></div>
+              <div class="row"><button class="btn small su-launch" data-run="${m.id}">${icon("play", 14)} Lancer</button><button class="btn secondary small" data-edit="${m.id}">Modifier</button></div>
             </div>
           </article>`).join("")}
           <button class="su-card su-new" id="new2"><span>＋</span><b>Nouveau setup</b></button></div>`
@@ -493,15 +493,15 @@ function full(el: HTMLElement, ctx: ModuleContext) {
         const m = getMoods().find((x) => x.id === b.dataset.menu)!;
         const r = b.getBoundingClientRect();
         showMenu(r.left - 160, r.bottom + 4, [
-          ["▶ Lancer", () => runMood(m)],
+          ["Lancer", () => runMood(m)],
           ["✎ Modifier", () => edit(structuredClone(m))],
-          ["⧉ Dupliquer", () => {
+          ["Dupliquer", () => {
             const { id: _id, hotkey: _hk, onStartup: _st, lastRun: _lr, ...rest } = structuredClone(m);
             setMoods([...getMoods(), newMood({ ...rest, name: `${m.name} (copie)` })]);
             ctx.toast(`« ${m.name} (copie) » créé`);
             list();
           }],
-          ["🖥️ Raccourci sur le Bureau", () => desktopShortcut(ctx, m)],
+          ["Raccourci sur le Bureau", () => desktopShortcut(ctx, m)],
           "-",
           ["Supprimer", () => {
             if (!confirm(`Supprimer « ${m.name} » ?`)) return;
