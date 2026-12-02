@@ -38,6 +38,14 @@ body.nav-float .sidebar nav button.active {
   color: var(--bar-text); background: transparent; font: 600 14px var(--font);
 }
 body.nav-float .sidebar nav button .label { display: inline; }
+/* Beaucoup d'apps ou fenêtre étroite : la liste des apps défile au lieu de
+   pousser la recherche et Personnaliser hors de l'écran ; sous 1180 px,
+   seule l'app ouverte garde son nom (les autres : pastille + infobulle). */
+body.nav-float #nav { flex-shrink: 1; }
+@media (max-width: 1180px) {
+  body.nav-float .sidebar #nav button:not(.active) { width: 40px; padding: 0; justify-content: center; }
+  body.nav-float .sidebar #nav button:not(.active) .label { display: none; }
+}
 body.nav-float .sidebar nav button:hover { background: var(--bar-chip); color: var(--bar-text); }
 body.nav-float .sidebar nav button.active, body.nav-float .sidebar nav button.active:hover { background: var(--bar-chip); color: var(--bar-text); font-weight: 800; }
 body.nav-float .sidebar nav button .icon {
