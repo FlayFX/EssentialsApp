@@ -69,7 +69,7 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
 /// Ouvre l'app (depuis l'Accueil du Bureau Windows) : la fenêtre est recréée
 /// si elle avait été fermée ; la page voulue est gardée par l'interface.
 #[tauri::command]
-fn open_main(app: tauri::AppHandle, route: String) -> Result<(), String> {
+async fn open_main(app: tauri::AppHandle, route: String) -> Result<(), String> {
     use tauri::{Emitter, Manager};
     if let Some(w) = app.get_window("main") {
         let _ = w.unminimize();
