@@ -2,7 +2,7 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
-## Non publié
+## [0.13.0] - 2026-12-02
 
 ### Ajouté
 - Nouvelle app Jeux, à la place de Setups dans la barre : bibliothèque façon Playnite avec tous tes jeux (Steam, Epic, Xbox, Riot, GOG, Ubisoft et ceux que tu ajoutes), filtres (favoris, avec setup, récents, par boutique, jeux masqués), recherche, tri, jaquettes ou liste détaillée, taille des jaquettes.
@@ -11,6 +11,12 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 - 10 contours au choix pour les jeux avec setup (Néon, Or, Arc-en-ciel, Feu, Glace, Pointillés, Double trait, Coins, Pixel, Pulsation), par défaut ou jeu par jeu.
 - Accueil : carrousel « Mes jeux » à la place de « Mes setups », avec ta sélection, tes dernières parties, tes favoris ou tes jeux avec setup.
 - Recherche : « Lancer <jeu> » pour chaque jeu de la bibliothèque.
+- Mémoire : les pages web cachées (Social, Netflix, Claude…) se mettent en veille après 10 min (réglable) et se rouvrent au même endroit ; compteur de mémoire de l'app et bouton « Libérer la mémoire » (Personnaliser › Système).
+- Mode jeu automatique : pendant un jeu en plein écran, l'app se met en pause (widgets, pages web, Accueil sur le bureau, animations, index des fichiers).
+- Distribution : signature Windows SignPath et publication winget prêtes à activer, dossier Microsoft Store (docs/DISTRIBUTION.md).
+
+### Corrigé
+- Barre du haut qui débordait sur les petits écrans, Échap ferme les fenêtres, bibliothèque bloquée en chargement si aucun jeu n'est trouvé, réouverture de l'app depuis le Bureau Windows.
 
 ### Modifié
 - Tes setups sont gardés : ceux qui lancent un jeu sont reliés à ce jeu, le carrousel de l'Accueil est rempli avec ces jeux et tes plus récents.
