@@ -415,7 +415,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
           <div class="${o ? `gm-card ol-${o}` : "gm-card"} gd-cover"><span class="gm-cover" data-cover>${generatedCover(name, g.source)}</span></div>
           <div class="gd-id-text">
             <h2 class="gd-name">${esc(name)}</h2>
-            <span class="gd-src"><span class="gl-src-mono src-${g.source.toLowerCase()}" aria-hidden="true">${g.source === "Manuel" ? icon("plus", 11) : esc(g.source[0])}</span>${esc(SOURCE_LABEL[g.source] ?? g.source)}</span>
+            <span class="gd-src"><span class="gl-src-mono src-${esc(g.source.toLowerCase())}" aria-hidden="true">${g.source === "Manuel" ? icon("plus", 11) : esc(g.source[0])}</span>${esc(SOURCE_LABEL[g.source] ?? g.source)}</span>
           </div>
         </div>
         <div class="gd-actions">

@@ -75,6 +75,8 @@ export const OUTLINES: { id: OutlineId; name: string; desc: string }[] = [
   { id: "pulse", name: "Pulsation", desc: "Anneau qui respire" },
 ];
 
+const isOutline = (o: unknown): o is OutlineId => OUTLINES.some((x) => x.id === o);
+
 export const SOURCES = ["Steam", "Epic", "Xbox", "Riot", "GOG", "Ubisoft", "Manuel"] as const;
 export const SOURCE_LABEL: Record<string, string> = {
   Steam: "Steam", Epic: "Epic Games", Xbox: "Xbox", Riot: "Riot Games", GOG: "GOG", Ubisoft: "Ubisoft", Manuel: "Ajoutés à la main",
@@ -106,7 +108,15 @@ export function onGamesChanged(fn: () => void): () => void {
 
 // ---------- Réglages ----------
 
-export const getPrefs = (): GamePrefs => ({ ...DEFAULT_PREFS, ...load<Partial<GamePrefs>>(PREFS, {}) });
+export function getPrefs(): GamePrefs {
+  const p = { ...DEFAULT_PREFS, ...load<Partial<GamePrefs>>(PREFS, {}) };
+  // Valeurs injectées dans le HTML (classes, style) : on n'accepte que les connues
+  // (une sauvegarde de réglages importée peut contenir n'importe quoi).
+  const size = Number(p.size);
+  p.size = Number.isFinite(size) ? Math.min(260, Math.max(120, size)) : DEFAULT_PREFS.size;
+  if (p.outline !== "none" && !isOutline(p.outline)) p.outline = DEFAULT_PREFS.outline;
+  return p;
+}
 export function setPrefs(p: Partial<GamePrefs>, notify = true) {
   save(PREFS, { ...getPrefs(), ...p });
   if (notify) changed();
@@ -277,7 +287,7 @@ function seedFromSetups(games: Game[]) {
 export function outlineFor(g: Game, m = getMeta(g.id), prefs = getPrefs()): OutlineId | null {
   if (!setupOf(g, m)) return null;
   const o = m.outline ?? prefs.outline;
-  return o === "none" ? null : o;
+  return isOutline(o) ? o : null;
 }
 
 // ---------- Jaquettes ----------
