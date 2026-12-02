@@ -530,6 +530,12 @@ function full(el: HTMLElement, ctx: ModuleContext) {
       meta = allMeta();
       shell();
     }, "← Bibliothèque");
+    // Page quittée pendant l'ouverture de l'éditeur (écrans, plans d'alimentation…).
+    if (disposed) {
+      stopEditor?.();
+      stopEditor = undefined;
+      return;
+    }
     if (create) ctx.toast(`Setup de ${displayName(g)} créé : ajoute Discord, ta musique, le volume…`);
   };
 
