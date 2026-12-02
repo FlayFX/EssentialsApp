@@ -1,4 +1,4 @@
-/** Données et exécution des moods (app Setups), partagées par ses modules et l'app. */
+/** Données et exécution des setups (« moods », app Jeux), partagées par ses modules et l'app. */
 
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -228,7 +228,7 @@ interface Art { capsule: string; header: string; hero: string }
 const ART_KEY = "data.setupArt";
 
 /** Le « jeu » d'un setup : première étape de lancement qui n'est pas un outil. */
-function mainGame(m: Mood): MoodStep | undefined {
+export function mainGame(m: Mood): MoodStep | undefined {
   return m.steps.find((s) => s.kind === "launch" && !NOT_GAMES.test(`${s.path ?? ""} ${s.process ?? ""} ${s.label ?? ""}`));
 }
 

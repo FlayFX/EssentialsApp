@@ -1,0 +1,180 @@
+import type { EssentialsModule, ModuleContext, WidgetSize } from "../../core/types";
+import { esc } from "../../core/ui";
+import { icon } from "../../core/icons";
+import { showMenu } from "../../shared/filegrid";
+import { save } from "../../core/storage";
+import {
+  CAROUSEL_SOURCES, carouselGames, chooseCarouselGames, displayName, fillImage, generatedCover, getMeta, getPrefs, hasCache, hueOf, knownArt,
+  lookupArt, onGamesChanged, outlineFor, playGame, refreshGames, setPrefs, setupOf, type CarouselSource, type Game,
+} from "../../shared/games";
+
+/**
+ * « Mes jeux » sur l'Accueil : carrousel horizontal de jaquettes. Un clic
+ * lance le jeu (avec son setup s'il en a un). Contenu au choix : ma
+ * sélection, récemment joués, favoris ou jeux avec setup.
+ */
+
+const EMPTY: Record<CarouselSource, [string, string]> = {
+  selection: ["Ton carrousel est vide", "Choisis les jeux à lancer d'ici en un clic."],
+  recent: ["Aucune partie récente", "Lance un jeu depuis l'app : il apparaîtra ici."],
+  favorites: ["Pas encore de favoris", "Mets des jeux en favori dans Jeux › Bibliothèque."],
+  setup: ["Aucun jeu avec setup", "Crée le setup d'un jeu dans Jeux › Bibliothèque."],
+};
+
+function card(g: Game): string {
+  const m = getMeta(g.id);
+  const name = displayName(g, m);
+  const o = outlineFor(g, m);
+  const setup = setupOf(g, m);
+  return `<div class="gc-item" style="--h:${hueOf(g.name)}">
+    <button class="gm-card gc-card${o ? ` ol-${o}` : ""}" data-id="${esc(g.id)}" title="Jouer à ${esc(name)}${setup ? " (avec son setup)" : ""}" aria-label="Jouer à ${esc(name)}${setup ? ", avec son setup" : ""}">
+      <span class="gm-cover" data-cover>${generatedCover(name, g.source)}</span>
+      <span class="gm-badges">${setup ? `<span class="gm-badge-setup">${icon("bolt", 11)}Setup</span>` : ""}</span>
+      <span class="gc-play" aria-hidden="true">${icon("play", 22)}</span>
+      <span class="gc-name">${esc(name)}</span>
+    </button>
+  </div>`;
+}
+
+let refreshed = false;
+
+function carousel(el: HTMLElement, ctx: ModuleContext, size: WidgetSize) {
+  let down = false;
+  let dragged = false;
+  let startX = 0;
+  let startScroll = 0;
+  let sig = "";
+
+  const draw = () => {
+    const source = getPrefs().carousel;
+    const games = carouselGames(source);
+    const newSig = `${hasCache()}|${source}|${games.map((g) => `${g.id}:${outlineFor(g) ?? ""}:${setupOf(g) ? 1 : 0}:${displayName(g)}`).join(",")}`;
+    if (newSig === sig) return;
+    sig = newSig;
+    const label = CAROUSEL_SOURCES.find(([v]) => v === source)?.[1] ?? "";
+    const tools = `<div class="gc-tools">
+      <button class="gc-src" data-src aria-haspopup="menu" title="Contenu du carrousel">${esc(label)} ${icon("chevr", 13)}</button>
+      ${source === "selection" ? `<button class="gc-tool" data-choose title="Choisir mes jeux" aria-label="Choisir mes jeux">${icon("plus", 15)}</button>` : ""}
+    </div>`;
+    if (!games.length) {
+      const [title, text] = !hasCache() ? ["Recherche de tes jeux…", "Steam, Epic, Xbox, Riot, GOG, Ubisoft."] : EMPTY[source];
+      el.innerHTML = `<div class="gc gc-${size}">${tools}<div class="gc-empty">
+        <span class="gc-empty-covers" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div><b>${esc(title)}</b><p class="sub">${esc(text)}</p>
+        <div class="row">${source === "selection" ? `<button class="btn small" data-choose>Choisir mes jeux</button>` : ""}<button class="btn secondary small" data-open>Ouvrir Jeux</button></div></div>
+      </div></div>`;
+    } else {
+      el.innerHTML = `<div class="gc gc-${size}">${tools}
+        <button class="gc-arrow prev" aria-label="Jeux précédents">${icon("chevl", 20)}</button>
+        <div class="gc-track" role="list">${games.map(card).join("")}</div>
+        <button class="gc-arrow next" aria-label="Jeux suivants">${icon("chevr", 20)}</button>
+      </div>`;
+    }
+    bind(games);
+  };
+
+  const bind = (games: Game[]) => {
+    el.querySelector<HTMLElement>("[data-src]")!.onclick = (e) => {
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const cur = getPrefs().carousel;
+      showMenu(r.left, r.bottom + 6, [
+        "#Afficher",
+        ...CAROUSEL_SOURCES.map(([v, l]) => [`${v === cur ? "✓ " : ""}${l}`, () => setPrefs({ carousel: v })] as [string, () => void]),
+        "-",
+        ["Choisir mes jeux…", chooseCarouselGames],
+        ["Ouvrir la bibliothèque", () => ctx.openModule("games")],
+      ]);
+    };
+    el.querySelectorAll<HTMLElement>("[data-choose]").forEach((b) => (b.onclick = chooseCarouselGames));
+    el.querySelector<HTMLElement>("[data-open]")?.addEventListener("click", () => ctx.openModule("games"));
+    const track = el.querySelector<HTMLElement>(".gc-track");
+    if (!track) return;
+    el.querySelectorAll<HTMLElement>("[data-id]").forEach((b) => {
+      const g = games.find((x) => x.id === b.dataset.id);
+      if (!g) return;
+      const box = b.querySelector<HTMLElement>("[data-cover]")!;
+      const art = knownArt(g);
+      if (art.cover.length) fillImage(box, art.cover);
+      else lookupArt(g).then((ok) => ok && box.isConnected && fillImage(box, knownArt(g).cover));
+      b.onclick = () => {
+        if (!dragged) playGame(g);
+      };
+      b.oncontextmenu = (e) => {
+        e.preventDefault();
+        showMenu(e.clientX, e.clientY, [
+          ["Jouer", () => playGame(g)],
+          ["Voir dans la bibliothèque", () => (save("module.games.selected", g.id), ctx.openModule("games"))],
+        ]);
+      };
+    });
+    const prev = el.querySelector<HTMLElement>(".prev")!;
+    const next = el.querySelector<HTMLElement>(".next")!;
+    const page = (dir: number) => track.scrollBy({ left: dir * track.clientWidth * 0.8, behavior: "smooth" });
+    prev.onclick = () => page(-1);
+    next.onclick = () => page(1);
+    const arrows = () => {
+      prev.hidden = track.scrollLeft < 8;
+      next.hidden = track.scrollLeft + track.clientWidth > track.scrollWidth - 8;
+    };
+    track.onscroll = arrows;
+    requestAnimationFrame(arrows);
+    track.onwheel = (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && track.scrollWidth > track.clientWidth) {
+        track.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    };
+    track.onmousedown = (e) => {
+      if (e.button !== 0) return;
+      down = true;
+      dragged = false;
+      startX = e.clientX;
+      startScroll = track.scrollLeft;
+    };
+    track.onmousemove = (e) => {
+      if (!down) return;
+      if (Math.abs(e.clientX - startX) > 6) {
+        dragged = true;
+        track.classList.add("dragging");
+      }
+      if (dragged) track.scrollLeft = startScroll - (e.clientX - startX);
+    };
+  };
+
+  const up = () => {
+    down = false;
+    el.querySelector(".gc-track")?.classList.remove("dragging");
+    setTimeout(() => (dragged = false));
+  };
+  window.addEventListener("mouseup", up);
+  draw();
+  const off = onGamesChanged(draw);
+  // Une détection par session suffit (la liste en cache s'affiche tout de suite).
+  if (!refreshed) {
+    refreshed = true;
+    refreshGames();
+  }
+  return () => {
+    off();
+    window.removeEventListener("mouseup", up);
+  };
+}
+
+const module: EssentialsModule = {
+  id: "games-carousel",
+  name: "Mes jeux",
+  description: "Tes jeux en jaquettes sur l'Accueil : un clic et le jeu se lance, avec son setup. Ta sélection, tes favoris ou tes dernières parties.",
+  icon: "🎮",
+  version: "1.0.0",
+  author: "EssentialsApp",
+  apps: ["jeux"],
+  category: "jeu",
+  default: true,
+  widgets: {
+    small: (el, ctx) => carousel(el, ctx, "small"),
+    medium: (el, ctx) => carousel(el, ctx, "medium"),
+    large: (el, ctx) => carousel(el, ctx, "large"),
+  },
+};
+
+export default module;

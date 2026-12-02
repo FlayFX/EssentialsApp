@@ -2,6 +2,19 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## Non publié
+
+### Ajouté
+- Nouvelle app Jeux, à la place de Setups dans la barre : bibliothèque façon Playnite avec tous tes jeux (Steam, Epic, Xbox, Riot, GOG, Ubisoft et ceux que tu ajoutes), filtres (favoris, avec setup, récents, par boutique, jeux masqués), recherche, tri, jaquettes ou liste détaillée, taille des jaquettes.
+- Fiche du jeu : grande image, bouton Jouer, favori, temps de jeu mesuré par l'app, dernière partie, renommer, changer la jaquette, ouvrir l'emplacement, masquer.
+- Setups intégrés aux jeux : « Créer un setup pour ce jeu » (Discord sur le 2e écran, musique, volume…), Jouer lance le setup. Les autres setups sont dans « Setups libres ».
+- 10 contours au choix pour les jeux avec setup (Néon, Or, Arc-en-ciel, Feu, Glace, Pointillés, Double trait, Coins, Pixel, Pulsation), par défaut ou jeu par jeu.
+- Accueil : carrousel « Mes jeux » à la place de « Mes setups », avec ta sélection, tes dernières parties, tes favoris ou tes jeux avec setup.
+- Recherche : « Lancer <jeu> » pour chaque jeu de la bibliothèque.
+
+### Modifié
+- Tes setups sont gardés : ceux qui lancent un jeu sont reliés à ce jeu, le carrousel de l'Accueil est rempli avec ces jeux et tes plus récents.
+
 ## [0.12.0] - 2026-12-01
 
 ### Modifié

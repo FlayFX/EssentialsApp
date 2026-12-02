@@ -147,6 +147,8 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   apps_recent: "apps.run",
   apps_installed: "apps.run",
   mood_run: "apps.run",
+  process_running: "apps.run",
+  game_art: "apps.run",
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
