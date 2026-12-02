@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Configuration d'artefact SignPath pour EssentialsApp (à coller dans
+  SignPath › projet EssentialsApp › Artifact configurations, et à définir
+  par défaut).
+
+  Le workflow Release envoie deux artefacts GitHub (des .zip contenant un
+  seul .exe chacun) :
+    1. essentialsapp.exe                    (l'app, avant l'installateur)
+    2. EssentialsApp_x.y.z_x64-setup.exe    (l'installateur NSIS)
+  Les deux suivent cette configuration : chaque .exe du zip est signé
+  (Authenticode, SHA-256, horodaté par SignPath).
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="*.exe" max-matches="1">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

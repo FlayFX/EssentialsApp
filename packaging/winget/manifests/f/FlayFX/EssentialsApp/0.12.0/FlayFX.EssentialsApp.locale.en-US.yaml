@@ -1,0 +1,37 @@
+# Créé avec packaging/winget/render.py
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.9.0.schema.json
+
+PackageIdentifier: FlayFX.EssentialsApp
+PackageVersion: 0.12.0
+PackageLocale: en-US
+Publisher: FlayFX
+PublisherUrl: https://github.com/FlayFX
+PublisherSupportUrl: https://github.com/FlayFX/EssentialsApp/issues
+PrivacyUrl: https://github.com/FlayFX/EssentialsApp/blob/main/docs/store/privacy-policy.md
+Author: FlayFX
+PackageName: EssentialsApp
+PackageUrl: https://github.com/FlayFX/EssentialsApp
+License: MIT
+LicenseUrl: https://github.com/FlayFX/EssentialsApp/blob/main/LICENSE
+Copyright: Copyright (c) FlayFX
+ShortDescription: An all-in-one, modular desktop toolbox for your PC.
+Description: |-
+  EssentialsApp gathers the small tools you use every day in one light app:
+  PC monitor and cleaner, instant file search, per-app audio mixer, annotated
+  screenshots, clipboard history, one-click setups that launch and place your apps,
+  Spotify, Claude, social networks and streaming sites built in.
+  Install only the apps you need, arrange modules on your Home and pick one of 10 themes.
+  Open source (MIT), signed automatic updates. The interface is in French.
+Tags:
+- toolbox
+- productivity
+- system-monitor
+- file-search
+- screenshot
+- clipboard
+- audio-mixer
+- tauri
+- open-source
+ReleaseNotesUrl: https://github.com/FlayFX/EssentialsApp/releases/tag/v0.12.0
+ManifestType: locale
+ManifestVersion: 1.9.0
