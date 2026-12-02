@@ -436,7 +436,11 @@ export async function playGame(g: Game): Promise<void> {
     save(SESSIONS, sessions);
     startTracker();
   }
-  if (mood) return runMood(mood);
+  if (mood) {
+    // Setup dont l'étape du jeu a été retirée : « Jouer » lance quand même le jeu, à la fin.
+    const hasGame = mood.steps.some((s) => s.kind === "launch" && matchGame(s, [g]));
+    return runMood(hasGame ? mood : { ...mood, steps: [...mood.steps, launchStep(g)] });
+  }
   if (launching) return;
   launching = true;
   toast(`${name} : c'est parti`);
@@ -491,8 +495,8 @@ export function reorderCarousel(ids: string[]) {
 export function chooseCarouselGames() {
   const games = cachedGames().filter((g) => !getMeta(g.id).hidden).sort((a, b) => displayName(a).localeCompare(displayName(b), "fr"));
   const { el } = modal("Mes jeux sur l'Accueil", games.length
-    ? `<p class="sub">Coche les jeux à mettre dans le carrousel. Tu changes l'ordre dans Jeux › Bibliothèque › Carrousel.</p>
-       <label class="picker-search">${icon("search", 16)}<span class="sr-only">Rechercher un jeu</span><input type="search" placeholder="Rechercher un jeu…" autocomplete="off" /></label>
+    ? `<label class="picker-search">${icon("search", 16)}<span class="sr-only">Rechercher un jeu</span><input type="search" placeholder="Rechercher un jeu…" autocomplete="off" /></label>
+       <p class="sub">Coche les jeux à mettre dans le carrousel. Tu changes l'ordre dans Jeux › Bibliothèque › Carrousel de l'Accueil.</p>
        <div class="gc-pick">${games.map((g) => `<label class="gc-pick-row" data-name="${esc(displayName(g).toLowerCase())}">
          <input type="checkbox" data-id="${esc(g.id)}" ${getMeta(g.id).inCarousel ? "checked" : ""} />
          <span class="gc-pick-cover" data-cover="${esc(g.id)}">${generatedCover(displayName(g), g.source)}</span>
@@ -515,7 +519,7 @@ export function chooseCarouselGames() {
       const q = input.value.trim().toLowerCase();
       el.querySelectorAll<HTMLElement>(".gc-pick-row").forEach((r) => (r.hidden = !!q && !r.dataset.name!.includes(q)));
     };
-    input.focus();
+    input.focus({ preventScroll: true });
   }
 }
 
