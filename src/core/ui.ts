@@ -70,7 +70,18 @@ export function modal(title: string, body: string): { el: HTMLElement; close: ()
     <header><h2>${esc(title)}</h2><button class="icon-btn" data-close title="Fermer">×</button></header>
     <div class="modal-body">${body}</div>
   </div>`;
-  const close = () => wrap.remove();
+  // Échap ferme la fenêtre du dessus (et seulement elle).
+  const onKey = (e: KeyboardEvent) => {
+    if (!wrap.isConnected) return document.removeEventListener("keydown", onKey);
+    if (e.key !== "Escape" || [...document.querySelectorAll(".modal-backdrop")].pop() !== wrap) return;
+    e.stopPropagation();
+    close();
+  };
+  const close = () => {
+    wrap.remove();
+    document.removeEventListener("keydown", onKey);
+  };
+  document.addEventListener("keydown", onKey);
   wrap.addEventListener("click", (e) => {
     if (e.target === wrap || (e.target as HTMLElement).closest("[data-close]")) close();
   });
