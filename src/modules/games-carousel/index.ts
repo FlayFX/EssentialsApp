@@ -4,8 +4,8 @@ import { icon } from "../../core/icons";
 import { showMenu } from "../../shared/filegrid";
 import { save } from "../../core/storage";
 import {
-  CAROUSEL_SOURCES, carouselGames, chooseCarouselGames, displayName, fillImage, generatedCover, getMeta, getPrefs, hasCache, hueOf, knownArt,
-  lookupArt, onGamesChanged, outlineFor, playGame, refreshGames, setPrefs, setupOf, type CarouselSource, type Game,
+  CAROUSEL_SOURCES, carouselGames, chooseCarouselGames, displayName, fillImage, generatedCover, getMeta, getPrefs, hueOf, knownArt,
+  lookupArt, onGamesChanged, outlineFor, playGame, refreshGames, searching, setPrefs, setupOf, type CarouselSource, type Game,
 } from "../../shared/games";
 
 /**
@@ -48,7 +48,7 @@ function carousel(el: HTMLElement, ctx: ModuleContext, size: WidgetSize) {
   const draw = () => {
     const source = getPrefs().carousel;
     const games = carouselGames(source);
-    const newSig = `${hasCache()}|${source}|${games.map((g) => `${g.id}:${outlineFor(g) ?? ""}:${setupOf(g) ? 1 : 0}:${displayName(g)}`).join(",")}`;
+    const newSig = `${searching()}|${source}|${games.map((g) => `${g.id}:${outlineFor(g) ?? ""}:${setupOf(g) ? 1 : 0}:${displayName(g)}`).join(",")}`;
     if (newSig === sig) return;
     sig = newSig;
     const label = CAROUSEL_SOURCES.find(([v]) => v === source)?.[1] ?? "";
@@ -57,7 +57,7 @@ function carousel(el: HTMLElement, ctx: ModuleContext, size: WidgetSize) {
       ${source === "selection" ? `<button class="gc-tool" data-choose title="Choisir mes jeux" aria-label="Choisir mes jeux">${icon("plus", 15)}</button>` : ""}
     </div>`;
     if (!games.length) {
-      const [title, text] = !hasCache() ? ["Recherche de tes jeux…", "Steam, Epic, Xbox, Riot, GOG, Ubisoft."] : EMPTY[source];
+      const [title, text] = searching() ? ["Recherche de tes jeux…", "Steam, Epic, Xbox, Riot, GOG, Ubisoft."] : EMPTY[source];
       el.innerHTML = `<div class="gc gc-${size}">${tools}<div class="gc-empty">
         <span class="gc-empty-covers" aria-hidden="true"><i></i><i></i><i></i></span>
         <div><b>${esc(title)}</b><p class="sub">${esc(text)}</p>

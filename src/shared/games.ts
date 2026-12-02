@@ -146,6 +146,10 @@ export function cachedGames(): Game[] {
 export const hasCache = () => load<Launchable[] | null>(CACHE, null) !== null;
 
 let refreshing: Promise<Game[]> | null = null;
+let failed = false;
+
+/** Encore en train de chercher les jeux (première détection pas finie, ni ratée). */
+export const searching = () => !hasCache() && !failed;
 
 /** Relance la détection (Steam, Epic…) en arrière-plan ; la liste en cache sert en attendant. */
 export function refreshGames(): Promise<Game[]> {
@@ -170,6 +174,8 @@ export function refreshGames(): Promise<Game[]> {
       changed();
       return games;
     } catch {
+      // Détection impossible : on montre ce qu'on a (plutôt que « Recherche… » sans fin).
+      if (!hasCache()) (failed = true), changed();
       return cachedGames();
     } finally {
       refreshing = null;
