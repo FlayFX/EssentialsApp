@@ -5,6 +5,7 @@
  * - démarrage avec l'ordinateur ;
  * - raccourcis clavier ;
  * - recherche de fichiers (index) ;
+ * - mémoire (veille des pages web) et mode jeu ;
  * - comptes connectés ;
  * - à propos.
  */
@@ -13,14 +14,27 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { APP_SHORTCUTS, GLOBAL_SHORTCUTS, appShortcut, captureCombo, globalDefaults, globalShortcuts, pretty, setAppShortcut, setGlobalShortcut } from "../core/shortcuts";
+import { configureGameMode, gameModeState, listenGameMode, onGameMode, type GameModeState } from "../core/gamemode";
 import { getSettings, updateSettings } from "../core/settings";
 import type { Cleanup } from "../core/types";
-import { esc, pageHeader, toast } from "../core/ui";
+import { esc, every, fmtBytes, pageHeader, toast } from "../core/ui";
 import { checkForUpdates } from "../shared/updater";
 
 export interface DevStatus { available: boolean; branch: string; head: string; behind: number; changes: string[]; dirty: boolean }
 interface DevUpdate { updated: boolean; from: string; to: string; files: string[]; npm: boolean; rebuild: boolean }
 interface FinderStatus { indexed: number; building: boolean; scanned: number; built_at: number; took_ms: number }
+export interface AppMemory { bytes: number; processes: number; web_views: number; sleeping: number }
+
+/** « 412 Mo » : la mémoire de l'app, arrondie au Mo. */
+export const fmtMemory = (b: number) => (b >= 1024 ** 3 ? fmtBytes(b) : `${Math.round(b / 1024 ** 2)} Mo`);
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+/** Réglages de sobriété envoyés au cœur natif (au démarrage et à chaque changement). */
+export function pushPerfSettings(): void {
+  const s = getSettings();
+  invoke("web_sleep_config", { minutes: s.webSleep }).catch(() => {});
+  configureGameMode(s.gameMode);
+}
 
 const fail = (e: unknown) => toast(String(e), true);
 
@@ -98,6 +112,21 @@ export function renderSettings(page: HTMLElement, withHeader = true): Cleanup {
       <section class="panel"><h2>Démarrage</h2>
         <label class="check"><input type="checkbox" id="autostart" /> Lancer EssentialsApp au démarrage de l'ordinateur</label>
         <p class="sub">La page ouverte au lancement se choisit dans l'onglet « Accueil et Bureaux ».</p>
+      </section>
+
+      <section class="panel perf-panel"><h2>Mémoire</h2>
+        <p class="perf-mem" id="mem-line" aria-live="polite">Mesure…</p>
+        <label class="field"><span>Mettre en veille les pages web inactives après</span>
+          <select class="input" id="web-sleep">${[[5, "5 min"], [10, "10 min"], [30, "30 min"], [0, "Jamais"]]
+            .map(([v, l]) => `<option value="${v}" ${s.webSleep === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <p class="sub">Une page web cachée (WhatsApp, Claude, Netflix…) est fermée pour libérer la mémoire, puis rouverte à la même adresse quand tu y reviens. Pendant sa veille, sa pastille de messages non lus dans Social ne bouge plus.</p>
+        <button class="btn secondary small" id="free-mem">Libérer la mémoire</button>
+      </section>
+
+      <section class="panel perf-panel"><h2>Mode jeu</h2>
+        <label class="check"><input type="checkbox" id="game-mode" ${s.gameMode ? "checked" : ""} /> Mode jeu automatique</label>
+        <p class="sub">Pendant un jeu ou une vidéo en plein écran, l'app se met en pause : pages web et Bureau cachés, plus aucun rafraîchissement, index des fichiers reporté. Tout revient après.</p>
+        <p class="perf-status" id="game-status" aria-live="polite"></p>
       </section>
 
       <section class="panel"><h2>Recherche de fichiers</h2>
@@ -199,6 +228,54 @@ export function renderSettings(page: HTMLElement, withHeader = true): Cleanup {
 
 
 
+  // --- Mémoire : mesure toutes les 5 s tant que la page est affichée.
+  const drawMemory = async () => {
+    const m = await invoke<AppMemory>("app_memory").catch(() => null);
+    if (!alive) return;
+    const line = $("mem-line");
+    if (!m) {
+      line.textContent = "Mesure indisponible.";
+      return;
+    }
+    const asleep = m.sleeping ? ` · ${plural(m.sleeping, "en veille", "en veille")}` : "";
+    line.innerHTML = `EssentialsApp utilise <b>${fmtMemory(m.bytes)}</b> · ${plural(m.web_views, "page web ouverte", "pages web ouvertes")}${asleep}`;
+  };
+  const stopMemory = every(5000, () => (document.visibilityState === "visible" ? drawMemory() : undefined));
+  $<HTMLSelectElement>("web-sleep").onchange = (e) => {
+    const minutes = Number((e.target as HTMLSelectElement).value) || 0;
+    updateSettings((x) => (x.webSleep = minutes));
+    pushPerfSettings();
+  };
+  $("free-mem").onclick = async () => {
+    const b = $<HTMLButtonElement>("free-mem");
+    b.disabled = true;
+    try {
+      const n = await invoke<number>("web_sleep_now");
+      toast(n ? `${plural(n, "page web mise", "pages web mises")} en veille.` : "Aucune page web cachée à mettre en veille.");
+      // La mémoire rendue par les processus WebView2 met une seconde à se voir.
+      setTimeout(drawMemory, 1200);
+    } catch (e) {
+      fail(e);
+    }
+    b.disabled = false;
+  };
+
+  // --- Mode jeu
+  listenGameMode();
+  const drawGame = (g: GameModeState) => {
+    const el = $("game-status");
+    el.classList.toggle("on", g.enabled && g.active);
+    el.textContent = !g.enabled ? "Désactivé." : g.active ? "En pause : un jeu est en plein écran." : "Prêt : aucun jeu en plein écran.";
+  };
+  drawGame({ ...gameModeState(), enabled: s.gameMode });
+  const offGame = onGameMode(drawGame);
+  $<HTMLInputElement>("game-mode").onchange = (e) => {
+    const on = (e.target as HTMLInputElement).checked;
+    updateSettings((x) => (x.gameMode = on));
+    pushPerfSettings();
+    drawGame({ active: on && gameModeState().active, enabled: on });
+  };
+
   // --- Raccourcis
   const drawShortcuts = async () => {
     const keyRow = (label: string, accel: string, attrs: string) => `<div class="key-row">
@@ -234,5 +311,9 @@ export function renderSettings(page: HTMLElement, withHeader = true): Cleanup {
   // --- À propos
   $("gh").onclick = () => invoke("open_url", { url: "https://github.com/FlayFX/EssentialsApp" }).catch(fail);
   $("issue").onclick = () => invoke("open_url", { url: "https://github.com/FlayFX/EssentialsApp/issues/new/choose" }).catch(fail);
-  return () => void (alive = false);
+  return () => {
+    alive = false;
+    stopMemory();
+    offGame();
+  };
 }

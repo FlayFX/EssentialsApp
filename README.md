@@ -82,6 +82,31 @@ npm install
 npm run build:demo   # → dist-demo/demo.html, open it in any browser
 ```
 
+## Memory use (RAM)
+
+Every embedded web page (Social, Streaming, Claude, Multi-view…) is a real browser view: **WebView2**, i.e. Chromium, on Windows. Each one costs memory, so EssentialsApp keeps it under control:
+
+- web pages are created only when they are first shown;
+- a page hidden for more than 10 minutes (5, 10, 30 min or never, in *Customize › System*) is closed after remembering its address, and reopened at the same address when you come back (while asleep, its unread badge in Social stops updating);
+- *Customize › System › Free memory* puts every hidden page to sleep right away;
+- **game mode**: while a full-screen game (or video) runs, the app pauses itself: web pages and the Desktop layer hidden, no widget refresh, file indexing postponed.
+
+**How to measure it yourself** (we don't publish numbers: they depend on the pages you open):
+
+1. In the app: *Customize › System* shows the memory of EssentialsApp **and all its child processes** (the `msedgewebview2.exe` processes of the web pages), refreshed every 5 s, plus the number of open web pages. The *Monitor* page shows the same figure.
+2. In Windows Task Manager › *Processes*: expand **EssentialsApp**; the WebView2 processes are listed under it.
+3. In PowerShell, the same sum as the app (working set of the process tree):
+
+```powershell
+$app = Get-Process essentialsapp | Select-Object -First 1
+$all = Get-CimInstance Win32_Process
+function Tree($id) { $all | Where-Object ParentProcessId -eq $id | ForEach-Object { $_; Tree $_.ProcessId } }
+$tree = @($all | Where-Object ProcessId -eq $app.Id) + @(Tree $app.Id)
+"{0} processes, {1:N0} MB" -f $tree.Count, (($tree | Measure-Object WorkingSetSize -Sum).Sum / 1MB)
+```
+
+The working set counts memory shared between processes once per process, so it is higher than Task Manager's *Memory* column (private working set). Compare like with like: measure, click *Free memory*, wait a few seconds, measure again.
+
 ## Develop
 
 Requirements: [Node.js](https://nodejs.org) LTS, [Rust](https://rustup.rs) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.

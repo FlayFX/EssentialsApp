@@ -194,6 +194,10 @@ pub fn start(state: &FinderState) {
         }
         building.store(false, Ordering::Relaxed);
         std::thread::sleep(REFRESH);
+        // Mode jeu : pas de parcours des disques pendant une partie.
+        while crate::perf::gaming() {
+            std::thread::sleep(Duration::from_secs(30));
+        }
     });
 }
 

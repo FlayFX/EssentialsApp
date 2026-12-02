@@ -213,3 +213,18 @@ input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px;
 .customize > .th-panel { grid-column: 1 / -1; }
 /* Boutons secondaires posés sur le fond de page (pas dans une tuile) : fond blanc pour ressortir. */
 .page-header .btn.secondary, .board-toolbar .btn.secondary, .board-actions .btn.secondary, .cz-tabs + * > .btn.secondary { background: var(--surface); box-shadow: var(--tile-shadow); }
+
+
+/* Personnaliser › Système : mémoire et mode jeu. */
+.perf-panel .field { margin: 10px 0 4px; }
+.perf-mem { font-size: 14px; line-height: 1.45; padding: 10px 16px; border-radius: 18px; background: var(--chip); color: var(--text); margin: 4px 0 8px; }
+.perf-mem b { font-weight: 800; white-space: nowrap; }
+.perf-status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.perf-status::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: var(--ok); flex: none; }
+.perf-status.on { color: var(--text); }
+.perf-status.on::before { background: var(--warn); }
+/* Moniteur : mémoire de l'app elle-même. */
+.mon-self { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: var(--chip); color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; margin: 0 8px 0 auto; }
+.mon-self[hidden] { display: none; }
+/* Mode jeu : plus aucune animation pendant un jeu en plein écran. */
+body.game-mode *, body.game-mode *::before, body.game-mode *::after { animation-play-state: paused !important; }

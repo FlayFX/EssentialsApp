@@ -1,0 +1,38 @@
+# Créé avec packaging/winget/render.py
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+
+PackageIdentifier: FlayFX.EssentialsApp
+PackageVersion: 0.12.0
+PackageLocale: fr-FR
+Publisher: FlayFX
+PublisherUrl: https://github.com/FlayFX
+PublisherSupportUrl: https://github.com/FlayFX/EssentialsApp/issues
+PrivacyUrl: https://github.com/FlayFX/EssentialsApp/blob/main/docs/store/privacy-policy.md
+Author: FlayFX
+PackageName: EssentialsApp
+PackageUrl: https://github.com/FlayFX/EssentialsApp
+License: MIT
+LicenseUrl: https://github.com/FlayFX/EssentialsApp/blob/main/LICENSE
+Copyright: Copyright (c) FlayFX
+ShortDescription: La boîte à outils tout-en-un pour ton PC, légère et modulaire.
+Description: |-
+  EssentialsApp rassemble dans une seule app légère les petits outils de tous les jours :
+  moniteur et nettoyage du PC, recherche de fichiers instantanée, mixeur audio par app,
+  captures d'écran annotées, historique du presse-papiers, setups en un clic qui lancent
+  et placent tes apps, Spotify, Claude, réseaux sociaux et sites de streaming intégrés.
+  Tu installes seulement les apps qui te servent, tu ranges les modules sur ton Accueil
+  et tu choisis parmi 10 thèmes. Open source (MIT), mises à jour automatiques signées.
+Moniker: essentialsapp
+Tags:
+- boite-a-outils
+- productivite
+- moniteur-systeme
+- recherche-de-fichiers
+- capture-ecran
+- presse-papiers
+- mixeur-audio
+- tauri
+- open-source
+ReleaseNotesUrl: https://github.com/FlayFX/EssentialsApp/releases/tag/v0.12.0
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

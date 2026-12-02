@@ -202,8 +202,21 @@ const STARTUP = [
 ];
 
 
+// ---------- Sobriété : mémoire de l'app, veille des pages web, mode jeu ----------
+let demoWebSleeping = 0;
+let demoGameMode = true;
+
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   ...diskHandlers,
+  app_memory: () => ({ bytes: Math.round((demoWebSleeping ? 268 : 412) * 1024 ** 2 + rand(-6, 6) * 1024 ** 2), processes: demoWebSleeping ? 7 : 11, web_views: demoWebSleeping ? 1 : 3, sleeping: demoWebSleeping }),
+  web_sleep_config: () => null,
+  web_sleep_now: () => {
+    const n = demoWebSleeping ? 0 : 2;
+    demoWebSleeping += n;
+    return n;
+  },
+  game_mode_status: () => ({ active: false, enabled: demoGameMode }),
+  game_mode_config: (a) => ((demoGameMode = !!a.enabled), { active: false, enabled: demoGameMode }),
   // Titres des pages web (pastilles de non-lus de l'app Social).
   web_title: (a) => ({ whatsapp: "(3) WhatsApp", discord: "(12) Discord | Amis" } as Record<string, string>)[String(a.id).replace(/^(sb|hub)-/, "").replace(/-.*$/, "")] ?? null,
   system_info: () => ({ os: "Windows", os_version: "11 Pro (démo)", host: "PC-GAMER", cpu: "AMD Ryzen 7 7800X3D", cores: 16, uptime: 3 * 3600 + 1240 }),

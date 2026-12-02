@@ -11,6 +11,22 @@ name: Release
 #   TAURI_SIGNING_PRIVATE_KEY           la clé privée de signature
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  son mot de passe
 # La clé publique correspondante est dans src-tauri/tauri.conf.json.
+#
+# Signature Windows (Authenticode, facultative) via SignPath Foundation.
+# Active seulement si TOUT ceci existe (sinon : exactement comme avant) :
+#   secret    SIGNPATH_API_TOKEN
+#   variables SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG
+# Dans ce cas, Windows sort de la matrice et passe par « windows-signed » :
+#   1. compile l'app sans installateur, fait signer essentialsapp.exe ;
+#   2. fabrique l'installateur NSIS avec l'exe signé, le fait signer ;
+#   3. signe la mise à jour (.sig) sur l'installateur FINAL (signé) ;
+#   4. « publish-windows » ajoute l'installateur + .sig à la release et
+#      met latest.json à jour (entrées windows-x86_64).
+# Voir docs/DISTRIBUTION.md.
+#
+# Winget (facultatif) : si le secret WINGET_TOKEN existe, le workflow
+# winget.yml est lancé à la fin (une release créée par GITHUB_TOKEN ne
+# déclenche pas « release: published »).
 
 on:
   push:
@@ -21,17 +37,44 @@ permissions:
   contents: write
 
 jobs:
+  # Signature Windows disponible ? Construit la matrice en conséquence.
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      sign: ${{ steps.check.outputs.sign }}
+      matrix: ${{ steps.check.outputs.matrix }}
+    steps:
+      - id: check
+        shell: bash
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+        run: |
+          if [ -n "$SIGNPATH_API_TOKEN" ] && [ -n "$ORG" ] && [ -n "$PROJECT" ] && [ -n "$POLICY" ]; then
+            sign=true
+            echo "Signature Windows : SignPath (Authenticode)."
+          else
+            sign=false
+            echo "Signature Windows : non configurée, installateur non signé (comme avant)."
+          fi
+          windows='{"platform":"windows-latest","args":"--bundles nsis"}'
+          macos='{"platform":"macos-latest","args":"--target universal-apple-darwin"}'
+          linux='{"platform":"ubuntu-24.04","args":"--bundles appimage,deb"}'
+          if [ "$sign" = true ]; then
+            matrix="{\"include\":[$macos,$linux]}"
+          else
+            matrix="{\"include\":[$windows,$macos,$linux]}"
+          fi
+          echo "sign=$sign" >> "$GITHUB_OUTPUT"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   release:
+    needs: config
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: windows-latest
-            args: "--bundles nsis"
-          - platform: macos-latest
-            args: "--target universal-apple-darwin"
-          - platform: ubuntu-24.04
-            args: "--bundles appimage,deb"
+      matrix: ${{ fromJSON(needs.config.outputs.matrix) }}
     runs-on: ${{ matrix.platform }}
 
     steps:
@@ -82,3 +125,199 @@ jobs:
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
+
+  # ---------- Windows signé (seulement si SignPath est configuré) ----------
+  windows-signed:
+    needs: config
+    if: needs.config.outputs.sign == 'true'
+    runs-on: windows-latest
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier la clé de signature
+        shell: bash
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Le secret TAURI_SIGNING_PRIVATE_KEY manque : les mises à jour automatiques ne peuvent pas être signées."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - run: npm ci
+
+      # 1. L'app seule (sans installateur), puis signature de essentialsapp.exe.
+      - name: Compiler l'app
+        run: npx tauri build --no-bundle --ci
+
+      - name: Préparer essentialsapp.exe
+        shell: bash
+        run: |
+          mkdir -p to-sign/app
+          cp src-tauri/target/release/essentialsapp.exe to-sign/app/
+
+      - uses: actions/upload-artifact@v4
+        id: upload-app
+        with:
+          name: windows-app-unsigned
+          path: to-sign/app/essentialsapp.exe
+          if-no-files-found: error
+
+      - name: Signer essentialsapp.exe (SignPath)
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed/app
+
+      # 2. L'installateur NSIS, fabriqué avec l'exe signé, puis signé à son tour.
+      - name: Installateur avec l'exe signé
+        shell: bash
+        run: |
+          cp signed/app/essentialsapp.exe src-tauri/target/release/essentialsapp.exe
+          npx tauri bundle --bundles nsis --ci
+          mkdir -p to-sign/setup
+          cp src-tauri/target/release/bundle/nsis/*_x64-setup.exe to-sign/setup/
+          ls -l to-sign/setup
+
+      - uses: actions/upload-artifact@v4
+        id: upload-setup
+        with:
+          name: windows-setup-unsigned
+          path: to-sign/setup/*_x64-setup.exe
+          if-no-files-found: error
+
+      - name: Signer l'installateur (SignPath)
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed/setup
+
+      - name: Vérifier les signatures Authenticode
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem signed/app/essentialsapp.exe) + @(Get-ChildItem signed/setup -Filter *_x64-setup.exe)
+          if ($files.Count -ne 2) { throw "Fichiers signés introuvables" }
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            Write-Host "$($f.Name) : $($s.Status) — $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { throw "Signature Authenticode invalide pour $($f.Name) : $($s.Status)" }
+          }
+
+      # 3. La signature des mises à jour doit porter sur l'installateur FINAL :
+      #    la signature Authenticode modifie le fichier.
+      - name: Signer la mise à jour (.sig)
+        shell: bash
+        run: |
+          set -e
+          mkdir -p out
+          cp signed/setup/*_x64-setup.exe out/
+          for f in out/*_x64-setup.exe; do npx tauri signer sign "$f"; done
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-signed
+          path: out/
+          if-no-files-found: error
+
+  # Ajoute l'installateur signé à la release (créée par les autres plateformes,
+  # ou ici si elles ont échoué) et met latest.json à jour.
+  publish-windows:
+    needs: [config, release, windows-signed]
+    if: always() && needs.config.outputs.sign == 'true' && needs.windows-signed.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-signed
+          path: signed
+
+      - name: Publier l'installateur signé et latest.json
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then tag="${GITHUB_REF_NAME}"; else tag="v${version}"; fi
+          exe=$(ls signed/*_x64-setup.exe | head -n 1)
+          name=$(basename "$exe")
+          echo "Release $tag, fichier $name"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "EssentialsApp v${version}" \
+              --notes "Télécharge **EssentialsApp_*_x64-setup.exe** pour Windows. Les versions suivantes s'installent toutes seules."
+          fi
+          gh release upload "$tag" "$exe" "$exe.sig" --clobber
+          mkdir -p current
+          if ! gh release download "$tag" -p latest.json -D current --clobber; then
+            echo '{}' > current/latest.json
+          fi
+          python3 - "$version" "$tag" "$name" "$exe.sig" current/latest.json <<'PY'
+          import datetime, json, os, sys
+          version, tag, name, sig_path, path = sys.argv[1:]
+          with open(path, encoding="utf-8") as f:
+              data = json.load(f)
+          with open(sig_path, encoding="utf-8") as f:
+              sig = f.read().strip()
+          repo = os.environ["GITHUB_REPOSITORY"]
+          url = f"https://github.com/{repo}/releases/download/{tag}/{name}"
+          data.setdefault("version", version)
+          data.setdefault("notes", f"EssentialsApp v{version}")
+          data.setdefault("pub_date", datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"))
+          platforms = data.setdefault("platforms", {})
+          for key in ("windows-x86_64", "windows-x86_64-nsis"):
+              platforms[key] = {"signature": sig, "url": url}
+          with open("latest.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+          print(json.dumps({k: v["url"] for k, v in platforms.items()}, indent=2))
+          PY
+          gh release upload "$tag" latest.json --clobber
+
+  # Winget : propose la nouvelle version à microsoft/winget-pkgs (si WINGET_TOKEN existe).
+  winget:
+    needs: [config, release, publish-windows]
+    # Seulement si l'installateur Windows est en ligne (signé ou non).
+    if: always() && (needs.publish-windows.result == 'success' || (needs.config.outputs.sign == 'false' && needs.release.result == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lancer winget.yml
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if [ -z "$WINGET_TOKEN" ]; then
+            echo "Secret WINGET_TOKEN absent : pas de mise à jour winget (voir docs/DISTRIBUTION.md)."
+            exit 0
+          fi
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then tag="${GITHUB_REF_NAME}"; else tag="v${version}"; fi
+          gh workflow run winget.yml --ref "${{ github.event.repository.default_branch }}" -f tag="$tag"

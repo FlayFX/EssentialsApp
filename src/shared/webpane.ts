@@ -6,8 +6,14 @@
  * l'élément HTML et suit sa position. Elle se masque toute seule quand
  * l'élément n'est pas entièrement visible : défilement, mode édition de la
  * grille, fenêtre modale ouverte, changement de page.
+ *
+ * Création paresseuse : la webview n'existe qu'à partir du premier affichage
+ * réel de l'élément. Une page cachée depuis longtemps est mise en veille par
+ * le cœur natif (web.rs) puis recréée à la même adresse quand elle revient :
+ * rien à faire ici.
  */
 
+import { isGaming } from "../core/gamemode";
 import type { ModuleContext } from "../core/types";
 
 export interface WebPane {
@@ -77,7 +83,8 @@ export function mountWebPane(
   if (!el.innerHTML) el.innerHTML = `<span class="muted">Chargement…</span>`;
 
   async function sync() {
-    if (!alive || busy) return;
+    // Mode jeu : le cœur natif garde les pages cachées, on arrête de les suivre.
+    if (!alive || busy || isGaming()) return;
     busy = true;
     try {
       const r = visibleRect(el);

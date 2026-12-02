@@ -25,6 +25,7 @@ import { load, save } from "./core/storage";
 import { applyTheme, currentTheme } from "./core/themes";
 import type { Cleanup } from "./core/types";
 import { esc } from "./core/ui";
+import { listenGameMode } from "./core/gamemode";
 import { renderBoard } from "./pages/board";
 import { boardId, getDesks } from "./pages/desks";
 import { attachSearch, openSearch } from "./shared/search";
@@ -38,6 +39,8 @@ const restyle = () => {
   applySettings(getSettings());
 };
 restyle();
+// Mode jeu : la couche est cachée par le cœur natif ; ici, plus de rafraîchissements.
+listenGameMode();
 document.getElementById("layer-logo")!.innerHTML = logo.replace("<svg ", '<svg class="brand-logo" aria-hidden="true" ');
 document.getElementById("layer-search")!.innerHTML = icon("search", 18);
 document.getElementById("layer-open")!.textContent = "Ouvrir l'app";

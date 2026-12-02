@@ -1,0 +1,99 @@
+name: Winget
+
+# Propose chaque nouvelle version à winget (dépôt microsoft/winget-pkgs) :
+# une pull request « FlayFX.EssentialsApp <version> » est ouverte depuis le
+# fork winget-pkgs du compte qui possède WINGET_TOKEN.
+#
+# Lancé par le workflow Release à la fin (une release créée par GITHUB_TOKEN
+# ne déclenche pas « release: published »), par une release publiée à la main,
+# ou à la main : Actions > Winget > Run workflow (tag, ex : v0.12.0).
+#
+# Prérequis (voir docs/DISTRIBUTION.md) :
+#   - la PREMIÈRE version est soumise à la main (wingetcreate new) ;
+#   - secret WINGET_TOKEN : jeton GitHub « classic » avec le droit public_repo,
+#     d'un compte qui a forké microsoft/winget-pkgs.
+# Sans WINGET_TOKEN, le workflow s'arrête proprement (rien n'est envoyé).
+#
+# Dans tous les cas, les manifestes de la version, remplis avec le vrai
+# SHA-256 de l'installateur, sont fournis en artefact « winget-manifests »
+# (utile pour la première soumission ou pour vérifier).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la release (ex : v0.12.0)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winget-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  winget:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version et installateur
+        id: info
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$TAG" in v*) ;; *) echo "::error::Tag invalide : $TAG (attendu : vX.Y.Z)"; exit 1 ;; esac
+          version="${TAG#v}"
+          name="EssentialsApp_${version}_x64-setup.exe"
+          # L'installateur Windows peut arriver quelques minutes après la
+          # publication (build Windows, signature SignPath) : on l'attend.
+          for i in $(seq 1 40); do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "$name"; then
+              break
+            fi
+            if [ "$i" = 40 ]; then echo "::error::$name introuvable dans la release $TAG"; exit 1; fi
+            echo "En attente de $name…"; sleep 30
+          done
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Manifestes avec le vrai SHA-256
+        shell: bash
+        env:
+          VERSION: ${{ steps.info.outputs.version }}
+          NAME: ${{ steps.info.outputs.name }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$NAME" -D dl
+          sha=$(sha256sum "dl/$NAME" | cut -d' ' -f1 | tr '[:lower:]' '[:upper:]')
+          echo "SHA-256 : $sha"
+          python3 packaging/winget/render.py "$VERSION" "$sha" out
+          find out -type f -print
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winget-manifests
+          path: out/
+
+      - name: WINGET_TOKEN absent
+        if: env.WINGET_TOKEN == ''
+        run: |
+          echo "Secret WINGET_TOKEN absent : pas de pull request winget. Les manifestes sont dans l'artefact « winget-manifests »."
+
+      - name: Pull request vers microsoft/winget-pkgs
+        if: env.WINGET_TOKEN != ''
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: FlayFX.EssentialsApp
+          version: ${{ steps.info.outputs.version }}
+          release-tag: ${{ env.TAG }}
+          installers-regex: '_x64-setup\.exe$'
+          max-versions-to-keep: 0
+          token: ${{ secrets.WINGET_TOKEN }}

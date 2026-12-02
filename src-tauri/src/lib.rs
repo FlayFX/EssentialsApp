@@ -20,6 +20,7 @@ mod mood;
 mod oauth;
 mod optimize;
 mod overlay;
+mod perf;
 mod phone;
 mod projects;
 mod quicksearch;
@@ -171,6 +172,8 @@ pub fn run() {
             clipboard::start(app.handle());
             finder::start(&tauri::Manager::state::<finder::FinderState>(app));
             hotkeys::init(app.handle());
+            web::start_sleeper(app.handle().clone());
+            perf::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -336,6 +339,11 @@ pub fn run() {
             web::web_back,
             web::web_forward,
             web::web_title,
+            web::web_sleep_config,
+            web::web_sleep_now,
+            perf::app_memory,
+            perf::game_mode_status,
+            perf::game_mode_config,
             visionnage::visionnage_fetch,
         ])
         // Fermer la fenêtre principale quitte vraiment l'app (fenêtres cachées comprises),
@@ -345,7 +353,7 @@ pub fn run() {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
                 if window.label() == "main" {
                     let app = window.app_handle();
-                    let layer = app.get_webview_window("desktop-layer").is_some_and(|w| w.is_visible().unwrap_or(false));
+                    let layer = desktop_layer::is_on(app);
                     if !layer {
                         app.exit(0);
                     }
