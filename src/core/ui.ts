@@ -1,5 +1,7 @@
 /** Petits utilitaires d'interface partagés par l'app et les modules. */
 
+import { isGaming } from "./gamemode";
+
 export function esc(s: string): string {
   return s.replace(
     /[&<>"']/g,
@@ -76,11 +78,14 @@ export function modal(title: string, body: string): { el: HTMLElement; close: ()
   return { el: wrap.querySelector(".modal-body")!, close };
 }
 
-/** Exécute `fn` tout de suite puis toutes les `ms` ; renvoie la fonction d'arrêt. */
+/**
+ * Exécute `fn` tout de suite puis toutes les `ms` ; renvoie la fonction d'arrêt.
+ * Pendant un jeu en plein écran (mode jeu, gamemode.ts), les tours sont sautés.
+ */
 export function every(ms: number, fn: () => void | Promise<void>): () => void {
   let stopped = false;
   const tick = async () => {
-    if (stopped) return;
+    if (stopped || isGaming()) return;
     try {
       await fn();
     } catch {

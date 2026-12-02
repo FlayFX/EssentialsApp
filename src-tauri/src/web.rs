@@ -7,7 +7,9 @@
 
 use tauri::webview::WebviewBuilder;
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
 
 /// Titre actuel de chaque vue (« (3) WhatsApp »…), pour les pastilles de
@@ -15,6 +17,39 @@ use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
 fn titles() -> &'static Mutex<HashMap<String, String>> {
     static TITLES: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
     TITLES.get_or_init(Default::default)
+}
+
+/// Mise en veille des pages cachées : chaque page web (WebView2 = Chromium
+/// sous Windows) coûte beaucoup de mémoire. Une page cachée depuis plus de
+/// `SLEEP_MINUTES` est fermée pour de bon après avoir noté son adresse ; elle
+/// est recréée à la même adresse, au même endroit, quand on la réaffiche.
+/// Tout se passe ici : l'interface (webpane.ts, Multi-vues…) n'y voit rien.
+struct View {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    mobile: bool,
+    zoom: Option<f64>,
+    /// L'interface veut la voir (web_visible true) ?
+    wanted: bool,
+    /// Cachée depuis…
+    hidden_since: Option<Instant>,
+    /// En veille : la webview est fermée, voici l'adresse à rouvrir.
+    asleep: Option<String>,
+}
+
+/// Minutes avant la mise en veille d'une page cachée (0 = jamais).
+static SLEEP_MINUTES: AtomicU32 = AtomicU32::new(10);
+/// Mode jeu : toutes les pages restent cachées jusqu'à la fin du jeu.
+static GAME: AtomicBool = AtomicBool::new(false);
+
+/// État des pages, par label. Le verrou est gardé pendant les opérations sur
+/// les webviews pour qu'une page ne soit jamais endormie et réveillée en même
+/// temps. Le fil principal (fenêtres) ne le prend jamais : pas d'interblocage.
+fn views() -> MutexGuard<'static, HashMap<String, View>> {
+    static VIEWS: OnceLock<Mutex<HashMap<String, View>>> = OnceLock::new();
+    VIEWS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Sous Linux, Tauri empile les webviews enfants dans une boîte verticale au
@@ -107,6 +142,58 @@ fn parse_url(url: &str) -> Result<Url, String> {
     }
 }
 
+/// Crée la webview d'une page à l'adresse et à la place données.
+#[allow(clippy::too_many_arguments)]
+fn create(app: &AppHandle, lbl: &str, url: Url, x: f64, y: f64, width: f64, height: f64, mobile: bool) -> Result<(), String> {
+    let window = app
+        .get_window("main")
+        .ok_or("Fenêtre principale introuvable")?;
+    let title_key = lbl.to_string();
+    let mut builder = WebviewBuilder::new(lbl, WebviewUrl::External(url))
+        .on_document_title_changed(move |_, title| {
+            if let Ok(mut t) = titles().lock() {
+                t.insert(title_key.clone(), title);
+            }
+        });
+    if mobile {
+        builder = builder.user_agent(MOBILE_UA);
+    }
+    window
+        .add_child(
+            builder,
+            LogicalPosition::new(x, y),
+            LogicalSize::new(width.max(1.0), height.max(1.0)),
+        )
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    if let Some(wv) = app.get_webview(lbl) {
+        linux::place(&wv, x, y, width, height);
+    }
+    Ok(())
+}
+
+/// Réveille une page en veille (même adresse, même place, même zoom).
+fn wake(app: &AppHandle, lbl: &str, v: &mut View) -> Result<(), String> {
+    let Some(addr) = v.asleep.take() else {
+        return Ok(());
+    };
+    let url = match parse_url(&addr) {
+        Ok(u) => u,
+        Err(e) => {
+            v.asleep = Some(addr);
+            return Err(e);
+        }
+    };
+    if let Err(e) = create(app, lbl, url, v.x, v.y, v.w, v.h, v.mobile) {
+        v.asleep = Some(addr);
+        return Err(e);
+    }
+    if let (Some(z), Some(wv)) = (v.zoom, app.get_webview(lbl)) {
+        let _ = wv.set_zoom(z);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn web_open(
@@ -121,33 +208,39 @@ pub async fn web_open(
 ) -> Result<String, String> {
     let url = parse_url(&url)?;
     let lbl = label(&id);
+    let mobile = mobile.unwrap_or(false);
+    let mut all = views();
     if let Some(wv) = app.get_webview(&lbl) {
         wv.navigate(url.clone()).map_err(|e| e.to_string())?;
         return Ok(url.to_string());
     }
-    let window = app
-        .get_window("main")
-        .ok_or("Fenêtre principale introuvable")?;
-    let title_key = lbl.clone();
-    let mut builder = WebviewBuilder::new(&lbl, WebviewUrl::External(url.clone()))
-        .on_document_title_changed(move |_, title| {
-            if let Ok(mut t) = titles().lock() {
-                t.insert(title_key.clone(), title);
-            }
-        });
-    if mobile.unwrap_or(false) {
-        builder = builder.user_agent(MOBILE_UA);
+    create(&app, &lbl, url.clone(), x, y, width, height, mobile)?;
+    let gaming = GAME.load(Ordering::Relaxed);
+    let v = all.entry(lbl.clone()).or_insert(View {
+        x,
+        y,
+        w: width,
+        h: height,
+        mobile,
+        zoom: None,
+        wanted: true,
+        hidden_since: None,
+        asleep: None,
+    });
+    let was_asleep = v.asleep.take().is_some();
+    (v.x, v.y, v.w, v.h, v.mobile) = (x, y, width, height, mobile);
+    // Une page endormie qui était cachée le reste (comme une page ouverte
+    // dont on change l'adresse) ; pendant un jeu, tout reste caché.
+    if (was_asleep && !v.wanted) || gaming {
+        if let Some(wv) = app.get_webview(&lbl) {
+            let _ = wv.hide();
+        }
+        if !v.wanted {
+            v.hidden_since.get_or_insert_with(Instant::now);
+        }
     }
-    window
-        .add_child(
-            builder,
-            LogicalPosition::new(x, y),
-            LogicalSize::new(width.max(1.0), height.max(1.0)),
-        )
-        .map_err(|e| e.to_string())?;
-    #[cfg(target_os = "linux")]
-    if let Some(wv) = app.get_webview(&lbl) {
-        linux::place(&wv, x, y, width, height);
+    if let (Some(z), Some(wv)) = (v.zoom, app.get_webview(&lbl)) {
+        let _ = wv.set_zoom(z);
     }
     Ok(url.to_string())
 }
@@ -161,7 +254,15 @@ pub async fn web_bounds(
     width: f64,
     height: f64,
 ) -> Result<(), String> {
-    let Some(wv) = app.get_webview(&label(&id)) else {
+    let lbl = label(&id);
+    let mut all = views();
+    if let Some(v) = all.get_mut(&lbl) {
+        (v.x, v.y, v.w, v.h) = (x, y, width, height);
+        if v.asleep.is_some() {
+            return Ok(());
+        }
+    }
+    let Some(wv) = app.get_webview(&lbl) else {
         return Ok(());
     };
     #[cfg(target_os = "linux")]
@@ -188,7 +289,11 @@ pub async fn web_reload(app: AppHandle, ids: Vec<String>) -> Result<(), String> 
 
 #[tauri::command]
 pub async fn web_zoom(app: AppHandle, id: String, zoom: f64) -> Result<(), String> {
-    match app.get_webview(&label(&id)) {
+    let lbl = label(&id);
+    if let Some(v) = views().get_mut(&lbl) {
+        v.zoom = Some(zoom.clamp(0.25, 3.0));
+    }
+    match app.get_webview(&lbl) {
         Some(wv) => wv
             .set_zoom(zoom.clamp(0.25, 3.0))
             .map_err(|e| e.to_string()),
@@ -200,9 +305,27 @@ pub async fn web_zoom(app: AppHandle, id: String, zoom: f64) -> Result<(), Strin
 /// fenêtre modale doit passer au-dessus).
 #[tauri::command]
 pub async fn web_visible(app: AppHandle, ids: Vec<String>, visible: bool) -> Result<(), String> {
+    let gaming = GAME.load(Ordering::Relaxed);
+    let mut all = views();
     for id in ids {
-        if let Some(wv) = app.get_webview(&label(&id)) {
+        let lbl = label(&id);
+        if let Some(v) = all.get_mut(&lbl) {
+            v.wanted = visible;
             if visible {
+                v.hidden_since = None;
+                if v.asleep.is_some() {
+                    if !gaming {
+                        // Réveillée ici, sinon à la fin du jeu.
+                        wake(&app, &lbl, v)?;
+                    }
+                    continue;
+                }
+            } else {
+                v.hidden_since.get_or_insert_with(Instant::now);
+            }
+        }
+        if let Some(wv) = app.get_webview(&lbl) {
+            if visible && !gaming {
                 wv.show().map_err(|e| e.to_string())?;
             } else {
                 wv.hide().map_err(|e| e.to_string())?;
@@ -214,8 +337,10 @@ pub async fn web_visible(app: AppHandle, ids: Vec<String>, visible: bool) -> Res
 
 #[tauri::command]
 pub async fn web_close(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
+    let mut all = views();
     for id in ids {
         let lbl = label(&id);
+        all.remove(&lbl);
         if let Ok(mut t) = titles().lock() {
             t.remove(&lbl);
         }
@@ -229,7 +354,11 @@ pub async fn web_close(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
 /// Adresse actuellement affichée par une vue.
 #[tauri::command]
 pub async fn web_url(app: AppHandle, id: String) -> Option<String> {
-    app.get_webview(&label(&id))
+    let lbl = label(&id);
+    if let Some(addr) = views().get(&lbl).and_then(|v| v.asleep.clone()) {
+        return Some(addr);
+    }
+    app.get_webview(&lbl)
         .and_then(|wv| wv.url().ok())
         .map(|u| u.to_string())
 }
@@ -292,4 +421,96 @@ pub async fn web_forward(app: AppHandle, id: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn web_title(id: String) -> Option<String> {
     titles().lock().ok()?.get(&label(&id)).cloned()
+}
+
+/// Endort les pages cachées depuis plus de `older_than` (toutes les pages
+/// cachées si None). Renvoie le nombre de pages endormies.
+fn sleep_hidden(app: &AppHandle, older_than: Option<Duration>) -> usize {
+    let mut all = views();
+    let mut gone = Vec::new();
+    let mut slept = 0;
+    for (lbl, v) in all.iter_mut() {
+        if v.wanted || v.asleep.is_some() {
+            continue;
+        }
+        let old_enough = match (older_than, v.hidden_since) {
+            (None, _) => true,
+            (Some(d), Some(t)) => t.elapsed() >= d,
+            (Some(_), None) => false,
+        };
+        if !old_enough {
+            continue;
+        }
+        let Some(wv) = app.get_webview(lbl) else {
+            gone.push(lbl.clone());
+            continue;
+        };
+        // Adresse illisible (page en plein chargement…) : on réessaiera.
+        let Ok(addr) = wv.url() else { continue };
+        if wv.close().is_ok() {
+            v.asleep = Some(addr.to_string());
+            slept += 1;
+        }
+    }
+    for lbl in gone {
+        all.remove(&lbl);
+    }
+    slept
+}
+
+/// Regarde toutes les 30 s s'il y a des pages à endormir (coût négligeable).
+pub fn start_sleeper(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(30));
+        let minutes = SLEEP_MINUTES.load(Ordering::Relaxed);
+        if minutes > 0 {
+            sleep_hidden(&app, Some(Duration::from_secs(u64::from(minutes) * 60)));
+        }
+    });
+}
+
+/// Délai de mise en veille des pages cachées, en minutes (0 = jamais).
+#[tauri::command]
+pub async fn web_sleep_config(minutes: u32) {
+    SLEEP_MINUTES.store(minutes.min(24 * 60), Ordering::Relaxed);
+}
+
+/// « Libérer la mémoire » : endort tout de suite toutes les pages cachées.
+#[tauri::command]
+pub async fn web_sleep_now(app: AppHandle) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || sleep_hidden(&app, None))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Pages web ouvertes (webviews vivantes) et pages en veille.
+pub fn counts(app: &AppHandle) -> (usize, usize) {
+    let open = app
+        .webviews()
+        .keys()
+        .filter(|l| l.starts_with("web-") && !l.starts_with("web-probe-"))
+        .count();
+    let asleep = views().values().filter(|v| v.asleep.is_some()).count();
+    (open, asleep)
+}
+
+/// Mode jeu : cache toutes les pages (début du jeu) ou réaffiche celles que
+/// l'interface montrait, en réveillant celles qui ont dormi (fin du jeu).
+pub fn set_game_mode(app: &AppHandle, active: bool) {
+    GAME.store(active, Ordering::Relaxed);
+    let mut all = views();
+    for (lbl, v) in all.iter_mut() {
+        if !v.wanted {
+            continue;
+        }
+        if v.asleep.is_some() {
+            if !active {
+                let _ = wake(app, lbl, v);
+            }
+            continue;
+        }
+        if let Some(wv) = app.get_webview(lbl) {
+            let _ = if active { wv.hide() } else { wv.show() };
+        }
+    }
 }

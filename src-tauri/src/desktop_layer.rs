@@ -48,7 +48,7 @@ pub async fn desktop_layer_hide(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn desktop_layer_visible(app: AppHandle) -> bool {
-    app.get_webview_window(LABEL).is_some_and(|w| w.is_visible().unwrap_or(false))
+    is_on(&app)
 }
 
 #[derive(Serialize)]
@@ -86,4 +86,31 @@ pub async fn desktop_layer_front(app: AppHandle, front: bool) -> Result<(), Stri
         w.set_focus().map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// Couche cachée le temps d'un jeu en plein écran (remise à la fin).
+static GAME_HIDDEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Mode jeu : cache la couche du Bureau pendant le jeu, la remet après.
+pub fn set_game_hidden(app: &AppHandle, hide: bool) {
+    use std::sync::atomic::Ordering;
+    let Some(w) = app.get_webview_window(LABEL) else {
+        GAME_HIDDEN.store(false, Ordering::Relaxed);
+        return;
+    };
+    if hide {
+        if w.is_visible().unwrap_or(false) && w.hide().is_ok() {
+            GAME_HIDDEN.store(true, Ordering::Relaxed);
+        }
+    } else if GAME_HIDDEN.swap(false, Ordering::Relaxed) {
+        let _ = w.show();
+        let _ = w.set_always_on_bottom(true);
+    }
+}
+
+/// La couche du Bureau est-elle en place (même cachée le temps d'un jeu) ?
+pub fn is_on(app: &AppHandle) -> bool {
+    app.get_webview_window(LABEL).is_some_and(|w| {
+        w.is_visible().unwrap_or(false) || GAME_HIDDEN.load(std::sync::atomic::Ordering::Relaxed)
+    })
 }

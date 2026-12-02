@@ -70,6 +70,10 @@ export interface UiSettings {
   devCheck: boolean;
   /** … et les récupérer toutes seules. */
   devAutoPull: boolean;
+  /** Pages web cachées mises en veille après N minutes (0 = jamais). */
+  webSleep: number;
+  /** Mode jeu automatique : l'app se fait oublier pendant un jeu en plein écran. */
+  gameMode: boolean;
 }
 
 export const DEFAULT_SETTINGS: UiSettings = {
@@ -88,6 +92,8 @@ export const DEFAULT_SETTINGS: UiSettings = {
   autoUpdate: true,
   devCheck: true,
   devAutoPull: false,
+  webSleep: 10,
+  gameMode: true,
 };
 
 const KEY = "settings.ui";

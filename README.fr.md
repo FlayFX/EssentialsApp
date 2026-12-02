@@ -68,6 +68,31 @@ npm install
 npm run build:demo   # → dist-demo/demo.html, à ouvrir dans un navigateur
 ```
 
+## Mémoire (RAM)
+
+Chaque page web intégrée (Social, Visionnage, Claude, Multi-vues…) est une vraie vue de navigateur : **WebView2**, donc Chromium, sous Windows. Chacune coûte de la mémoire, alors l'app la surveille :
+
+- une page web n'est créée qu'au moment où elle s'affiche pour la première fois ;
+- une page cachée depuis plus de 10 minutes (5, 10, 30 min ou jamais, dans *Personnaliser › Système*) est fermée après avoir noté son adresse, puis rouverte à la même adresse quand tu y reviens (pendant sa veille, sa pastille de non-lus dans Social ne bouge plus) ;
+- *Personnaliser › Système › Libérer la mémoire* met tout de suite en veille toutes les pages cachées ;
+- **mode jeu** : pendant un jeu (ou une vidéo) en plein écran, l'app se met en pause : pages web et Bureau cachés, plus aucun rafraîchissement, index des fichiers reporté.
+
+**Mesurer toi-même** (on ne publie pas de chiffres : ils dépendent des pages ouvertes) :
+
+1. Dans l'app : *Personnaliser › Système* affiche la mémoire d'EssentialsApp **et de tous ses processus enfants** (les `msedgewebview2.exe` des pages web), mise à jour toutes les 5 s, et le nombre de pages web ouvertes. La page *Moniteur* affiche le même chiffre.
+2. Gestionnaire des tâches › *Processus* : déplie **EssentialsApp**, les processus WebView2 sont dessous.
+3. Dans PowerShell, la même somme que l'app (working set de l'arbre de processus) :
+
+```powershell
+$app = Get-Process essentialsapp | Select-Object -First 1
+$all = Get-CimInstance Win32_Process
+function Tree($id) { $all | Where-Object ParentProcessId -eq $id | ForEach-Object { $_; Tree $_.ProcessId } }
+$tree = @($all | Where-Object ProcessId -eq $app.Id) + @(Tree $app.Id)
+"{0} processus, {1:N0} Mo" -f $tree.Count, (($tree | Measure-Object WorkingSetSize -Sum).Sum / 1MB)
+```
+
+Le working set compte la mémoire partagée entre processus une fois par processus : le total est plus haut que la colonne *Mémoire* du Gestionnaire des tâches (working set privé). Compare ce qui est comparable : mesure, clique sur *Libérer la mémoire*, attends quelques secondes, mesure à nouveau.
+
 ## Développer
 
 ```bash

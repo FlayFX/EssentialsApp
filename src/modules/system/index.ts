@@ -176,7 +176,7 @@ const module: EssentialsModule = {
         </div>
         <div class="mon-cols">
           <section class="mon-panel"><div class="mon-panel-head"><h2>Qui utilise le processeur</h2><button class="chip" data-taskmgr>Gestionnaire de tâches →</button></div><div data-pcpu></div></section>
-          <section class="mon-panel"><div class="mon-panel-head"><h2>Qui utilise la mémoire</h2><button class="chip" data-taskmgr>Gestionnaire de tâches →</button></div><div data-pmem></div></section>
+          <section class="mon-panel"><div class="mon-panel-head"><h2>Qui utilise la mémoire</h2><span class="mon-self" data-self title="EssentialsApp et ses pages web (WebView2)" hidden></span><button class="chip" data-taskmgr>Gestionnaire de tâches →</button></div><div data-pmem></div></section>
         </div>
       </div>`;
     const q = (s: string) => el.querySelector<HTMLElement>(s)!;
@@ -184,7 +184,14 @@ const module: EssentialsModule = {
     ctx.invoke<Disk[]>("list_disks").then((d) => (q("[data-disks]").innerHTML = diskRows(d))).catch(() => {});
     const h = { cpu: [] as number[], mem: [] as number[], rx: [] as number[], tx: [] as number[], gpu: [] as number[][] };
     const push = (a: number[], v: number) => (a.push(v), a.length > HISTORY && a.shift());
-    return every(2000, async () => {
+    // Mémoire de l'app elle-même (et de ses pages web), toutes les 5 s.
+    const stopSelf = every(5000, async () => {
+      const m = await ctx.invoke<{ bytes: number; web_views: number }>("app_memory");
+      const chip = q("[data-self]");
+      chip.hidden = false;
+      chip.textContent = `EssentialsApp : ${Math.round(m.bytes / 1024 ** 2)} Mo`;
+    });
+    const stopStats = every(2000, async () => {
       const [s, d] = await Promise.all([ctx.invoke<Stats>("system_stats"), ctx.invoke<Details>("system_details").catch(() => null)]);
       const mem = (s.mem_used / s.mem_total) * 100;
       push(h.cpu, s.cpu_usage);
@@ -215,6 +222,7 @@ const module: EssentialsModule = {
       q("[data-pcpu]").innerHTML = procRows(d.procs_cpu, "cpu");
       q("[data-pmem]").innerHTML = procRows(d.procs_mem, "mem");
     });
+    return () => (stopSelf(), stopStats());
   },
 
   widgets: {
