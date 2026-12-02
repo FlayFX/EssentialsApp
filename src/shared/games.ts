@@ -75,6 +75,8 @@ export const OUTLINES: { id: OutlineId; name: string; desc: string }[] = [
   { id: "pulse", name: "Pulsation", desc: "Anneau qui respire" },
 ];
 
+const isOutline = (o: unknown): o is OutlineId => OUTLINES.some((x) => x.id === o);
+
 export const SOURCES = ["Steam", "Epic", "Xbox", "Riot", "GOG", "Ubisoft", "Manuel"] as const;
 export const SOURCE_LABEL: Record<string, string> = {
   Steam: "Steam", Epic: "Epic Games", Xbox: "Xbox", Riot: "Riot Games", GOG: "GOG", Ubisoft: "Ubisoft", Manuel: "Ajoutés à la main",
@@ -106,7 +108,15 @@ export function onGamesChanged(fn: () => void): () => void {
 
 // ---------- Réglages ----------
 
-export const getPrefs = (): GamePrefs => ({ ...DEFAULT_PREFS, ...load<Partial<GamePrefs>>(PREFS, {}) });
+export function getPrefs(): GamePrefs {
+  const p = { ...DEFAULT_PREFS, ...load<Partial<GamePrefs>>(PREFS, {}) };
+  // Valeurs injectées dans le HTML (classes, style) : on n'accepte que les connues
+  // (une sauvegarde de réglages importée peut contenir n'importe quoi).
+  const size = Number(p.size);
+  p.size = Number.isFinite(size) ? Math.min(260, Math.max(120, size)) : DEFAULT_PREFS.size;
+  if (p.outline !== "none" && !isOutline(p.outline)) p.outline = DEFAULT_PREFS.outline;
+  return p;
+}
 export function setPrefs(p: Partial<GamePrefs>, notify = true) {
   save(PREFS, { ...getPrefs(), ...p });
   if (notify) changed();
@@ -136,6 +146,10 @@ export function cachedGames(): Game[] {
 export const hasCache = () => load<Launchable[] | null>(CACHE, null) !== null;
 
 let refreshing: Promise<Game[]> | null = null;
+let failed = false;
+
+/** Encore en train de chercher les jeux (première détection pas finie, ni ratée). */
+export const searching = () => !hasCache() && !failed;
 
 /** Relance la détection (Steam, Epic…) en arrière-plan ; la liste en cache sert en attendant. */
 export function refreshGames(): Promise<Game[]> {
@@ -160,6 +174,8 @@ export function refreshGames(): Promise<Game[]> {
       changed();
       return games;
     } catch {
+      // Détection impossible : on montre ce qu'on a (plutôt que « Recherche… » sans fin).
+      if (!hasCache()) (failed = true), changed();
       return cachedGames();
     } finally {
       refreshing = null;
@@ -277,7 +293,7 @@ function seedFromSetups(games: Game[]) {
 export function outlineFor(g: Game, m = getMeta(g.id), prefs = getPrefs()): OutlineId | null {
   if (!setupOf(g, m)) return null;
   const o = m.outline ?? prefs.outline;
-  return o === "none" ? null : o;
+  return isOutline(o) ? o : null;
 }
 
 // ---------- Jaquettes ----------
@@ -436,7 +452,11 @@ export async function playGame(g: Game): Promise<void> {
     save(SESSIONS, sessions);
     startTracker();
   }
-  if (mood) return runMood(mood);
+  if (mood) {
+    // Setup dont l'étape du jeu a été retirée : « Jouer » lance quand même le jeu, à la fin.
+    const hasGame = mood.steps.some((s) => s.kind === "launch" && matchGame(s, [g]));
+    return runMood(hasGame ? mood : { ...mood, steps: [...mood.steps, launchStep(g)] });
+  }
   if (launching) return;
   launching = true;
   toast(`${name} : c'est parti`);
@@ -491,8 +511,8 @@ export function reorderCarousel(ids: string[]) {
 export function chooseCarouselGames() {
   const games = cachedGames().filter((g) => !getMeta(g.id).hidden).sort((a, b) => displayName(a).localeCompare(displayName(b), "fr"));
   const { el } = modal("Mes jeux sur l'Accueil", games.length
-    ? `<p class="sub">Coche les jeux à mettre dans le carrousel. Tu changes l'ordre dans Jeux › Bibliothèque › Carrousel.</p>
-       <label class="picker-search">${icon("search", 16)}<span class="sr-only">Rechercher un jeu</span><input type="search" placeholder="Rechercher un jeu…" autocomplete="off" /></label>
+    ? `<label class="picker-search">${icon("search", 16)}<span class="sr-only">Rechercher un jeu</span><input type="search" placeholder="Rechercher un jeu…" autocomplete="off" /></label>
+       <p class="sub">Coche les jeux à mettre dans le carrousel. Tu changes l'ordre dans Jeux › Bibliothèque › Carrousel de l'Accueil.</p>
        <div class="gc-pick">${games.map((g) => `<label class="gc-pick-row" data-name="${esc(displayName(g).toLowerCase())}">
          <input type="checkbox" data-id="${esc(g.id)}" ${getMeta(g.id).inCarousel ? "checked" : ""} />
          <span class="gc-pick-cover" data-cover="${esc(g.id)}">${generatedCover(displayName(g), g.source)}</span>
@@ -515,7 +535,7 @@ export function chooseCarouselGames() {
       const q = input.value.trim().toLowerCase();
       el.querySelectorAll<HTMLElement>(".gc-pick-row").forEach((r) => (r.hidden = !!q && !r.dataset.name!.includes(q)));
     };
-    input.focus();
+    input.focus({ preventScroll: true });
   }
 }
 

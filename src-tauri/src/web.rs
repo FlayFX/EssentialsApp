@@ -37,6 +37,19 @@ struct View {
     hidden_since: Option<Instant>,
     /// En veille : la webview est fermée, voici l'adresse à rouvrir.
     asleep: Option<String>,
+    /// Fenêtre principale à laquelle la page appartient (voir `MAIN_GEN`).
+    generation: u32,
+}
+
+/// Change à chaque fermeture de la fenêtre principale (l'app peut rester
+/// ouverte avec l'Accueil sur le Bureau, puis rouvrir la fenêtre). Les pages
+/// d'une fenêtre fermée meurent avec elle : leur état est oublié et rien
+/// n'est recréé dans une fenêtre en train de se fermer.
+static MAIN_GEN: AtomicU32 = AtomicU32::new(0);
+
+/// Appelé (fil principal, sans verrou) quand la fenêtre principale se ferme.
+pub fn main_window_closing() {
+    MAIN_GEN.fetch_add(1, Ordering::SeqCst);
 }
 
 /// Minutes avant la mise en veille d'une page cachée (0 = jamais).
@@ -49,7 +62,10 @@ static GAME: AtomicBool = AtomicBool::new(false);
 /// temps. Le fil principal (fenêtres) ne le prend jamais : pas d'interblocage.
 fn views() -> MutexGuard<'static, HashMap<String, View>> {
     static VIEWS: OnceLock<Mutex<HashMap<String, View>>> = OnceLock::new();
-    VIEWS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    let mut all = VIEWS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    let current = MAIN_GEN.load(Ordering::SeqCst);
+    all.retain(|_, v| v.generation == current);
+    all
 }
 
 /// Sous Linux, Tauri empile les webviews enfants dans une boîte verticale au
@@ -174,6 +190,9 @@ fn create(app: &AppHandle, lbl: &str, url: Url, x: f64, y: f64, width: f64, heig
 
 /// Réveille une page en veille (même adresse, même place, même zoom).
 fn wake(app: &AppHandle, lbl: &str, v: &mut View) -> Result<(), String> {
+    if v.generation != MAIN_GEN.load(Ordering::SeqCst) {
+        return Err("Fenêtre principale fermée".into());
+    }
     let Some(addr) = v.asleep.take() else {
         return Ok(());
     };
@@ -226,6 +245,7 @@ pub async fn web_open(
         wanted: true,
         hidden_since: None,
         asleep: None,
+        generation: MAIN_GEN.load(Ordering::SeqCst),
     });
     let was_asleep = v.asleep.take().is_some();
     (v.x, v.y, v.w, v.h, v.mobile) = (x, y, width, height, mobile);

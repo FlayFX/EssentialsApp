@@ -39,6 +39,12 @@ applySettings();
 const page = document.getElementById("page")!;
 const nav = document.getElementById("nav")!;
 const navBottom = document.getElementById("nav-bottom")!;
+// Barre du haut trop pleine : la molette fait défiler les apps.
+nav.addEventListener("wheel", (e) => {
+  if (nav.scrollWidth <= nav.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  nav.scrollLeft += e.deltaY;
+  e.preventDefault();
+}, { passive: false });
 
 /**
  * Routes :
@@ -208,7 +214,7 @@ if (!load<boolean>("migrations.jeux", false)) {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key || !/^essentials\.(board\.[^]*\.(layout|slots)|home\.layout)$/.test(key)) continue;
+      if (!key || !/^essentials\.(board\.[^]*\.(layout|slots)|home\.(layout|slots))$/.test(key)) continue;
       const raw = localStorage.getItem(key);
       if (raw?.includes('"mood-launcher"')) localStorage.setItem(key, raw.split('"mood-launcher"').join('"games-carousel"'));
     }
@@ -270,6 +276,12 @@ function drawNav() {
     (s.nav.showThemes ? btn("themes", icon("themes"), "Thèmes") : "") +
     btn("customize", icon("settings"), "Personnaliser");
   document.querySelectorAll<HTMLElement>(".sidebar [data-route]").forEach((b) => (b.onclick = () => navigate(b.dataset.route!)));
+  // L'app ouverte reste visible quand la barre défile.
+  const active = nav.querySelector<HTMLElement>("button.active");
+  if (active && nav.scrollWidth > nav.clientWidth) {
+    const left = active.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+    nav.scrollLeft = Math.max(0, left - (nav.clientWidth - active.offsetWidth) / 2);
+  }
 }
 
 async function navigate(to: string) {

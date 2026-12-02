@@ -28,7 +28,7 @@ export function renderApp(page: HTMLElement, appId: string, tab?: string): Clean
       <span class="app-name"><span class="app-badge" style="--app-c:var(--c-app-${esc(app.id)}, var(--text))">${icon(app.id, 16, esc(app.icon))}</span>${esc(app.name)}</span>
       ${withFull.map((m) => `<button class="tab ${active === m.id ? "active" : ""}" data-tab="${m.id}">${esc(m.name)}</button>`).join("")}
       <span class="grow"></span>
-      <button class="icon-btn" id="manage" title="Modules de l'app">⚙</button>
+      <button class="icon-btn" id="manage" title="Modules de l'app" aria-label="Modules de l'app">${icon("settings", 16)}</button>
     </div>
     <div class="app-content"></div>`;
 
@@ -42,7 +42,7 @@ export function renderApp(page: HTMLElement, appId: string, tab?: string): Clean
   let stale = false;
 
   if (!active) {
-    content.innerHTML = `<p class="muted">Cette app n'a aucun module. Clique sur ⚙ pour en ajouter.</p>`;
+    content.innerHTML = `<p class="muted">Cette app n'a aucun module. Clique sur la roue dentée en haut à droite pour en ajouter.</p>`;
   } else {
     const m = getModule(active)!;
     Promise.resolve(m.full!(content, createContext(m, "full", appId)))

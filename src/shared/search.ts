@@ -110,7 +110,7 @@ function appIndex(navigate: (r: string) => void, clips: ClipEntry[]): Item[] {
     out.push({ kind: "Jeu", label: `Lancer ${displayName(g, x)}`, hint: `${SOURCE_LABEL[g.source] ?? g.source}${setup ? " · avec son setup" : ""}`, keys: `jeu game jouer play ${g.name} ${g.source}`, icon: ico("jeux"), run: () => playGame(g) });
   }
   for (const m of getMoods().filter((x) => !linked.has(x.id))) {
-    out.push({ kind: "Setup", label: `Lancer ${m.name}`, hint: m.steps.length ? `${m.steps.length} étapes` : "", keys: `setup mood ${m.name}`, icon: ico("bolt"), run: () => runMood(m) });
+    out.push({ kind: "Setup", label: `Lancer ${m.name}`, hint: m.steps.length ? `${m.steps.length} étape${m.steps.length > 1 ? "s" : ""}` : "", keys: `setup mood ${m.name}`, icon: ico("bolt"), run: () => runMood(m) });
   }
   out.push(...actions(navigate));
   for (const a of installedApps()) {
@@ -211,7 +211,7 @@ export function attachSearch(
       <label class="palette-input">
         <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M21 21l-5-5"/></svg>
         <span class="sr-only">Rechercher</span>
-        <input type="text" placeholder="Rechercher une app, un setup, une action, un fichier…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-results" />
+        <input type="text" placeholder="Rechercher une app, un jeu, un setup, un fichier…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-results" />
         <kbd>Échap</kbd>
       </label>
       <div class="claude-answer" hidden></div>

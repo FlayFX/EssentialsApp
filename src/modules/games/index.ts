@@ -308,7 +308,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     const items = scroll.querySelector<HTMLElement>(".gl-items")!;
     items.querySelectorAll<HTMLElement>("[data-add]").forEach((b) => (b.onclick = addGame));
     items.querySelectorAll<HTMLElement>("[data-choose]").forEach((b) => (b.onclick = chooseCarouselGames));
-    items.querySelectorAll<HTMLElement>("[data-rescan]").forEach((b) => (b.onclick = () => ((loading = true), drawGrid(), refreshGames())));
+    items.querySelectorAll<HTMLElement>("[data-rescan]").forEach((b) => (b.onclick = () => ((loading = true), drawGrid(), refreshGames().finally(() => ((loading = false), sync())))));
     renderMore();
     io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && renderMore(), { root: scroll, rootMargin: "800px" });
     io.observe(scroll.querySelector(".gl-sentinel")!);
@@ -415,7 +415,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
           <div class="${o ? `gm-card ol-${o}` : "gm-card"} gd-cover"><span class="gm-cover" data-cover>${generatedCover(name, g.source)}</span></div>
           <div class="gd-id-text">
             <h2 class="gd-name">${esc(name)}</h2>
-            <span class="gd-src"><span class="gl-src-mono src-${g.source.toLowerCase()}" aria-hidden="true">${g.source === "Manuel" ? icon("plus", 11) : esc(g.source[0])}</span>${esc(SOURCE_LABEL[g.source] ?? g.source)}</span>
+            <span class="gd-src"><span class="gl-src-mono src-${esc(g.source.toLowerCase())}" aria-hidden="true">${g.source === "Manuel" ? icon("plus", 11) : esc(g.source[0])}</span>${esc(SOURCE_LABEL[g.source] ?? g.source)}</span>
           </div>
         </div>
         <div class="gd-actions">
@@ -530,6 +530,12 @@ function full(el: HTMLElement, ctx: ModuleContext) {
       meta = allMeta();
       shell();
     }, "← Bibliothèque");
+    // Page quittée pendant l'ouverture de l'éditeur (écrans, plans d'alimentation…).
+    if (disposed) {
+      stopEditor?.();
+      stopEditor = undefined;
+      return;
+    }
     if (create) ctx.toast(`Setup de ${displayName(g)} créé : ajoute Discord, ta musique, le volume…`);
   };
 
@@ -608,7 +614,8 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     loading = false;
     drawRail();
     const sig = list().map((g) => g.id).join("\n");
-    if (sig !== shownSig) {
+    // Le squelette de chargement est encore là (bibliothèque vide) : on redessine aussi.
+    if (sig !== shownSig || el.querySelector(".gl-items[aria-busy]")) {
       const scroll = el.querySelector<HTMLElement>(".gl-scroll");
       const top = scroll?.scrollTop ?? 0;
       drawGrid();

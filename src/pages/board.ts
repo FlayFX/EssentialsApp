@@ -84,7 +84,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
         <button class="btn secondary" data-b="align" aria-haspopup="menu" title="Aligner les modules">⇔ Aligner ▾</button>
         <button class="btn secondary" data-b="slots">Dispositions</button>
         <button class="btn" data-b="edit">Personnaliser</button>
-        ${opts.minimal ? `<button class="board-corner" data-b="customize" title="Personnaliser la page d'accueil">⚙ Personnaliser</button>` : ""}
+        ${opts.minimal ? `<button class="board-corner" data-b="customize" title="Personnaliser la page d'accueil">${icon("settings", 13)}Personnaliser</button>` : ""}
       </div>
     </div>
     <div class="grid-stack"></div>
