@@ -9,6 +9,8 @@
 
 import type { EssentialsModule, ModuleContext } from "../../core/types";
 import { esc, modal } from "../../core/ui";
+import { icon } from "../../core/icons";
+import { listen } from "@tauri-apps/api/event";
 
 interface Cell { id: string; url: string; zoom: number }
 interface Session { name: string; layout: string; cells: Cell[]; savedAt: number }
@@ -33,6 +35,10 @@ const REFRESH = [
 /** Vues déjà créées (elles survivent quand on change de page, pour ne pas recharger les streams). */
 const opened = new Set<string>();
 
+/** Où s'ouvrent les liens « nouvel onglet » d'une page. */
+type Popups = "same" | "free" | "browser";
+const POPUPS: [Popups, string][] = [["same", "Dans la même case"], ["free", "Dans une case libre"], ["browser", "Dans le navigateur"]];
+
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 function host(url: string): string {
@@ -47,6 +53,8 @@ function full(el: HTMLElement, ctx: ModuleContext) {
   let layout = ctx.storage.get<string>("layout", "4");
   let cells = ctx.storage.get<Cell[]>("cells", []);
   let refreshEvery = ctx.storage.get<number>("refresh", 0);
+  let popups = ctx.storage.get<Popups>("popups", "same");
+  const nativeMode = () => (popups === "free" ? "emit" : popups);
   let maximized: string | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
   let alive = true;
@@ -72,8 +80,9 @@ function full(el: HTMLElement, ctx: ModuleContext) {
       <div class="seg" id="layouts">${LAYOUT_ORDER.map((k) => [k, LAYOUTS[k]] as const)
         .map(([k, v]) => `<button class="chip" data-layout="${k}">${v.label}</button>`)
         .join("")}</div>
-      <button class="btn small" id="reload-all">⟳ Tout actualiser</button>
+      <button class="btn small" id="reload-all">${icon("refresh", 14)} Tout actualiser</button>
       <label class="sub">Auto : <select class="input small" id="auto">${REFRESH.map(([s, l]) => `<option value="${s}">${l}</option>`).join("")}</select></label>
+      <label class="sub" title="Quand une page ouvre un lien dans un nouvel onglet">Liens externes : <select class="input small" id="popups">${POPUPS.map(([v, l]) => `<option value="${v}" ${v === popups ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <span class="grow"></span>
       <button class="btn secondary small" id="sessions">Sessions</button>
     </div>
@@ -94,8 +103,12 @@ function full(el: HTMLElement, ctx: ModuleContext) {
       const args = { id: cell.id, x: r.left, y: r.top, width: r.width, height: r.height };
       try {
         if (!opened.has(cell.id)) {
-          await ctx.invoke("web_open", { ...args, url: cell.url });
+          cell.url = await ctx.invoke<string>("web_open", { ...args, url: cell.url });
           opened.add(cell.id);
+          await ctx.invoke("web_popups", { id: cell.id, mode: nativeMode() }).catch(() => {});
+          const input = grid.querySelector<HTMLInputElement>(`[data-cell="${cell.id}"] input[name=url]`);
+          if (input && document.activeElement !== input) input.value = cell.url;
+          persist();
           if (cell.zoom !== 1) await ctx.invoke("web_zoom", { id: cell.id, zoom: cell.zoom });
         } else {
           await ctx.invoke("web_bounds", args);
@@ -130,12 +143,16 @@ function full(el: HTMLElement, ctx: ModuleContext) {
         const area = layout === "1+2" && !maximized ? `grid-area:${areas[i]}` : "";
         return `<div class="wg-cell ${hidden ? "hidden" : ""}" data-cell="${c.id}" style="${area}">
           <form class="wg-head">
-            <input class="input small" name="url" value="${esc(c.url)}" placeholder="Adresse ou recherche…" />
-            <button type="button" class="icon-btn" data-act="reload" title="Actualiser">⟳</button>
-            <button type="button" class="icon-btn" data-act="zoom-" title="Dézoomer">−</button>
-            <button type="button" class="icon-btn" data-act="zoom+" title="Zoomer">+</button>
-            <button type="button" class="icon-btn" data-act="max" title="${maximized ? "Revenir à la grille" : "Agrandir"}">${maximized ? "⤡" : "⤢"}</button>
-            <button type="button" class="icon-btn" data-act="clear" title="Vider la case">×</button>
+            ${c.url ? `<button type="button" class="icon-btn" data-act="back" title="Page précédente" aria-label="Page précédente">${icon("chevl", 15)}</button>` : ""}
+            <label class="wg-url">${c.url && /^https:/.test(c.url) ? `<span class="wg-lock" title="Connexion sécurisée">${icon("lock", 12)}</span>` : ""}
+              <span class="sr-only">Adresse</span><input name="url" value="${esc(c.url)}" placeholder="Adresse ou recherche…" spellcheck="false" autocomplete="off" /></label>
+            ${c.url ? `<button type="button" class="icon-btn" data-act="reload" title="Actualiser" aria-label="Actualiser">${icon("refresh", 15)}</button>
+            <button type="button" class="icon-btn" data-act="zoom-" title="Dézoomer" aria-label="Dézoomer">${icon("minus", 15)}</button>
+            <span class="wg-zoom" title="Zoom">${Math.round(c.zoom * 100)} %</span>
+            <button type="button" class="icon-btn" data-act="zoom+" title="Zoomer" aria-label="Zoomer">${icon("plus", 15)}</button>
+            <button type="button" class="icon-btn" data-act="browser" title="Ouvrir dans le navigateur" aria-label="Ouvrir dans le navigateur">${icon("external", 15)}</button>` : ""}
+            <button type="button" class="icon-btn" data-act="max" title="${maximized ? "Revenir à la grille" : "Agrandir"}" aria-label="${maximized ? "Revenir à la grille" : "Agrandir"}">${icon(maximized ? "shrink" : "expand", 15)}</button>
+            ${c.url ? `<button type="button" class="icon-btn" data-act="clear" title="Vider la case" aria-label="Vider la case">${icon("close", 15)}</button>` : ""}
           </form>
           <div class="wg-body">${c.url ? `<span class="muted">${esc(host(c.url))}</span>` : `<div class="wg-empty">
             <p>Entre une adresse ci-dessus</p>
@@ -148,6 +165,9 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
     grid.querySelectorAll<HTMLElement>(".wg-cell").forEach((cellEl) => {
       const cell = cells.find((c) => c.id === cellEl.dataset.cell)!;
+      const input = cellEl.querySelector<HTMLInputElement>("input[name=url]")!;
+      input.onfocus = () => input.select();
+      input.onkeydown = (e) => e.key === "Escape" && ((input.value = cell.url), input.blur());
       const go = async (url: string) => {
         if (!url.trim()) return;
         try {
@@ -174,11 +194,21 @@ function full(el: HTMLElement, ctx: ModuleContext) {
             case "reload":
               await ctx.invoke("web_reload", { ids: [cell.id] });
               break;
+            case "back":
+              await ctx.invoke("web_back", { id: cell.id }).catch(() => {});
+              setTimeout(syncUrls, 600);
+              break;
+            case "browser": {
+              const now = (await ctx.invoke<string | null>("web_url", { id: cell.id }).catch(() => null)) || cell.url;
+              await ctx.invoke("open_url", { url: now }).catch((e) => ctx.toast(String(e), true));
+              break;
+            }
             case "zoom-":
             case "zoom+":
               cell.zoom = Math.round(Math.max(0.3, Math.min(2.5, cell.zoom + (b.dataset.act === "zoom+" ? 0.1 : -0.1))) * 10) / 10;
               await ctx.invoke("web_zoom", { id: cell.id, zoom: cell.zoom });
               persist();
+              cellEl.querySelector(".wg-zoom")!.textContent = `${Math.round(cell.zoom * 100)} %`;
               break;
             case "max":
               maximized = maximized ? null : cell.id;
@@ -222,6 +252,51 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     setTimer();
   };
   setTimer();
+
+  el.querySelector<HTMLSelectElement>("#popups")!.onchange = async (e) => {
+    popups = (e.target as HTMLSelectElement).value as Popups;
+    ctx.storage.set("popups", popups);
+    for (const id of opened) await ctx.invoke("web_popups", { id, mode: nativeMode() }).catch(() => {});
+  };
+
+  /** Lien « nouvel onglet » : on le met dans la première case vide (ou on en ajoute une). */
+  const unlistenPopup = listen<{ id: string; url: string }>("web-new-window", (e) => {
+    if (!alive || !cells.some((c) => c.id === e.payload.id)) return;
+    let free = cells.slice(0, LAYOUTS[layout].count).find((c) => !c.url);
+    if (!free) {
+      const next = LAYOUT_ORDER.find((k) => LAYOUTS[k].count > LAYOUTS[layout].count && !k.startsWith("2v") && k !== "1+2");
+      if (!next) {
+        ctx.toast("Plus de case libre : le lien s'ouvre dans ton navigateur.");
+        ctx.invoke("open_url", { url: e.payload.url }).catch(() => {});
+        return;
+      }
+      layout = next;
+      ensureCells();
+      free = cells.slice(0, LAYOUTS[layout].count).find((c) => !c.url)!;
+    }
+    free.url = e.payload.url;
+    maximized = null;
+    persist();
+    draw();
+  }).catch(() => () => {});
+
+  /** L'adresse affichée suit la page (liens cliqués, redirections…). */
+  async function syncUrls() {
+    if (!alive) return;
+    let changed = false;
+    for (const cell of cells.slice(0, LAYOUTS[layout].count)) {
+      if (!cell.url || !opened.has(cell.id)) continue;
+      const now = await ctx.invoke<string | null>("web_url", { id: cell.id }).catch(() => null);
+      if (!now || now === cell.url || now === "about:blank") continue;
+      cell.url = now;
+      changed = true;
+      const cellEl = grid.querySelector<HTMLElement>(`[data-cell="${cell.id}"]`);
+      const input = cellEl?.querySelector<HTMLInputElement>("input[name=url]");
+      if (input && document.activeElement !== input) input.value = now;
+    }
+    if (changed) persist();
+  }
+  const urlTimer = setInterval(() => document.visibilityState === "visible" && void syncUrls(), 1500);
 
   // Sessions : ensembles de pages enregistrés (ex. « 4 streams », « Bourse »).
   el.querySelector<HTMLElement>("#sessions")!.onclick = async () => {
@@ -286,6 +361,8 @@ function full(el: HTMLElement, ctx: ModuleContext) {
   return () => {
     alive = false;
     clearInterval(timer);
+    clearInterval(urlTimer);
+    unlistenPopup.then((f) => f());
     ro.disconnect();
     window.removeEventListener("resize", schedule);
     // On masque sans fermer : les pages continuent (son des streams compris) et reviennent instantanément.

@@ -5,18 +5,47 @@
 //! logiques, relatives à la fenêtre) ; chaque vue est une webview enfant de
 //! la fenêtre principale, sans accès aux commandes de l'app.
 
-use tauri::webview::WebviewBuilder;
+use tauri::webview::{NewWindowResponse, WebviewBuilder};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
 
 /// Titre actuel de chaque vue (« (3) WhatsApp »…), pour les pastilles de
 /// messages non lus. Rempli par la webview elle-même quand le titre change.
 fn titles() -> &'static Mutex<HashMap<String, String>> {
     static TITLES: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
     TITLES.get_or_init(Default::default)
+}
+
+/// Que faire quand une page veut ouvrir une nouvelle fenêtre (lien
+/// target=_blank, window.open) : « same » (dans la même vue, par défaut),
+/// « browser » (navigateur du PC) ou « emit » (l'interface décide, via
+/// l'événement `web-new-window`). Sans ça, WebView2 ouvre une fenêtre nue
+/// hors de l'app.
+fn popups() -> &'static Mutex<HashMap<String, String>> {
+    static POPUPS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    POPUPS.get_or_init(Default::default)
+}
+
+#[derive(Clone, serde::Serialize)]
+struct NewWindow {
+    id: String,
+    url: String,
+}
+
+/// Choisit où s'ouvrent les nouvelles fenêtres d'une vue.
+#[tauri::command]
+pub async fn web_popups(id: String, mode: String) -> Result<(), String> {
+    let mode = match mode.as_str() {
+        "same" | "browser" | "emit" => mode,
+        _ => return Err("Mode inconnu".into()),
+    };
+    if let Ok(mut p) = popups().lock() {
+        p.insert(label(&id), mode);
+    }
+    Ok(())
 }
 
 /// Mise en veille des pages cachées : chaque page web (WebView2 = Chromium
@@ -165,11 +194,42 @@ fn create(app: &AppHandle, lbl: &str, url: Url, x: f64, y: f64, width: f64, heig
         .get_window("main")
         .ok_or("Fenêtre principale introuvable")?;
     let title_key = lbl.to_string();
+    let popup_key = lbl.to_string();
+    let popup_app = app.clone();
     let mut builder = WebviewBuilder::new(lbl, WebviewUrl::External(url))
         .on_document_title_changed(move |_, title| {
             if let Ok(mut t) = titles().lock() {
                 t.insert(title_key.clone(), title);
             }
+        })
+        .on_new_window(move |url, _features| {
+            if matches!(url.scheme(), "http" | "https") {
+                let mode = popups()
+                    .lock()
+                    .ok()
+                    .and_then(|p| p.get(&popup_key).cloned())
+                    .unwrap_or_else(|| "same".into());
+                match mode.as_str() {
+                    "browser" => {
+                        let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
+                    }
+                    "emit" => {
+                        let id = popup_key.trim_start_matches("web-").to_string();
+                        let _ = popup_app.emit("web-new-window", NewWindow { id, url: url.to_string() });
+                    }
+                    _ => {
+                        // Hors du gestionnaire : naviguer pendant l'appel peut bloquer WebView2.
+                        let app = popup_app.clone();
+                        let lbl = popup_key.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if let Some(wv) = app.get_webview(&lbl) {
+                                let _ = wv.navigate(url);
+                            }
+                        });
+                    }
+                }
+            }
+            NewWindowResponse::Deny
         });
     if mobile {
         builder = builder.user_agent(MOBILE_UA);

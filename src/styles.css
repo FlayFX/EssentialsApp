@@ -358,8 +358,15 @@ body.clip-popup #list { flex: 1; overflow-y: auto; }
 .webgrid { flex: 1; display: grid; gap: 6px; min-height: 0; }
 .wg-cell { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }
 .wg-cell.hidden { display: none; }
-.wg-head { display: flex; gap: 2px; padding: 4px; align-items: center; border-bottom: 1px solid var(--border); }
-.wg-head .input { flex: 1; min-width: 60px; }
+.wg-head { display: flex; gap: 2px; padding: 5px 6px; align-items: center; border-bottom: 1px solid var(--border); }
+.wg-head .icon-btn { width: 28px; height: 28px; flex: none; display: grid; place-items: center; }
+.wg-url { flex: 1; min-width: 80px; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--chip); }
+.wg-url:focus-within { outline: 2px solid var(--accent); }
+.wg-url input { all: unset; flex: 1; min-width: 0; font: 500 12px "DM Mono", ui-monospace, monospace; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-lock { display: inline-grid; color: var(--muted); }
+.wg-zoom { font: 500 11px "DM Mono", monospace; color: var(--muted); min-width: 38px; text-align: center; }
+@container (max-width: 380px) { .wg-zoom, .wg-head [data-act="zoom-"], .wg-head [data-act="zoom+"] { display: none; } }
+.wg-cell { container-type: inline-size; }
 .wg-body { flex: 1; display: grid; place-items: center; min-height: 0; background: var(--bg); }
 .wg-empty { text-align: center; color: var(--muted); }
 .wg-suggest { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }

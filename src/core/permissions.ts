@@ -84,6 +84,7 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   web_visible: "web",
   web_close: "web",
   web_url: "web",
+  web_popups: "web",
   web_back: "web",
   web_forward: "web",
   web_title: "web",
