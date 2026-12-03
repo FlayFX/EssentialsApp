@@ -4,7 +4,8 @@ name: Release
 # workflow à la main (Actions > Release > Run workflow), compile l'app,
 # signe les mises à jour et crée la release GitHub avec :
 #   - EssentialsApp_x.y.z_x64-setup.exe (Windows, installateur unique)
-#   - .dmg (macOS), .AppImage et .deb (Linux)
+#   - .dmg (macOS), .AppImage et .deb (Linux) : seulement si « all_platforms »
+#     est coché (pour l'instant on publie Windows seulement)
 #   - latest.json, lu par l'app pour se mettre à jour toute seule.
 #
 # Secrets à créer dans Settings > Secrets and variables > Actions :
@@ -32,6 +33,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      all_platforms:
+        description: "Compiler aussi macOS et Linux (sinon Windows seulement)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -42,6 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sign: ${{ steps.check.outputs.sign }}
+      has_matrix: ${{ steps.check.outputs.has_matrix }}
       matrix: ${{ steps.check.outputs.matrix }}
     steps:
       - id: check
@@ -51,6 +58,7 @@ jobs:
           ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
           PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          ALL: ${{ inputs.all_platforms }}
         run: |
           if [ -n "$SIGNPATH_API_TOKEN" ] && [ -n "$ORG" ] && [ -n "$PROJECT" ] && [ -n "$POLICY" ]; then
             sign=true
@@ -62,16 +70,24 @@ jobs:
           windows='{"platform":"windows-latest","args":"--bundles nsis"}'
           macos='{"platform":"macos-latest","args":"--target universal-apple-darwin"}'
           linux='{"platform":"ubuntu-24.04","args":"--bundles appimage,deb"}'
+          # Pour l'instant : Windows seulement. macOS et Linux uniquement si
+          # « all_platforms » est coché au lancement manuel.
+          others=""
+          if [ "$ALL" = true ]; then others="$macos,$linux"; fi
           if [ "$sign" = true ]; then
-            matrix="{\"include\":[$macos,$linux]}"
+            list="$others"
           else
-            matrix="{\"include\":[$windows,$macos,$linux]}"
+            list="$windows${others:+,$others}"
           fi
+          matrix="{\"include\":[$list]}"
+          if [ -n "$list" ]; then has=true; else has=false; fi
+          echo "has_matrix=$has" >> "$GITHUB_OUTPUT"
           echo "sign=$sign" >> "$GITHUB_OUTPUT"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   release:
     needs: config
+    if: needs.config.outputs.has_matrix == 'true'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.config.outputs.matrix) }}
