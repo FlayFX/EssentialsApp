@@ -3,6 +3,8 @@ import { esc, every, pageHeader } from "../../core/ui";
 import { api, isConnected } from "../../shared/spotify";
 import { icon } from "../../core/icons";
 import { type MenuEntry, showMenu } from "../../shared/filegrid";
+import { nowList } from "./nowlist";
+import "./style.css";
 
 const OUT_ICON = `<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/></svg>`;
 
@@ -163,7 +165,9 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
   async function refresh() {
     const n = await ctx.invoke<Now | null>("media_now").catch(() => null);
     const changed = JSON.stringify(n) !== JSON.stringify(now);
+    const newTrack = (n?.title ?? "") !== (now?.title ?? "") || (n?.artist ?? "") !== (now?.artist ?? "");
     now = n;
+    if (newTrack && size === "full") window.dispatchEvent(new Event("spotify-track"));
     at = Date.now();
     if (el.isConnected && changed) draw();
   }
@@ -171,15 +175,17 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
   el.innerHTML =
     size === "full"
       ? pageHeader("En écoute", "Ce qui joue sur ton PC, sans connexion : Spotify, YouTube, Deezer…") +
-        `<section class="panel sp-full-panel"><div class="sp-root"></div></section>`
+        `<div class="sp-full-grid"><section class="panel sp-full-panel"><div class="sp-root"></div></section>
+          <section class="panel nl" aria-label="Playlist en cours"></section></div>`
       : `<div class="sp-root"></div>`;
+  const stopList = size === "full" ? nowList(el.querySelector<HTMLElement>(".nl")!, ctx) : () => {};
   draw();
   refresh();
   const stopTimer = every(2000, () => (refresh(), refreshVol()));
   refreshVol();
   // La barre de progression avance entre deux relevés.
   const tick = window.setInterval(() => now?.playing && el.isConnected && draw(), 1000);
-  return () => (stopTimer(), clearInterval(tick));
+  return () => (stopTimer(), clearInterval(tick), stopList());
 }
 
 const module: EssentialsModule = {

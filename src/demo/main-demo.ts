@@ -1,5 +1,6 @@
 // Point d'entrée de la démo web : faux cœur natif, puis l'app normale.
 import "./tauri-mock";
+import "./spotify-mock";
 import "../main";
 
 const banner = document.createElement("div");
