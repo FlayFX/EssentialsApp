@@ -1,6 +1,8 @@
 /**
- * Démo web : faux catalogue pour Visionnage (format des flux iTunes et de
- * l'API YouTube), avec des affiches dessinées en SVG (aucune image distante).
+ * Démo web : faux catalogue pour Visionnage (format des flux iTunes) et
+ * fausses tendances pour l'app YouTube (format de l'API YouTube), avec des
+ * affiches et vignettes dessinées en SVG (aucune image distante). Chaînes et
+ * vidéos inventées.
  */
 
 interface Film { t: string; d: string; g: string; gid: string; r: string; s: string; h: [number, number] }
@@ -95,7 +97,49 @@ const VIDEOS = [
   "Road trip en Islande : 10 jours en van aménagé", "Les 50 meilleurs buts de la saison", "Live acoustique : session sous la pluie",
   "Recette du gratin dauphinois de ma grand-mère", "On a construit une maison en 48 h", "Le jeu le plus attendu de l'année : premières minutes",
   "Sketch : quand tes parents découvrent les réseaux", "Comment fonctionne vraiment un trou noir", "Résumé du match : une fin de folie",
+  "Je cuisine uniquement avec un barbecue pendant 7 jours", "Les secrets d'un aéroport la nuit", "Mon setup de bureau 2026 (petit budget)",
+  "Concert complet au bord du lac", "On teste les gadgets les plus bizarres d'internet", "24 h dans un train de nuit en Europe",
 ];
+
+/** Démo : vidéos par catégorie (identifiants YouTube). Tout est inventé. */
+const BY_CAT: Record<string, { channels: string[]; titles: string[] }> = {
+  "10": {
+    channels: ["Studio Musique", "Les Sessions du Toit", "Pop Studio FR", "Chorale du Dimanche"],
+    titles: ["Session live : nouvelle chanson en acoustique", "Le clip officiel tourné en un seul plan", "Reprise piano-voix d'un classique des années 80",
+      "Concert complet au bord du lac", "Les coulisses de l'enregistrement de l'album", "Freestyle en studio avec l'orchestre", "Ma playlist pour travailler (2 h)", "Duo surprise dans le métro"],
+  },
+  "20": {
+    channels: ["Gaming Nation", "Speedrun Café", "La Guilde du Pixel", "Partie Rapide"],
+    titles: ["Le jeu le plus attendu de l'année : premières minutes", "Speedrun record du monde en direct", "On finit le jeu sans jamais sauter",
+      "Les 10 secrets cachés que personne n'a trouvés", "Tournoi entre abonnés : la finale", "J'ai construit une ville entière en 30 jours", "Test complet : vaut-il son prix ?", "Mode coop : la mission impossible"],
+  },
+  "24": {
+    channels: ["Rire & Chansons TV", "Les Copains d'Abord", "Défi du Jour", "Studio Sketch"],
+    titles: ["Sketch : quand tes parents découvrent les réseaux", "On a construit une maison en 48 h", "J'ai testé le pire hôtel de Paris (honnêtement)",
+      "On teste les gadgets les plus bizarres d'internet", "Caméra cachée au supermarché", "24 h sans téléphone : le défi", "Le quiz le plus difficile de France", "Imitations en chaîne"],
+  },
+  "17": {
+    channels: ["Foot Replay", "Vélo Passion", "Basket Fr Highlights", "Courir Mieux"],
+    titles: ["Résumé du match : une fin de folie", "Les 50 meilleurs buts de la saison", "L'étape de montagne la plus dure du Tour",
+      "Panier au buzzer : les meilleures fins de match", "Préparer son premier marathon", "Dans les vestiaires avant la finale", "Le geste technique de la semaine", "Analyse tactique : pourquoi ça a marché"],
+  },
+  "28": {
+    channels: ["Tech Décrypté", "Le Labo Science", "Ciel & Étoiles", "Bricolo Numérique"],
+    titles: ["Le nouveau smartphone pliable : 2 semaines avec", "Comment fonctionne vraiment un trou noir", "Pourquoi le ciel est bleu ? L'explication complète",
+      "Mon setup de bureau 2026 (petit budget)", "On démonte une voiture électrique", "Les secrets d'un aéroport la nuit", "Construire un robot avec 20 €", "L'expérience qui a changé la physique"],
+  },
+};
+
+/** Démo : vidéos « déjà regardées » pour la rangée Reprendre de l'app YouTube. */
+export function demoYoutubeRecent() {
+  const t = Date.now();
+  return [
+    { id: "demo-r1", title: "Road trip en Islande : 10 jours en van aménagé", channel: "Voyages en Van", thumb: thumb(3, "Road trip en Islande"), at: t - 40 * 60_000 },
+    { id: "demo-r2", title: "Recette du gratin dauphinois de ma grand-mère", channel: "Cuisine Facile", thumb: thumb(6, "Gratin dauphinois"), at: t - 5 * 3600_000 },
+    { id: "demo-r3", title: "Comment fonctionne vraiment un trou noir", channel: "Le Labo Science", thumb: thumb(10, "Trou noir"), at: t - 26 * 3600_000 },
+    { id: "demo-r4", title: "Live acoustique : session sous la pluie", channel: "Studio Musique", thumb: thumb(5, "Live acoustique"), at: t - 3 * 86400_000 },
+  ];
+}
 
 function thumb(i: number, title: string): string {
   const h = (i * 47) % 360;
@@ -108,11 +152,18 @@ ${words.map((w, k) => `<text x="34" y="${250 + k * 50}" font-family="Arial Black
 
 export function visionnageMock(url: string): string {
   if (url.includes("googleapis.com/youtube")) {
-    if (url.includes("maxResults=1")) return JSON.stringify({ items: [] });
+    // Démo : une clé « demo-erreur » montre l'état d'erreur de l'app YouTube.
+    if (url.includes("key=demo-erreur")) throw "Le service a répondu 400 : API key not valid. Please pass a valid API key.";
+    if (url.includes("maxResults=1&")) return JSON.stringify({ items: [] });
+    const cat = url.match(/videoCategoryId=(\d+)/)?.[1] ?? "";
+    const set = BY_CAT[cat];
+    const titles = set ? set.titles : VIDEOS;
+    const channels = set ? set.channels : CHANNELS;
+    const off = Number(cat || 0) % 7;
     return JSON.stringify({
-      items: VIDEOS.map((t, i) => ({
-        id: `demo${i}`,
-        snippet: { title: t, channelTitle: CHANNELS[i % CHANNELS.length], publishedAt: new Date(Date.now() - (i + 1) * 5 * 3600_000).toISOString(), thumbnails: { high: { url: thumb(i, t) } } },
+      items: titles.map((t, i) => ({
+        id: `demo${cat}-${i}`,
+        snippet: { title: t, channelTitle: channels[i % channels.length], publishedAt: new Date(Date.now() - (i + 1) * 5 * 3600_000).toISOString(), thumbnails: { high: { url: thumb(i + off, t) } } },
         statistics: { viewCount: String(Math.round(3_400_000 / (i + 1) + 12_345)) },
         contentDetails: { duration: `PT${(i * 7) % 40 + 4}M${(i * 13) % 60}S` },
       })),

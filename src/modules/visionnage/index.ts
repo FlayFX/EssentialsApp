@@ -1,37 +1,31 @@
 /**
  * Visionnage : un catalogue façon Netflix qui réunit les films du moment,
- * tes plateformes de streaming (ouvertes dans l'app, connexion gardée),
- * YouTube et tes propres sites.
+ * tes plateformes de streaming (ouvertes dans l'app, connexion gardée) et
+ * tes propres sites. YouTube a sa propre app (module « youtube ») : une
+ * tuile l'ouvre depuis les plateformes.
  *
- * Données sans clé : classements publics iTunes. Clés gratuites facultatives :
- * TMDB (grandes images, tendances, films à l'affiche) et YouTube Data API
- * (tendances du pays). Voir data.ts.
+ * Données sans clé : classements publics iTunes. Clé gratuite facultative :
+ * TMDB (grandes images, tendances, films à l'affiche). Voir data.ts.
  */
 
 import type { EssentialsModule, ModuleContext } from "../../core/types";
 import { esc } from "../../core/ui";
 import { mountWebPane, type WebPane } from "../../shared/webpane";
+import { openInYoutube } from "../../shared/youtube";
 import {
   GENRES, clearCache, country, fmtDate, getKeys, inCountry, itunesGenre, itunesTop, latest, norm, peekCache, testTmdb,
-  testYoutube, tmdbNowPlaying, tmdbTrailer, tmdbTrending, youtubeTrending, type Title, type Video,
+  tmdbNowPlaying, tmdbTrailer, tmdbTrending, type Title,
 } from "./data";
 import {
-  PLATFORMS, SITE_SUGGESTIONS, YT_SHORTCUTS, addSiteTile, cleanUrl, hostOf, platformTile, siteTile, ytTile, type Place, type Site,
+  PLATFORMS, SITE_SUGGESTIONS, addSiteTile, cleanUrl, hostOf, platformTile, siteTile, youtubeTile, type Place, type Site,
 } from "./places";
 import {
-  I, mediaHtml, metaLine, playerModal, refreshSlider, row, skeletonCards, titleCard, top10Card, videoCard, vnModal, wireHoverPreview,
+  I, mediaHtml, metaLine, playerModal, refreshSlider, row, skeletonCards, titleCard, top10Card, vnModal, wireHoverPreview,
   wireSlider,
 } from "./ui";
 import "./visionnage.css";
 
-/** Choix « où ouvrir YouTube » affiché dans le titre de la rangée YouTube. */
-const ytModeHtml = (browser: boolean) => `<span class="vn-ytmode" role="group" aria-label="Où ouvrir YouTube">
-    <span class="vn-ytmode-lbl">Ouvrir dans</span>
-    <button data-ytmode="app" class="${browser ? "" : "on"}" aria-pressed="${!browser}">L'app</button>
-    <button data-ytmode="browser" class="${browser ? "on" : ""}" aria-pressed="${browser}">Le navigateur</button>
-  </span>`;
-
-const YOUTUBE: Place = { id: "youtube", name: "YouTube", url: "https://www.youtube.com/", color: "#ff0033" };
+const ytSearchUrl = (q: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 const JUSTWATCH: Place = { id: "justwatch", name: "JustWatch", url: "https://www.justwatch.com/fr" };
 
 /** Dernière adresse demandée pour chaque page intégrée (pour ne pas la recharger sans raison). */
@@ -43,7 +37,6 @@ function full(el: HTMLElement, ctx: ModuleContext) {
   const titles = new Map<string, Title>();
   const lists: Record<string, Title[]> = {};
   const cleanups: (() => void)[] = [];
-  let videos: Video[] = [];
   let pane: WebPane | null = null;
   let alive = true;
 
@@ -55,14 +48,14 @@ function full(el: HTMLElement, ctx: ModuleContext) {
           <button data-go="top" class="on">Accueil</button>
           <button data-go="rec">Films</button>
           <button data-go="plateformes">Plateformes</button>
-          <button data-go="ytreco">YouTube</button>
+          <button data-go="youtube" title="Ouvre l'app YouTube">YouTube</button>
           <button data-go="sites">Mes sites</button>
           <button data-go="liste">Ma liste</button>
         </nav>
         <span class="grow"></span>
         <div class="vn-search">
           <button class="vn-search-btn" aria-label="Rechercher">${I.search(22)}</button>
-          <input type="search" placeholder="Titres, genres, chaînes…" aria-label="Rechercher dans le catalogue"/>
+          <input type="search" placeholder="Titres, genres, plateformes…" aria-label="Rechercher dans le catalogue"/>
           <button class="vn-search-clear" aria-label="Effacer">${I.close(16)}</button>
         </div>
         <button class="vn-icon" data-a="refresh" title="Actualiser le catalogue">${I.reload(20)}</button>
@@ -72,21 +65,15 @@ function full(el: HTMLElement, ctx: ModuleContext) {
       <div class="vn-rows">
         <div class="vn-slot" data-slot="liste"></div>
         ${row({ key: "rec", title: "Films recommandés ce mois-ci", body: skeletonCards(9), explore: true })}
-        ${row({ key: "plateformes", title: "Tes plateformes", cls: "vn-row-brands", body: PLATFORMS.map(platformTile).join("") })}
+        ${row({ key: "plateformes", title: "Tes plateformes", cls: "vn-row-brands", body: PLATFORMS.slice(0, 3).map(platformTile).join("") + youtubeTile() + PLATFORMS.slice(3).map(platformTile).join("") })}
         ${row({ key: "top10", title: `Top 10 des films ${where} aujourd'hui`, cls: "vn-row-top", body: skeletonCards(6) })}
         ${row({ key: "latest", title: "Dernières sorties", body: skeletonCards(9), explore: true })}
-        ${row({
-          key: "ytreco", title: "Recommandé pour toi sur YouTube", cls: "vn-row-yt", body: YT_SHORTCUTS.map(ytTile).join(""),
-          extra: ytModeHtml(ctx.storage.get<boolean>("ytBrowser", false)),
-          sub: "YouTube ne partage tes recommandations qu'avec son propre site : ouvre-le ici une fois connecté, ta connexion est gardée.",
-        })}
-        <div class="vn-slot" data-slot="yttop"></div>
         <div class="vn-slot" data-slot="sites"></div>
         ${GENRES.map((g) => row({ key: `g${g.id}`, title: g.title, body: skeletonCards(9), explore: true, cls: "vn-row-genre" })).join("")}
       </div>
       <div class="vn-noresult" hidden></div>
       <footer class="vn-foot">
-        <p>Classements des films : Apple iTunes (sans clé)${getKeys(ctx).tmdb ? " et TMDB" : ""}. Tendances YouTube : YouTube Data API, avec ta clé.</p>
+        <p>Classements des films : Apple iTunes (sans clé)${getKeys(ctx).tmdb ? " et TMDB" : ""}. YouTube a sa propre app : <button class="vn-link" data-go="youtube">ouvrir l'app YouTube</button>.</p>
         <p>Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB. Netflix, Disney+, Prime Video et les autres marques citées appartiennent à leurs propriétaires : Visionnage ouvre simplement leurs sites.</p>
       </footer>
     </div>
@@ -136,6 +123,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
   const goTo = (key: string) => {
     if (key === "top") return scroller.scrollTo({ top: 0, behavior: "smooth" });
+    if (key === "youtube") return openInYoutube(ctx);
     const target = rowEl(key) ?? root.querySelector<HTMLElement>(`[data-slot="${key}"]`);
     if (!target || !target.offsetHeight) {
       if (key === "liste") ctx.toast("Ta liste est vide : survole un film et clique sur + pour l'ajouter.");
@@ -169,13 +157,12 @@ function full(el: HTMLElement, ctx: ModuleContext) {
       total += n;
       if (!r.hidden) refreshSlider(r.querySelector(".vn-slider"));
     });
-    root.querySelectorAll<HTMLElement>(".vn-cta").forEach((c) => (c.hidden = !!q));
     noresult.hidden = !q || total > 0;
     if (q && !total) {
       noresult.innerHTML = `<h2>Aucun résultat pour « ${esc(search.value.trim())} »</h2>
         <p>Essaie un autre titre, un genre (« comédie », « action »…) ou cherche ailleurs :</p>
         <div class="vn-noresult-btns">
-          <button class="vn-btn grey" data-find="youtube">${I.youtube(20)} Chercher sur YouTube</button>
+          <button class="vn-btn grey" data-find="youtube">${I.youtube(20)} Chercher dans l'app YouTube</button>
           <button class="vn-btn grey" data-find="justwatch">Où le regarder ? (JustWatch)</button>
         </div>`;
     }
@@ -226,7 +213,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     if (search.value) applySearch();
   }
 
-  // ---------- Pages intégrées (plateformes, YouTube, sites) ----------
+  // ---------- Pages intégrées (plateformes, sites) ----------
 
   const modals = new Set<{ close: () => void }>();
   const track = <T extends { close: () => void; onClose?: (fn: () => void) => void }>(m: T): T => {
@@ -237,11 +224,6 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
   let savedScroll = 0;
   function openWeb(place: Place, url = place.url) {
-    // YouTube peut s'ouvrir dans ton navigateur (réglage dans la rangée YouTube).
-    if (place.id === "youtube" && ctx.storage.get<boolean>("ytBrowser", false)) {
-      ctx.invoke("open_url", { url }).catch((e) => ctx.toast(String(e), true));
-      return;
-    }
     modals.forEach((m) => m.close());
     modals.clear();
     stopHeroVideo();
@@ -291,7 +273,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     root.querySelectorAll(".vn-slider").forEach(refreshSlider);
   }
 
-  const ytSearch = (t: string) => openWeb(YOUTUBE, `https://www.youtube.com/results?search_query=${encodeURIComponent(t)}`);
+  const ytSearch = (t: string) => openInYoutube(ctx, ytSearchUrl(t));
   const justWatch = (t: string) => openWeb(JUSTWATCH, `https://www.justwatch.com/fr/recherche?q=${encodeURIComponent(t)}`);
 
   // ---------- Lecture ----------
@@ -301,13 +283,9 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     if (t.preview) return track(playerModal({ title: `${t.title} · bande-annonce`, video: t.preview, onFallback: fallback, fallbackLabel: "Autres bandes-annonces sur YouTube" }));
     if (t.tmdbId) {
       const key = await tmdbTrailer(ctx, t.tmdbId);
-      if (key) return track(playerModal({ title: `${t.title} · bande-annonce`, youtube: key, onFallback: () => openWeb(YOUTUBE, `https://www.youtube.com/watch?v=${key}`) }));
+      if (key) return track(playerModal({ title: `${t.title} · bande-annonce`, youtube: key, onFallback: () => openInYoutube(ctx, `https://www.youtube.com/watch?v=${key}`) }));
     }
     fallback();
-  }
-
-  function playVideo(v: Video) {
-    track(playerModal({ title: v.title, youtube: v.id, onFallback: () => openWeb(YOUTUBE, `https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}`) }));
   }
 
   // ---------- Fiche d'un film ----------
@@ -447,7 +425,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
         <div class="vn-hero-vignette"></div>
       </div>
       <div class="vn-hero-info">
-        <div class="vn-kicker"><span class="vn-kicker-v">V</span>FILM</div>
+        <div class="vn-kicker"><span class="vn-kicker-v">V</span>FILM${t.genre ? `<span class="vn-kicker-genre">${esc(t.genre.split(",")[0])}</span>` : ""}</div>
         <h1 class="vn-hero-title">${esc(t.title)}</h1>
         ${rank >= 0 ? `<div class="vn-rank"><span class="vn-top10-badge">TOP<b>10</b></span>N° ${rank + 1} des films ${esc(where)} aujourd'hui</div>` : ""}
         <p class="vn-hero-syn">${esc(t.synopsis)}</p>
@@ -493,7 +471,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
       <div class="vn-hero-info">
         <div class="vn-kicker"><span class="vn-kicker-v">V</span>HORS LIGNE</div>
         <h1 class="vn-hero-title small">Impossible de charger les films</h1>
-        <p class="vn-hero-syn">Vérifie ta connexion internet puis réessaie. Tes plateformes, YouTube et tes sites restent accessibles juste en dessous.</p>
+        <p class="vn-hero-syn">Vérifie ta connexion internet puis réessaie. Tes plateformes et tes sites restent accessibles juste en dessous.</p>
         <p class="vn-err-detail">${esc(msg)}</p>
         <div class="vn-hero-btns"><button class="vn-btn white big" data-h="retry">${I.reload(22)} Réessayer</button></div>
       </div>`;
@@ -512,58 +490,16 @@ function full(el: HTMLElement, ctx: ModuleContext) {
       </div>`;
   }
 
-  // ---------- YouTube ----------
-
-  function renderYoutubeTop(state: "nokey" | "loading" | "ok" | "error", err = "") {
-    const slot = root.querySelector<HTMLElement>('[data-slot="yttop"]')!;
-    const title = `Top YouTube ${where}`;
-    if (state === "nokey") {
-      slot.innerHTML = `<section class="vn-row" data-anchor="yttop"><h2 class="vn-row-title"><span>${esc(title)}</span></h2>
-        <div class="vn-cta">
-          <div class="vn-cta-art">${I.youtube(64)}<span>Tendances</span></div>
-          <div class="vn-cta-text">
-            <h3>Ajoute une clé YouTube gratuite pour voir les vidéos tendance ${esc(where)}</h3>
-            <p>YouTube ne propose pas de liste publique sans clé. Ça prend 2 minutes, c'est gratuit et ça reste sur ton PC :</p>
-            <ol>
-              <li><b>1</b><span>Ouvre la <a href="#" data-cta="console">console Google Cloud</a> et crée un projet (n'importe quel nom).</span></li>
-              <li><b>2</b><span>Active <strong>YouTube Data API v3</strong> pour ce projet (bouton « Activer »).</span></li>
-              <li><b>3</b><span>Dans <strong>Identifiants</strong>, clique « Créer des identifiants » → « Clé API », puis colle-la ici.</span></li>
-            </ol>
-            <div class="vn-cta-btns"><button class="vn-btn white" data-cta="key">Ajouter ma clé</button><button class="vn-btn grey" data-cta="console">${I.external(16)} Ouvrir la console</button></div>
-          </div>
-        </div></section>`;
-    } else if (state === "error") {
-      slot.innerHTML = `<section class="vn-row"><h2 class="vn-row-title"><span>${esc(title)}</span></h2>
-        <div class="vn-cta compact"><div class="vn-cta-text"><h3>Les tendances YouTube n'ont pas pu être chargées</h3>
-        <p class="vn-err-detail">${esc(err)}</p><p>Vérifie ta clé (YouTube Data API v3 activée ?) ou ta connexion.</p>
-        <div class="vn-cta-btns"><button class="vn-btn white" data-cta="retry-yt">Réessayer</button><button class="vn-btn grey" data-cta="key">Modifier ma clé</button></div></div></div></section>`;
-    } else {
-      slot.innerHTML = row({
-        key: "yttop", title, cls: "vn-row-videos",
-        body: state === "loading" ? skeletonCards(6, "vn-land") : videos.map(videoCard).join(""),
-      });
-      wireRows(slot);
-    }
-    if (search.value) applySearch();
-  }
-
-  async function loadYoutube(force = false) {
-    if (!getKeys(ctx).youtube) return renderYoutubeTop("nokey");
-    if (!peekCache(`yt.${cc}`)) renderYoutubeTop("loading");
-    try {
-      videos = await youtubeTrending(ctx, force);
-      if (alive) renderYoutubeTop("ok");
-    } catch (e) {
-      if (alive) renderYoutubeTop("error", String(e));
-    }
-  }
-
   // ---------- Mes sites ----------
 
   const sites = () => ctx.storage.get<Site[]>("sites", []);
   function renderSites() {
     const slot = root.querySelector<HTMLElement>('[data-slot="sites"]')!;
-    slot.innerHTML = row({ key: "sites", title: "Mes sites", cls: "vn-row-sites", body: sites().map(siteTile).join("") + addSiteTile() });
+    const list = sites();
+    slot.innerHTML = row({
+      key: "sites", title: "Mes sites", cls: "vn-row-sites", body: list.map(siteTile).join("") + addSiteTile(),
+      sub: list.length ? undefined : "Ajoute les sites que tu regardes souvent (ARTE, france.tv, Twitch…) : ils s'ouvrent ici, comme tes plateformes, et tu restes connecté.",
+    });
     wireRows(slot);
     if (search.value) applySearch();
   }
@@ -632,7 +568,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     };
     const m = track(vnModal(`<div class="vn-form vn-settings">
       <h2>Réglages de Visionnage</h2>
-      <p class="vn-muted">Visionnage marche sans rien configurer. Ces clés gratuites sont facultatives : elles restent sur ton PC et ne servent qu'à interroger ces services.</p>
+      <p class="vn-muted">Visionnage marche sans rien configurer. Cette clé gratuite est facultative : elle reste sur ton PC et ne sert qu'à interroger TMDB.</p>
 
       <section>
         <h3>TMDB <span class="vn-tag">${k.tmdb ? "activée" : "facultatif"}</span></h3>
@@ -641,15 +577,6 @@ function full(el: HTMLElement, ctx: ModuleContext) {
           <li>Va dans <a href="#" data-open="https://www.themoviedb.org/settings/api">Paramètres → API</a> et demande une clé (usage personnel).</li>
           <li>Copie la « Clé d'API » (v3) et colle-la ici.</li></ol>
         <input class="vn-input" name="tmdb" placeholder="Clé d'API TMDB (32 caractères)" value="${esc(k.tmdb)}" autocomplete="off" spellcheck="false"/>
-      </section>
-
-      <section>
-        <h3>YouTube Data API <span class="vn-tag">${k.youtube ? "activée" : "facultatif"}</span></h3>
-        <p>Cette clé affiche les <b>vidéos tendance</b> de ton pays. Elle ne donne pas accès à tes abonnements ni à tes recommandations : pour ça, ouvre YouTube dans Visionnage, connecté à ton compte.</p>
-        <ol class="vn-steps"><li>Ouvre la <a href="#" data-open="https://console.cloud.google.com/projectcreate">console Google Cloud</a> et crée un projet.</li>
-          <li>Active <a href="#" data-open="https://console.cloud.google.com/apis/library/youtube.googleapis.com">YouTube Data API v3</a>.</li>
-          <li>Identifiants → Créer des identifiants → Clé API, puis colle-la ici.</li></ol>
-        <input class="vn-input" name="youtube" placeholder="Clé API YouTube (AIza…)" value="${esc(k.youtube)}" autocomplete="off" spellcheck="false"/>
       </section>
 
       <section class="vn-settings-row">
@@ -661,6 +588,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
         </label>
         <label class="vn-check"><input type="checkbox" name="autoplay" ${ctx.storage.get<boolean>("autoplay", true) ? "checked" : ""}/> Lancer les bandes-annonces en silence dans le bandeau</label>
         <label class="vn-check"><input type="checkbox" name="drm" ${ctx.storage.get<boolean>("drmHintHidden", false) ? "" : "checked"}/> Afficher l'astuce « ouvre-la dans ton navigateur » sur les plateformes</label>
+        <p class="vn-muted">Les tendances YouTube et ta clé YouTube sont maintenant dans l'app YouTube. <button class="vn-link" data-s="youtube">Ouvrir l'app YouTube</button></p>
       </section>
       <p class="vn-form-err" hidden></p>
       <div class="vn-form-btns">
@@ -680,6 +608,11 @@ function full(el: HTMLElement, ctx: ModuleContext) {
         return;
       }
       const s = (e.target as HTMLElement).closest<HTMLElement>("[data-s]")?.dataset.s;
+      if (s === "youtube") {
+        m.close();
+        openInYoutube(ctx);
+        return;
+      }
       if (s === "cache") {
         clearCache();
         ctx.toast("Cache vidé, rechargement du catalogue…");
@@ -689,13 +622,11 @@ function full(el: HTMLElement, ctx: ModuleContext) {
       if (s !== "save") return;
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button")!;
       const tmdb = val("tmdb").value.trim();
-      const youtube = val("youtube").value.trim();
       err.hidden = true;
       btn.disabled = true;
       btn.textContent = "Vérification…";
       const problems: string[] = [];
       if (tmdb && tmdb !== k.tmdb) await testTmdb(ctx, tmdb).catch(() => problems.push("La clé TMDB a été refusée."));
-      if (youtube && youtube !== k.youtube) await testYoutube(ctx, youtube).catch(() => problems.push("La clé YouTube a été refusée (YouTube Data API v3 est-elle activée ?)."));
       btn.disabled = false;
       btn.textContent = "Enregistrer";
       if (problems.length) {
@@ -704,7 +635,6 @@ function full(el: HTMLElement, ctx: ModuleContext) {
         return;
       }
       ctx.storage.set("tmdbKey", tmdb);
-      ctx.storage.set("youtubeKey", youtube);
       ctx.storage.set("country", (m.el.querySelector<HTMLSelectElement>('[name="country"]')!).value);
       ctx.storage.set("autoplay", val("autoplay").checked);
       ctx.storage.set("drmHintHidden", !val("drm").checked);
@@ -775,29 +705,17 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
   root.addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
-    const b = target.closest<HTMLElement>("[data-t],[data-v],[data-place],[data-yt],[data-site],[data-edit],[data-add-site],[data-explore],[data-go],[data-a],[data-cta],[data-find],[data-ytmode]");
+    const b = target.closest<HTMLElement>("[data-t],[data-place],[data-ytapp],[data-site],[data-edit],[data-add-site],[data-explore],[data-go],[data-a],[data-find]");
     if (!b || !catalog.contains(b)) return;
     const d = b.dataset;
     if (d.t) {
       const t = titles.get(d.t);
       if (t) details(t);
-    } else if (d.v) {
-      const v = videos.find((x) => x.id === d.v);
-      if (v) playVideo(v);
+    } else if (d.ytapp !== undefined) {
+      openInYoutube(ctx);
     } else if (d.place) {
       const p = PLATFORMS.find((x) => x.id === d.place);
       if (p) openWeb(p);
-    } else if (d.ytmode) {
-      const browser = d.ytmode === "browser";
-      ctx.storage.set("ytBrowser", browser);
-      b.closest(".vn-ytmode")?.querySelectorAll<HTMLElement>("[data-ytmode]").forEach((x) => {
-        x.classList.toggle("on", x.dataset.ytmode === d.ytmode);
-        x.setAttribute("aria-pressed", String(x.dataset.ytmode === d.ytmode));
-      });
-      ctx.toast(browser ? "YouTube s'ouvrira dans ton navigateur" : "YouTube s'ouvrira dans l'app");
-    } else if (d.yt) {
-      const s = YT_SHORTCUTS.find((x) => x.id === d.yt);
-      if (s) openWeb(YOUTUBE, s.url);
     } else if (d.site) {
       const s = sites().find((x) => x.id === d.site);
       if (s) openWeb({ id: `site-${s.id}`, name: s.name, url: s.url, color: "#8c8c8c" });
@@ -816,12 +734,6 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     } else if (d.a === "refresh") {
       ctx.toast("Actualisation du catalogue…");
       load(true);
-      loadYoutube(true);
-    } else if (d.cta) {
-      e.preventDefault();
-      if (d.cta === "console") ctx.invoke("open_url", { url: "https://console.cloud.google.com/apis/library/youtube.googleapis.com" }).catch((x) => ctx.toast(String(x), true));
-      if (d.cta === "key") settings();
-      if (d.cta === "retry-yt") loadYoutube(true);
     } else if (d.find) {
       const q = search.value.trim();
       if (d.find === "youtube") ytSearch(q);
@@ -847,7 +759,6 @@ function full(el: HTMLElement, ctx: ModuleContext) {
   renderSites();
   wireRows(root);
   load();
-  loadYoutube();
 
   let reboot: (() => void) | void;
   const cleanup = () => {
@@ -942,7 +853,7 @@ function widget(el: HTMLElement, ctx: ModuleContext, large: boolean) {
 const module: EssentialsModule = {
   id: "visionnage",
   name: "Visionnage",
-  description: "Un catalogue façon Netflix : films du moment, tes plateformes (Netflix, Disney+, Prime Video…) ouvertes dans l'app, YouTube et tes sites.",
+  description: "Un catalogue façon Netflix : films du moment, tes plateformes (Netflix, Disney+, Prime Video…) ouvertes dans l'app et tes sites.",
   icon: "🍿",
   version: "1.0.0",
   author: "EssentialsApp",

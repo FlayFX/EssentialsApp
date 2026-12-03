@@ -241,6 +241,39 @@ if (!load<boolean>("migrations.perf", false)) {
   save("migrations.perf", true);
 }
 
+/**
+ * YouTube devient une app à part (avant : rangées dans Visionnage). Installée
+ * et placée après Visionnage ; la clé YouTube, le pays et le choix « ouvrir
+ * dans le navigateur » de Visionnage sont repris.
+ */
+if (!load<boolean>("migrations.youtube", false)) {
+  if (ALL_APPS.some((a) => a.id === "youtube")) {
+    if (!isAppInstalled("youtube")) installApp("youtube");
+    updateSettings((x) => {
+      x.nav.hidden = x.nav.hidden.filter((id) => id !== "youtube");
+      if (!x.nav.order.includes("youtube")) {
+        const i = x.nav.order.indexOf("visionnage");
+        const j = i >= 0 ? i : x.nav.order.indexOf("social");
+        x.nav.order.splice(j >= 0 ? j + 1 : x.nav.order.length, 0, "youtube");
+      }
+    });
+    const V = "module.visionnage.";
+    const Y = "module.youtube.";
+    const key = load<string>(`${V}youtubeKey`, "").trim();
+    if (key && !load<string>(`${Y}apiKey`, "")) save(`${Y}apiKey`, key);
+    const cc = load<string>(`${V}country`, "");
+    if (cc && !load<string>(`${Y}country`, "")) save(`${Y}country`, cc);
+    if (load<boolean>(`${V}ytBrowser`, false)) save(`${Y}browser`, true);
+    try {
+      localStorage.removeItem(`essentials.${V}youtubeKey`);
+      localStorage.removeItem(`essentials.${V}ytBrowser`);
+    } catch {
+      /* stockage indisponible */
+    }
+  }
+  save("migrations.youtube", true);
+}
+
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
 function renderDesk(el: HTMLElement, deskId = lastDesk()): Cleanup {
   const desk = getDesks().find((d) => d.id === deskId) ?? getDesks()[0];

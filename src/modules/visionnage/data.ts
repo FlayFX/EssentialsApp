@@ -4,7 +4,7 @@
  * - Sans clé : classements publics d'Apple (flux RSS iTunes, JSON).
  * - Avec une clé TMDB (gratuite) : tendances de la semaine et films à
  *   l'affiche, avec de grandes images.
- * - Avec une clé YouTube Data API (gratuite) : vidéos tendance du pays.
+ * - Les tendances YouTube sont dans l'app YouTube (module « youtube »).
  *
  * Tout passe par la commande native `visionnage_fetch` (liste d'hôtes
  * autorisés côté Rust) et est gardé en cache dans le navigateur.
@@ -35,25 +35,13 @@ export interface Title {
   tmdbId?: number;
 }
 
-export interface Video {
-  id: string;
-  title: string;
-  channel: string;
-  thumb: string;
-  views?: number;
-  published?: string;
-  duration?: string;
-}
-
 export interface Keys {
   tmdb: string;
-  youtube: string;
   country: string;
 }
 
 export const getKeys = (ctx: ModuleContext): Keys => ({
   tmdb: ctx.storage.get<string>("tmdbKey", "").trim(),
-  youtube: ctx.storage.get<string>("youtubeKey", "").trim(),
   country: ctx.storage.get<string>("country", "").trim().toUpperCase(),
 });
 
@@ -295,68 +283,7 @@ export async function testTmdb(ctx: ModuleContext, key: string): Promise<void> {
   await getJson(ctx, tmdbUrl("configuration", key, "FR"));
 }
 
-// ---------- YouTube Data API (facultatif) ----------
-
-function isoDuration(iso: string): string {
-  const m = iso.match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-  if (!m) return "";
-  const h = Number(m[1] ?? 0) * 24 + Number(m[2] ?? 0);
-  const min = Number(m[3] ?? 0);
-  const s = Number(m[4] ?? 0);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return h ? `${h}:${pad(min)}:${pad(s)}` : `${min}:${pad(s)}`;
-}
-
-export function parseYoutube(json: any): Video[] {
-  const items: any[] = Array.isArray(json?.items) ? json.items : [];
-  return items
-    .filter((v) => v?.id && v?.snippet)
-    .map((v): Video => {
-      const th = v.snippet.thumbnails ?? {};
-      return {
-        id: String(v.id),
-        title: String(v.snippet.title ?? ""),
-        channel: String(v.snippet.channelTitle ?? ""),
-        thumb: (th.maxres ?? th.standard ?? th.high ?? th.medium ?? th.default ?? {}).url ?? `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
-        views: v.statistics?.viewCount ? Number(v.statistics.viewCount) : undefined,
-        published: v.snippet.publishedAt,
-        duration: v.contentDetails?.duration ? isoDuration(v.contentDetails.duration) : undefined,
-      };
-    });
-}
-
-const ytUrl = (key: string, cc: string) =>
-  `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&chart=mostPopular&regionCode=${cc}&maxResults=30&hl=fr&key=${encodeURIComponent(key)}`;
-
-export async function youtubeTrending(ctx: ModuleContext, force = false): Promise<Video[]> {
-  const { youtube } = getKeys(ctx);
-  const cc = country(ctx);
-  return cached(`yt.${cc}`, 3 * HOURS, async () => parseYoutube(await getJson(ctx, ytUrl(youtube, cc))), force);
-}
-
-export async function testYoutube(ctx: ModuleContext, key: string): Promise<void> {
-  await getJson(ctx, ytUrl(key, "FR").replace("maxResults=30", "maxResults=1"));
-}
-
 // ---------- Mise en forme ----------
-
-export function fmtViews(n?: number): string {
-  if (n === undefined) return "";
-  if (n >= 1e9) return `${(n / 1e9).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Md de vues`;
-  if (n >= 1e6) return `${(n / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M de vues`;
-  if (n >= 1e3) return `${Math.round(n / 1e3).toLocaleString("fr-FR")} k vues`;
-  return `${n} vues`;
-}
-
-export function ago(iso?: string): string {
-  if (!iso) return "";
-  const d = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (!isFinite(d) || d < 0) return "";
-  if (d < 3600) return `il y a ${Math.max(1, Math.round(d / 60))} min`;
-  if (d < 86400) return `il y a ${Math.round(d / 3600)} h`;
-  if (d < 86400 * 30) return `il y a ${Math.round(d / 86400)} j`;
-  return `il y a ${Math.round(d / 86400 / 30)} mois`;
-}
 
 /** Sorti il y a moins de 60 jours. */
 export function isNew(t: Title): boolean {

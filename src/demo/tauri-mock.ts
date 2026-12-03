@@ -7,7 +7,7 @@
 import { diskHandlers } from "./disk-mock";
 import { drawingsHandlers } from "./drawings-mock";
 import { demoDir, demoLibrary, demoMediaLibrary, demoMeta, demoSrc } from "./mock-files";
-import { visionnageMock } from "./visionnage-mock";
+import { demoYoutubeRecent, visionnageMock } from "./visionnage-mock";
 
 const DESKTOP_ONLY = "Disponible dans l'app Windows / macOS / Linux (pas dans la démo web).";
 
@@ -439,6 +439,13 @@ try {
   }
 } catch {
   /* stockage indisponible : la démo marche quand même */
+}
+
+// Démo : l'app YouTube avec une clé fictive (tendances simulées) et quelques vidéos à reprendre.
+if (localStorage.getItem("essentials.module.youtube.apiKey") === null) {
+  localStorage.setItem("essentials.module.youtube.apiKey", JSON.stringify("demo-cle-fictive"));
+  localStorage.setItem("essentials.module.youtube.recent", JSON.stringify(demoYoutubeRecent()));
+  localStorage.setItem("essentials.module.youtube.searches", JSON.stringify(["recette pâtes carbonara", "lofi pour travailler"]));
 }
 
 // Démo : quelques setups prêts à essayer sur l'Accueil.

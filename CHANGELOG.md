@@ -2,6 +2,19 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## Non publié
+
+### Ajouté
+- Nouvelle app YouTube, connectée à ton compte : grande recherche (avec tes recherches récentes), raccourcis vers tes recommandations, abonnements, historique, « À regarder plus tard », vidéos aimées, playlists, Shorts, directs et musique, rangée « Reprendre » avec les vidéos ouvertes dans l'app, et tendances de ton pays par catégorie (Musique, Jeux vidéo, Sport…) avec ta clé YouTube Data API.
+- YouTube : lecteur intégré avec retour, suivant, actualiser, barre d'adresse (une adresse ou une recherche), « Ouvrir dans le navigateur » et un mini lecteur qui garde la vidéo dans un coin pendant que tu parcours l'accueil. Les liens « nouvel onglet » vers YouTube restent dans l'app, les autres partent dans ton navigateur.
+- YouTube : modules pour l'Accueil en trois tailles (raccourcis, recherche, tendances ou vidéos à reprendre).
+
+### Modifié
+- Visionnage : les rangées YouTube et la clé YouTube passent dans l'app YouTube. Une tuile « YouTube » parmi tes plateformes ouvre l'app, et « Chercher sur YouTube » ou les bandes-annonces sans lecteur s'y ouvrent aussi. Ta clé, ton pays et ton choix « ouvrir dans le navigateur » sont repris.
+
+### Corrigé
+- Visionnage : dans une petite fenêtre, le bandeau ne passe plus sous la barre du haut ; le genre du film ne chevauche plus l'affiche ; texte du pied de page plus lisible ; « Mes sites » explique à quoi il sert quand il est vide.
+
 ## [0.14.2] - 2026-12-03
 
 ### Ajouté
