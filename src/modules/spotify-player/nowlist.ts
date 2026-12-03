@@ -64,7 +64,7 @@ async function queue(note?: string): Promise<{ head: Head; tracks: Track[] }> {
   return { head: { kind: "queue", uri: "", name: "File d'attente", sub: "Ce que Spotify va jouer ensuite", image: "", note }, tracks };
 }
 
-export function nowList(el: HTMLElement, ctx: ModuleContext): () => void {
+export function nowList(el: HTMLElement, ctx: ModuleContext, compact = false): () => void {
   let head: Head | null = null;
   let tracks: Track[] = [];
   let current = "";
@@ -76,6 +76,11 @@ export function nowList(el: HTMLElement, ctx: ModuleContext): () => void {
   let busy = false;
 
   const draw = () => {
+    if (!isConnected() && compact) {
+      el.innerHTML = `<div class="nl-empty"><p class="sub">Connecte Spotify pour voir ta playlist en cours ici.</p><button class="btn small" data-connect>Connecter Spotify</button></div>`;
+      el.querySelector<HTMLElement>("[data-connect]")!.onclick = () => ctx.openModule("spotify-player");
+      return;
+    }
     if (!isConnected()) {
       el.innerHTML = `<div class="nl-connect"></div>`;
       renderConnect(el.querySelector<HTMLElement>(".nl-connect")!, ctx, false);
@@ -89,7 +94,7 @@ export function nowList(el: HTMLElement, ctx: ModuleContext): () => void {
     }
     if (state === "idle" || state === "error") {
       el.innerHTML = `<div class="nl-empty">${icon("spotify", 30)}
-        <h3>${state === "idle" ? "Rien en lecture" : "Liste indisponible"}</h3>
+        ${compact ? "" : `<h3>${state === "idle" ? "Rien en lecture" : "Liste indisponible"}</h3>`}
         <p class="sub">${state === "idle" ? "Lance une playlist dans Spotify : ses titres s'afficheront ici." : esc(error)}</p>
         <button class="btn small" data-retry>Réessayer</button></div>`;
       el.querySelector<HTMLElement>("[data-retry]")!.onclick = () => ((contextUri = null), load());
@@ -112,7 +117,7 @@ export function nowList(el: HTMLElement, ctx: ModuleContext): () => void {
         ${idx >= 0 ? `<button class="chip small" data-goto title="Revenir au titre en cours">${icon("play", 12)} En cours</button>` : ""}
       </div>
       ${h.note ? `<p class="nl-note sub">${esc(h.note)}</p>` : ""}
-      ${tracks.length > 12 ? `<label class="nl-search">${icon("search", 14)}<span class="sr-only">Chercher dans la liste</span><input type="search" placeholder="Chercher dans la liste…" value="${esc(q)}" /></label>` : ""}
+      ${tracks.length > 12 && !compact ? `<label class="nl-search">${icon("search", 14)}<span class="sr-only">Chercher dans la liste</span><input type="search" placeholder="Chercher dans la liste…" value="${esc(q)}" /></label>` : ""}
       <div class="nl-list" role="list">${rows.length
         ? rows.map(({ t, i }) => `<button class="nl-row ${t.uri === current ? "on" : ""}" role="listitem" data-i="${i}" title="Lire « ${esc(t.name)} »" ${t.uri === current ? 'aria-current="true"' : ""}>
             <span class="nl-num">${t.uri === current ? `<span class="nl-eq" aria-label="En cours"><i></i><i></i><i></i></span>` : i + 1}</span>

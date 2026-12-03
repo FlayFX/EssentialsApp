@@ -154,6 +154,10 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
     root.innerHTML =
       size === "small"
         ? `<div class="sp-small">${coverHtml(n)}<div class="grow"><div class="sp-title ellipsis">${title}</div><div class="sub ellipsis">${artist}</div></div>${controls(n, busy)}</div>`
+        : size === "large"
+        ? `<div class="sp-lg-top">${n?.cover ? `<div class="sp-bg" style="background-image:url('${n.cover}')"></div>` : ""}${coverHtml(n)}
+            <div class="sp-lg-info"><div class="sp-title ellipsis">${title}</div><div class="sub ellipsis">${artist}</div>${progress}</div></div>
+            <div class="sp-lg-ctl">${controls(n, busy)}${volRow()}</div>`
         : `<div class="sp sp-${size}">${n?.cover ? `<div class="sp-bg" style="background-image:url('${n.cover}')"></div>` : ""}
             <div class="sp-art">${coverHtml(n)}</div>
             <div class="sp-info"><div class="sp-title ellipsis">${title}</div><div class="sub ellipsis">${artist}</div>${progress}${controls(n, busy)}${volRow()}</div></div>`;
@@ -167,7 +171,7 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
     const changed = JSON.stringify(n) !== JSON.stringify(now);
     const newTrack = (n?.title ?? "") !== (now?.title ?? "") || (n?.artist ?? "") !== (now?.artist ?? "");
     now = n;
-    if (newTrack && size === "full") window.dispatchEvent(new Event("spotify-track"));
+    if (newTrack && (size === "full" || size === "large")) window.dispatchEvent(new Event("spotify-track"));
     at = Date.now();
     if (el.isConnected && changed) draw();
   }
@@ -177,8 +181,10 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
       ? pageHeader("En écoute", "Ce qui joue sur ton PC, sans connexion : Spotify, YouTube, Deezer…") +
         `<div class="sp-full-grid"><section class="panel sp-full-panel"><div class="sp-root"></div></section>
           <section class="panel nl" aria-label="Playlist en cours"></section></div>`
+      : size === "large"
+      ? `<div class="sp-lg"><div class="sp-root"></div><div class="nl nl-mini" aria-label="Playlist en cours"></div></div>`
       : `<div class="sp-root"></div>`;
-  const stopList = size === "full" ? nowList(el.querySelector<HTMLElement>(".nl")!, ctx) : () => {};
+  const stopList = size === "full" || size === "large" ? nowList(el.querySelector<HTMLElement>(".nl")!, ctx, size === "large") : () => {};
   draw();
   refresh();
   const stopTimer = every(2000, () => (refresh(), refreshVol()));

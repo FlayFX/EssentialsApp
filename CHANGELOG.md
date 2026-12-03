@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.14.1] - 2026-12-03
+
+### Ajouté
+- Spotify › En écoute : la liste de ta playlist en cours (ou de l'album, ou de la file d'attente) à côté du lecteur, avec le titre actuel en surbrillance, la recherche dans la liste et un clic pour sauter à un titre (compte Spotify connecté ; sauter à un titre demande Premium).
+- Accueil : le grand module « En écoute » affiche aussi la playlist en cours sous le lecteur.
+- Visionnage : choix « Ouvrir dans l'app / le navigateur » pour YouTube.
+
 ## [0.14.0] - 2026-12-03
 
 ### Ajouté

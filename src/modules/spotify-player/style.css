@@ -39,3 +39,39 @@
 .nl .sk-line { height: 12px; margin: 6px 0; }
 .nl-connect .spotify-connect { margin: 0; box-shadow: none; padding: 0; background: none; }
 .nl-head [data-goto] { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; }
+
+/* Widget « grand » : lecteur compact en haut, playlist en cours dessous. */
+.sp-lg { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: 10px; color: var(--player-text); }
+.sp-lg > .sp-root { flex: none; height: auto; display: flex; flex-direction: column; gap: 8px; }
+.sp-lg-top { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sp-lg-top .sp-bg { position: absolute; inset: -40px; z-index: 0; opacity: .25; filter: blur(30px); background-size: cover; background-position: center; pointer-events: none; }
+.sp-lg-top .sp-cover { position: relative; width: 64px; height: 64px; border-radius: 16px; flex: none; object-fit: cover; }
+.sp-lg-info { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sp-lg-info .sp-title { font-weight: 800; }
+.sp-lg-info .sp-progress { margin-top: 4px; font-size: 11px; }
+.sp-lg-ctl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sp-lg-ctl .sp-controls { margin: 0; gap: 6px; }
+.sp-lg-ctl .sp-btn { width: 36px; height: 36px; }
+.sp-lg-ctl .sp-play { width: 42px; height: 42px; }
+.sp-lg-ctl .sp-vol { flex: 1; min-width: 140px; margin: 0; }
+
+.nl.nl-mini { flex: 1; min-height: 0; gap: 6px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--player-text) 14%, transparent); }
+.nl-mini .nl-head { gap: 10px; }
+.nl-mini .nl-art { width: 36px; height: 36px; border-radius: 10px; }
+.nl-mini .nl-meta h2 { font-size: 14px; }
+.nl-mini .nl-meta .sub, .nl-mini .sub { color: var(--player-muted); }
+.nl-mini .nl-kind { font-size: 10px; color: var(--player-muted); }
+.nl-mini .nl-head [data-goto] { display: none; }
+.nl-mini .nl-note { font-size: 12px; padding: 6px 10px; background: var(--player-chip); }
+.nl-mini .nl-list { max-height: none; min-height: 0; flex: 1; }
+.nl-mini .nl-row { grid-template-columns: 22px 32px minmax(0, 1fr) auto; gap: 10px; min-height: 42px; padding: 4px 8px; color: var(--player-text); }
+.nl-mini .nl-row:hover { background: var(--player-chip); }
+.nl-mini .nl-row img, .nl-mini .nl-thumb { width: 32px; height: 32px; border-radius: 8px; }
+.nl-mini .nl-txt b { font-size: 13px; }
+.nl-mini .nl-txt .sub { font-size: 12px; }
+.nl-mini .nl-num, .nl-mini .nl-dur { color: var(--player-muted); font-size: 11px; }
+.nl-mini .nl-row.on { background: color-mix(in srgb, var(--player-text) 16%, transparent); }
+.nl-mini .nl-row.on b { color: var(--player-text); }
+.nl-mini .nl-eq i { background: var(--player-text); }
+.nl-mini .nl-empty { padding: 12px; color: var(--player-muted); }
+.nl-mini .sk { background: var(--player-chip); }
