@@ -209,18 +209,70 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
   host.querySelector(".grid-stack")!.appendChild(guide);
   const isCentered = (n: GridStackNode) => Math.abs(n.x! + n.w! / 2 - grid.getColumn() / 2) < 0.01;
   const nearCenter = (n: GridStackNode) => Math.abs(n.x! + n.w! / 2 - grid.getColumn() / 2) <= Math.max(1, scale);
-  grid.on("dragstart resizestart", () => host.classList.add("aligning"));
+  // Positions avant un déplacement : si le module lâché pousse ses voisins,
+  // on les remet en place et on colle plutôt le module à côté d'eux.
+  type R = { x: number; y: number; w: number; h: number };
+  let before = new Map<GridItemHTMLElement, R>();
+  const rectOf = (n: GridStackNode): R => ({ x: n.x!, y: n.y!, w: n.w!, h: n.h! });
+  const overlap = (a: R, b: R) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const touchesSide = (a: R, list: R[]) => list.some((b) => (a.x === b.x + b.w || b.x === a.x + a.w) && a.y < b.y + b.h && b.y < a.y + a.h);
+  grid.on("dragstart resizestart", () => {
+    host.classList.add("aligning");
+    before = new Map(grid.getGridItems().map((el) => [el, rectOf(el.gridstackNode!)]));
+  });
   grid.on("drag resize", (_e: Event, el: GridItemHTMLElement) => {
     const n = (el as GridItemHTMLElement).gridstackNode;
     if (n) guide.classList.toggle("hit", isCentered(n) || nearCenter(n));
   });
-  grid.on("dragstop resizestop", (_e: Event, el: GridItemHTMLElement) => {
+  grid.on("dragstop resizestop", (e: Event, el: GridItemHTMLElement) => {
     host.classList.remove("aligning");
     guide.classList.remove("hit");
-    const n = (el as GridItemHTMLElement).gridstackNode;
-    if (n && !isCentered(n) && nearCenter(n) && grid.getColumn() > 1) {
-      const x = Math.round((grid.getColumn() - n.w!) / 2);
-      if (Math.abs(x + n.w! / 2 - grid.getColumn() / 2) < 1) grid.update(el as GridItemHTMLElement, { x });
+    const item = el as GridItemHTMLElement;
+    const n = item.gridstackNode;
+    if (!n) return;
+    const cols = grid.getColumn();
+    const others = grid.getGridItems().filter((x) => x !== item);
+    const pushed = others.filter((x) => {
+      const b = before.get(x);
+      return b && (b.x !== x.gridstackNode!.x || b.y !== x.gridstackNode!.y);
+    });
+    const fixed = others.map((x) => before.get(x) ?? rectOf(x.gridstackNode!));
+    const free = (r: R) => r.x >= 0 && r.y >= 0 && r.x + r.w <= cols && !fixed.some((b) => overlap(r, b));
+    let target: R | null = null;
+    if (pushed.length) {
+      const cur = rectOf(n);
+      if (e.type === "resizestop") {
+        // Redimensionnement : le module s'arrête au bord du voisin au lieu de le pousser.
+        const start = before.get(item) ?? cur;
+        for (let w = cur.w; w >= Math.min(start.w, cur.w) && !target; w--) {
+          for (let h = cur.h; h >= 1 && !target; h--) if (free({ ...cur, w, h })) target = { ...cur, w, h };
+        }
+      } else {
+        // Déplacement : la place libre la plus proche de l'endroit visé, collée aux voisins.
+        let best = Infinity;
+        const reach = Math.max(2, Math.ceil(cur.w / 2) + 1);
+        for (let dy = -cur.h; dy <= cur.h; dy++) {
+          for (let dx = -reach; dx <= reach; dx++) {
+            const r = { ...cur, x: cur.x + dx, y: cur.y + dy };
+            const d = Math.abs(dx) + Math.abs(dy) * 1.2;
+            if (d < best && free(r)) ((best = d), (target = r));
+          }
+        }
+      }
+    }
+    if (target) {
+      grid.batchUpdate();
+      for (const x of pushed) grid.update(x, before.get(x)!);
+      grid.update(item, target);
+      grid.batchUpdate(false);
+    }
+    // Aimant du centre, seulement si le module n'est pas collé à un voisin.
+    const now = rectOf(item.gridstackNode!);
+    const list = others.map((x) => rectOf(x.gridstackNode!));
+    if (!isCentered(item.gridstackNode!) && nearCenter(item.gridstackNode!) && cols > 1 && !touchesSide(now, list)) {
+      const x = Math.round((cols - now.w) / 2);
+      const r = { ...now, x };
+      if (Math.abs(x + now.w / 2 - cols / 2) < 1 && !list.some((b) => overlap(r, b))) grid.update(item, { x });
     }
   });
   // ---- Menu « Aligner » : par ligne (modules qui commencent à la même hauteur) ou l'ensemble.

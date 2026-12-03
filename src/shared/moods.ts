@@ -54,6 +54,15 @@ export const PLACEMENTS: [string, string][] = [
 
 /** Rectangle relatif (0-1) d'un placement, pour l'aperçu. */
 export function zoneRect(p: string | undefined): [number, number, number, number] {
+  if (p?.startsWith("custom:")) {
+    const v = p.slice(7).split(",").map(Number);
+    if (v.length === 4 && v.every((n) => Number.isFinite(n))) {
+      const c = (n: number) => Math.min(1, Math.max(0, n));
+      const x = c(v[0]);
+      const y = c(v[1]);
+      return [x, y, Math.max(0.02, Math.min(1 - x, c(v[2]))), Math.max(0.02, Math.min(1 - y, c(v[3])))];
+    }
+  }
   switch (p) {
     case "left": return [0, 0, 0.5, 1];
     case "right": return [0.5, 0, 0.5, 1];

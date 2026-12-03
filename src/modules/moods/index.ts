@@ -18,6 +18,7 @@ import { showMenu } from "../../shared/filegrid";
 import { api } from "../../shared/spotify";
 import { icon } from "../../core/icons";
 import { allMeta } from "../../shared/games";
+import { layoutEditor } from "./layout";
 
 const ICONS = ["✨", "💼", "🎯", "🎮", "🛋️", "🎧", "📚", "🎬", "🌙", "☀️", "🔥", "🧠", "🏋️", "🍿", "💬", "🚀"];
 const COLORS = ["#4f8cff", "#8b5cf6", "#ec4899", "#ff4655", "#f59e0b", "#10b981", "#06b6d4", "#64748b"];
@@ -144,7 +145,8 @@ function applyPick(s: MoodStep, p: Picked, primary: number) {
 
 function stepFields(s: MoodStep, i: number, monitors: Monitor[]): string {
   const monSel = `<select class="input small" data-f="monitor" data-i="${i}">${monitors.map((m) => `<option value="${m.index}" ${(s.monitor ?? 0) === m.index ? "selected" : ""}>Écran ${m.index + 1}${m.primary ? " (principal)" : ""}</option>`).join("") || `<option value="0">Écran 1</option>`}</select>`;
-  const placeSel = `<select class="input small" data-f="placement" data-i="${i}">${PLACEMENTS.map(([v, l]) => `<option value="${v}" ${(s.placement || "none") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const custom = s.placement?.startsWith("custom:");
+  const placeSel = `<select class="input small" data-f="placement" data-i="${i}">${custom ? `<option value="${esc(s.placement!)}" selected>Sur mesure (dessinée)</option>` : ""}${PLACEMENTS.map(([v, l]) => `<option value="${v}" ${!custom && (s.placement || "none") === v ? "selected" : ""}>${l}</option>`).join("")}</select><button class="chip" data-layout title="Dessiner la place de chaque fenêtre">Disposer…</button>`;
   const input = (f: keyof MoodStep, ph: string, wide = true) =>
     `<input class="input small ${wide ? "grow" : ""}" data-f="${f}" data-i="${i}" value="${esc(String(s[f] ?? ""))}" placeholder="${esc(ph)}" />`;
   switch (s.kind) {
@@ -228,7 +230,8 @@ export async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, ba
         </section>
         <section class="panel">
           <h2>Ce qui s'ouvre où</h2>
-          ${monitorMap(monitors, mood.steps, mood.color)}
+          <button class="lay-open" data-layout title="Disposer les fenêtres visuellement">${monitorMap(monitors, mood.steps, mood.color)}</button>
+          <div class="row"><button class="btn small" data-layout>${icon("grid", 14)} Disposer les fenêtres visuellement</button></div>
           <p class="sub">${monitors.length} écran${monitors.length > 1 ? "s" : ""} détecté${monitors.length > 1 ? "s" : ""}. Les jeux en plein écran s'ouvrent sur l'écran principal de Windows.</p>
         </section>
       </div>
@@ -265,6 +268,7 @@ export async function editor(el: HTMLElement, ctx: ModuleContext, mood: Mood, ba
   const bind = () => {
     const $ = <T extends HTMLElement>(s: string) => el.querySelector<T>(s);
     $("#back")!.onclick = back;
+    el.querySelectorAll<HTMLElement>("[data-layout]").forEach((b) => (b.onclick = () => layoutEditor(ctx, mood.steps, monitors, () => (save(), draw()))));
     $("#shortcut")?.addEventListener("click", () => desktopShortcut(ctx, mood));
     $("#save")!.onclick = () => (save(), ctx.toast("Setup enregistré"));
     $("#run")!.onclick = () => (save(), runMood(mood));
