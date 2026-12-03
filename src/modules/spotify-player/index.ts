@@ -40,6 +40,103 @@ async function outputMenu(ctx: ModuleContext, anchor: HTMLElement) {
   showMenu(r.left, r.bottom + 6, entries);
 }
 
+// ---------- Couleur du lecteur ----------
+
+const SWATCHES: [string, string][] = [
+  ["#e11d48", "Framboise"], ["#1db954", "Vert Spotify"], ["#7c3aed", "Violet"], ["#2563eb", "Bleu"], ["#0891b2", "Lagon"],
+  ["#ea580c", "Orange"], ["#db2777", "Rose"], ["#ca8a04", "Or"], ["#18181b", "Noir"], ["#f5f5f4", "Blanc cassé"],
+];
+/** « theme » (couleur du thème), « cover » (couleur de la pochette) ou une couleur #rrggbb. */
+type PlayerColor = string;
+
+const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lum = ([r, g, b]: number[]) => {
+  const f = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+const toHex = (rgb: number[]) => `#${rgb.map((c) => Math.round(Math.max(0, Math.min(255, c))).toString(16).padStart(2, "0")).join("")}`;
+
+/** Couleur dominante (moyenne pondérée par la saturation) d'une pochette, un peu assombrie. */
+const coverCache = new Map<string, string>();
+function coverColor(src: string): Promise<string | null> {
+  if (coverCache.has(src)) return Promise.resolve(coverCache.get(src)!);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = c.height = 16;
+        const g = c.getContext("2d", { willReadFrequently: true })!;
+        g.drawImage(img, 0, 0, 16, 16);
+        const d = g.getImageData(0, 0, 16, 16).data;
+        let r = 0, gg = 0, b = 0, w = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+          const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+          const k = 0.15 + (mx - mn) / 255; // les couleurs vives comptent plus que le gris
+          r += d[i] * k; gg += d[i + 1] * k; b += d[i + 2] * k; w += k;
+        }
+        let rgb = [r / w, gg / w, b / w];
+        // Assez sombre pour que le texte blanc reste lisible.
+        while (lum(rgb) > 0.16) rgb = rgb.map((x) => x * 0.88);
+        const hex = toHex(rgb);
+        coverCache.set(src, hex);
+        resolve(hex);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+/** Applique la couleur au module (et à ses textes, lisibles sur ce fond). */
+function paint(target: HTMLElement | null, hex: string | null) {
+  if (!target) return;
+  const props = ["--player", "--player-text", "--player-muted", "--player-chip"];
+  if (!hex) {
+    props.forEach((p) => target.style.removeProperty(p));
+    target.classList.remove("sp-tinted");
+    return;
+  }
+  const light = lum(hexRgb(hex)) > 0.45;
+  target.style.setProperty("--player", hex);
+  target.style.setProperty("--player-text", light ? "#141414" : "#ffffff");
+  target.style.setProperty("--player-muted", light ? "rgba(20,20,20,.66)" : "rgba(255,255,255,.72)");
+  target.style.setProperty("--player-chip", light ? "rgba(0,0,0,.08)" : "rgba(255,255,255,.14)");
+  target.classList.add("sp-tinted");
+}
+
+/** Petit panneau de couleurs. */
+function colorPopover(anchor: HTMLElement, current: PlayerColor, pick: (c: PlayerColor) => void) {
+  document.querySelector(".sp-colors")?.remove();
+  const pop = document.createElement("div");
+  pop.className = "sp-colors";
+  pop.setAttribute("role", "dialog");
+  pop.setAttribute("aria-label", "Couleur du lecteur");
+  pop.innerHTML = `<b>Couleur du lecteur</b>
+    <div class="sp-colors-modes">
+      <button data-c="theme" class="${current === "theme" ? "on" : ""}">Thème</button>
+      <button data-c="cover" class="${current === "cover" ? "on" : ""}">Pochette</button>
+    </div>
+    <div class="sp-colors-grid">${SWATCHES.map(([c, n]) => `<button data-c="${c}" class="${current === c ? "on" : ""}" style="--sw:${c}" title="${n}" aria-label="${n}"></button>`).join("")}
+      <label class="sp-colors-custom" title="Couleur libre"><input type="color" value="${current.startsWith("#") ? current : "#7c3aed"}" aria-label="Couleur libre" /><span>+</span></label></div>`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  const w = 236;
+  pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))}px`;
+  pop.style.top = `${r.bottom + 8 + 240 > window.innerHeight ? Math.max(8, r.top - 8 - pop.offsetHeight) : r.bottom + 8}px`;
+  const close = () => (pop.remove(), document.removeEventListener("pointerdown", outside, true), document.removeEventListener("keydown", esc_));
+  const outside = (e: Event) => !pop.contains(e.target as Node) && e.target !== anchor && close();
+  const esc_ = (e: KeyboardEvent) => e.key === "Escape" && close();
+  setTimeout(() => document.addEventListener("pointerdown", outside, true));
+  document.addEventListener("keydown", esc_);
+  pop.querySelectorAll<HTMLElement>("[data-c]").forEach((b) => (b.onclick = () => (pick(b.dataset.c!), close())));
+  pop.querySelector<HTMLInputElement>("input[type=color]")!.oninput = (e) => pick((e.target as HTMLInputElement).value);
+}
+
 /** Ce qui joue, lu dans les commandes média de Windows (aucun compte nécessaire). */
 interface Now { app: string; title: string; artist: string; album: string; playing: boolean; position_ms: number; duration_ms: number; cover: string; spotify: boolean }
 
@@ -53,6 +150,7 @@ const controls = (n: Now | null, busy: boolean) => `<div class="sp-controls">
   <button class="sp-play ${busy ? "busy" : ""}" data-c="toggle" title="${n ? "Lecture / pause" : "Lancer Spotify et la musique"}" aria-label="${n?.playing ? "Pause" : "Lecture"}">${icon(n?.playing ? "pause" : "play", 18)}</button>
   <button class="sp-btn" data-c="next" title="Suivant" aria-label="Suivant">${icon("next", 16)}</button>
   <button class="sp-btn sp-out" data-out title="Où sort le son" aria-label="Choisir où sort le son de Spotify">${OUT_ICON}</button>
+  <button class="sp-btn sp-color" data-color title="Couleur du lecteur" aria-label="Changer la couleur du lecteur"><span class="sp-color-dot"></span></button>
 </div>`;
 
 /**
@@ -163,8 +261,26 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
             <div class="sp-info"><div class="sp-title ellipsis">${title}</div><div class="sub ellipsis">${artist}</div>${progress}${controls(n, busy)}${volRow()}</div></div>`;
     root.querySelectorAll<HTMLElement>("[data-c]").forEach((b) => (b.onclick = () => act(b.dataset.c!)));
     root.querySelectorAll<HTMLElement>("[data-out]").forEach((b) => (b.onclick = () => outputMenu(ctx, b)));
+    root.querySelectorAll<HTMLElement>("[data-color]").forEach((b) => (b.onclick = () => colorPopover(b, ctx.storage.get<PlayerColor>("color", "theme"), (c) => (ctx.storage.set("color", c), window.dispatchEvent(new Event("sp-color")), applyColor()))));
+    applyColor();
     bindVol(root);
   }
+
+  /** Couleur choisie, appliquée au module de l'Accueil ou à la page. */
+  let paintedFor = "";
+  function applyColor() {
+    const mode = ctx.storage.get<PlayerColor>("color", "theme");
+    const target = el.closest<HTMLElement>(".grid-stack-item") ?? el.querySelector<HTMLElement>(".sp-full-panel");
+    const key = `${mode}|${mode === "cover" ? now?.cover ?? "" : ""}`;
+    if (key === paintedFor) return;
+    paintedFor = key;
+    if (mode === "theme") return paint(target, null);
+    if (mode !== "cover") return paint(target, mode);
+    if (!now?.cover) return paint(target, null);
+    coverColor(now.cover).then((hex) => paintedFor === key && paint(target, hex));
+  }
+  const onColor = () => ((paintedFor = ""), applyColor());
+  window.addEventListener("sp-color", onColor);
 
   async function refresh() {
     const n = await ctx.invoke<Now | null>("media_now").catch(() => null);
@@ -191,7 +307,7 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
   refreshVol();
   // La barre de progression avance entre deux relevés.
   const tick = window.setInterval(() => now?.playing && el.isConnected && draw(), 1000);
-  return () => (stopTimer(), clearInterval(tick), stopList());
+  return () => (stopTimer(), clearInterval(tick), stopList(), window.removeEventListener("sp-color", onColor));
 }
 
 const module: EssentialsModule = {

@@ -11,7 +11,7 @@ import { api, isConnected, onSpotifyChanged, playOn, renderConnect } from "../..
  */
 
 interface Img { url: string }
-interface Track { uri: string; name: string; duration_ms: number; artists?: { name: string }[]; album?: { name: string; images?: Img[] } }
+interface Track { uri: string; name: string; duration_ms: number; added_at?: string; artists?: { name: string }[]; album?: { name: string; images?: Img[] } }
 interface Ctx { type: string; uri: string }
 interface Player { context: Ctx | null; item: Track | null; is_playing: boolean }
 interface Head { kind: "playlist" | "album" | "queue"; uri: string; name: string; sub: string; image: string; note?: string }
@@ -29,7 +29,7 @@ const small = (imgs?: Img[]) => imgs?.[imgs.length - 1]?.url ?? imgs?.[0]?.url ?
 async function playlistTracks(id: string): Promise<Track[]> {
   const out: Track[] = [];
   const page = async (route: string, offset: number) =>
-    api<{ items: { track?: Track | null; item?: Track | null }[]; next: string | null }>(`/playlists/${id}/${route}?limit=50&offset=${offset}`);
+    api<{ items: { track?: Track | null; item?: Track | null; added_at?: string }[]; next: string | null }>(`/playlists/${id}/${route}?limit=50&offset=${offset}`);
   let route = "items";
   let first = await page(route, 0).catch(() => null);
   if (!first) {
@@ -40,7 +40,7 @@ async function playlistTracks(id: string): Promise<Track[]> {
   for (let offset = 0; res && out.length < MAX; ) {
     for (const it of res.items) {
       const t = it.item ?? it.track;
-      if (t?.uri) out.push(t);
+      if (t?.uri) out.push({ ...t, added_at: it.added_at });
     }
     if (!res.next) break;
     offset += 50;
@@ -64,7 +64,22 @@ async function queue(note?: string): Promise<{ head: Head; tracks: Track[] }> {
   return { head: { kind: "queue", uri: "", name: "File d'attente", sub: "Ce que Spotify va jouer ensuite", image: "", note }, tracks };
 }
 
+type Sort = "playlist" | "added" | "title" | "artist";
+const SORTS: [Sort, string][] = [["playlist", "Ordre de la playlist"], ["added", "Ajoutés récemment"], ["title", "Titre (A → Z)"], ["artist", "Artiste (A → Z)"]];
+/** « aujourd'hui », « il y a 3 j », « 12 nov. », « mars 2023 ». */
+function addedLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+  if (days < 1) return "aujourd'hui";
+  if (days < 7) return `il y a ${days} j`;
+  if (days < 300) return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  return d.toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
+}
+const artistOf = (t: Track) => (t.artists ?? []).map((a) => a.name).join(", ");
+
 export function nowList(el: HTMLElement, ctx: ModuleContext, compact = false): () => void {
+  let sort = ctx.storage.get<Sort>("listSort", "playlist");
   let head: Head | null = null;
   let tracks: Track[] = [];
   let current = "";
@@ -102,8 +117,13 @@ export function nowList(el: HTMLElement, ctx: ModuleContext, compact = false): (
     }
     const h = head!;
     const needle = q.toLowerCase();
-    const rows = tracks
-      .map((t, i) => ({ t, i }))
+    const sorted = tracks.map((t, i) => ({ t, i }));
+    const canSort = h.kind === "playlist" || (h.kind === "album" && sort !== "added");
+    const how = canSort ? sort : "playlist";
+    if (how === "added") sorted.sort((a, b) => (b.t.added_at ?? "").localeCompare(a.t.added_at ?? "") || a.i - b.i);
+    if (how === "title") sorted.sort((a, b) => a.t.name.localeCompare(b.t.name, "fr"));
+    if (how === "artist") sorted.sort((a, b) => artistOf(a.t).localeCompare(artistOf(b.t), "fr") || a.t.name.localeCompare(b.t.name, "fr"));
+    const rows = sorted
       .filter(({ t }) => !needle || [t.name, t.album?.name, ...(t.artists ?? []).map((a) => a.name)].some((x) => x?.toLowerCase().includes(needle)));
     const total = tracks.reduce((s, t) => s + (t.duration_ms || 0), 0);
     const idx = tracks.findIndex((t) => t.uri === current);
@@ -114,6 +134,8 @@ export function nowList(el: HTMLElement, ctx: ModuleContext, compact = false): (
           <h2 class="ellipsis">${esc(h.name)}</h2>
           <span class="sub ellipsis">${esc([h.sub, `${tracks.length}${tracks.length >= MAX ? "+" : ""} titre${tracks.length > 1 ? "s" : ""}`, total ? totalTime(total) : "", idx >= 0 && h.kind !== "queue" ? `titre ${idx + 1}` : ""].filter(Boolean).join(" · "))}</span>
         </div>
+        ${h.kind !== "queue" && tracks.length > 1 ? `<label class="nl-sort" title="Trier la liste"><span class="sr-only">Trier la liste</span>
+          <select data-sort>${SORTS.filter(([v]) => h.kind === "playlist" || v !== "added").map(([v, l]) => `<option value="${v}" ${how === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
         ${idx >= 0 ? `<button class="chip small" data-goto title="Revenir au titre en cours">${icon("play", 12)} En cours</button>` : ""}
       </div>
       ${h.note ? `<p class="nl-note sub">${esc(h.note)}</p>` : ""}
@@ -123,7 +145,7 @@ export function nowList(el: HTMLElement, ctx: ModuleContext, compact = false): (
             <span class="nl-num">${t.uri === current ? `<span class="nl-eq" aria-label="En cours"><i></i><i></i><i></i></span>` : i + 1}</span>
             ${small(t.album?.images) ? `<img src="${esc(small(t.album?.images))}" alt="" loading="lazy" />` : `<span class="nl-thumb"></span>`}
             <span class="nl-txt"><b class="ellipsis">${esc(t.name)}</b><span class="sub ellipsis">${esc((t.artists ?? []).map((a) => a.name).join(", "))}</span></span>
-            <span class="nl-dur sub">${t.duration_ms ? time(t.duration_ms) : ""}</span>
+            <span class="nl-dur sub" ${how === "added" && t.added_at ? `title="Ajouté le ${esc(new Date(t.added_at).toLocaleDateString("fr-FR", { dateStyle: "long" }))}"` : ""}>${how === "added" && t.added_at ? esc(addedLabel(t.added_at)) : t.duration_ms ? time(t.duration_ms) : ""}</span>
           </button>`).join("")
         : `<p class="sub nl-none">Aucun titre ne correspond.</p>`}</div>`;
     const input = el.querySelector<HTMLInputElement>(".nl-search input");
@@ -138,6 +160,13 @@ export function nowList(el: HTMLElement, ctx: ModuleContext, compact = false): (
       };
     }
     el.querySelectorAll<HTMLElement>(".nl-row[data-i]").forEach((b) => (b.onclick = () => jump(tracks[Number(b.dataset.i)])));
+    el.querySelector<HTMLSelectElement>("[data-sort]")?.addEventListener("change", (e) => {
+      sort = (e.target as HTMLSelectElement).value as Sort;
+      ctx.storage.set("listSort", sort);
+      el.querySelector<HTMLElement>(".nl-list")?.scrollTo({ top: 0 });
+      draw();
+      el.querySelector<HTMLElement>(".nl-list")?.scrollTo({ top: 0 });
+    });
     el.querySelector<HTMLElement>("[data-goto]")?.addEventListener("click", () => scrollToCurrent(true));
     if (!scrolled && idx >= 0) {
       scrolled = true;

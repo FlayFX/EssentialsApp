@@ -75,3 +75,30 @@
 .nl-mini .nl-eq i { background: var(--player-text); }
 .nl-mini .nl-empty { padding: 12px; color: var(--player-muted); }
 .nl-mini .sk { background: var(--player-chip); }
+
+/* Tri de la playlist en cours. */
+.nl-sort select { height: 32px; max-width: 180px; padding: 0 28px 0 12px; border-radius: 999px; border: 0; background: var(--chip); color: var(--text); font: 600 12px var(--font, inherit); cursor: pointer; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; }
+.nl-sort select:focus-visible { outline: 2px solid var(--accent); }
+.nl-mini .nl-sort select { height: 26px; max-width: 170px; font-size: 11px; background-color: var(--player-chip); color: var(--player-text); }
+.nl-mini .nl-sort option { color: #141414; }
+
+/* Couleur du lecteur. */
+.sp-color-dot { width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(#e11d48, #f59e0b, #1db954, #2563eb, #7c3aed, #e11d48); box-shadow: 0 0 0 2px color-mix(in srgb, var(--player-text) 60%, transparent); }
+.sp-small .sp-color { display: none; }
+.sp-colors { position: fixed; z-index: 1000; width: 236px; padding: 14px; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 18px 50px #0006; display: flex; flex-direction: column; gap: 10px; }
+.sp-colors b { font-size: 13px; }
+.sp-colors-modes { display: flex; gap: 6px; }
+.sp-colors-modes button { flex: 1; height: 32px; border-radius: 999px; border: 0; background: var(--chip); color: var(--text); font: 700 12px var(--font, inherit); cursor: pointer; }
+.sp-colors-modes button.on { background: var(--text); color: var(--surface); }
+.sp-colors-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.sp-colors-grid > button, .sp-colors-custom { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--sw); cursor: pointer; box-shadow: inset 0 0 0 1px #0002; position: relative; }
+.sp-colors-grid > button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.sp-colors-grid > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sp-colors-custom { display: grid; place-items: center; background: var(--chip); color: var(--text); font-weight: 800; overflow: hidden; }
+.sp-colors-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.sp-full-panel.sp-tinted { background: linear-gradient(160deg, var(--player), color-mix(in srgb, var(--player) 72%, #000)); color: var(--player-text); }
+.sp-full-panel.sp-tinted .sub { color: var(--player-muted); }
+.sp-tinted .sp-play { background: var(--player-text) !important; color: var(--player) !important; }
+.sp-tinted .sp-btn { border-color: color-mix(in srgb, var(--player-text) 30%, transparent) !important; color: var(--player-text) !important; }
+.sp-tinted .sp-full-panel .sp-bg, .sp-full-panel.sp-tinted .sp-bg { display: none; }

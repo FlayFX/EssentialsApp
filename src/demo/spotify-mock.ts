@@ -27,7 +27,7 @@ const routes: [RegExp, (m: RegExpMatchArray, body: any) => unknown][] = [
   }],
   [/^\/me\/player\/recently-played/, () => ({ items: [{ context: { type: "playlist", uri: PL } }] })],
   [/^\/me\/player/, () => ({ is_playing: true, item: tracks[current], context: { type: "playlist", uri: PL } })],
-  [/^\/playlists\/demo-nuit\/(items|tracks)/, () => ({ items: tracks.map((t) => ({ item: t })), next: null })],
+  [/^\/playlists\/demo-nuit\/(items|tracks)/, () => ({ items: tracks.map((t, i) => ({ item: t, added_at: new Date(Date.now() - ((i * 37) % 18) * 86400000 * (i % 3 ? 9 : 1)).toISOString() })), next: null })],
   [/^\/playlists\/demo-nuit/, () => ({ id: "demo-nuit", name: "Nuit électrique", uri: PL, images: [{ url: art(265, "Nuit") }], owner: { display_name: "Toi" }, tracks: { total: tracks.length } })],
   [/^\/me\/playlists/, () => ({ items: [{ id: "demo-nuit", name: "Nuit électrique", uri: PL, images: [{ url: art(265, "Nuit") }], owner: { display_name: "Toi" }, tracks: { total: tracks.length } }] })],
   [/^\/search/, () => ({ playlists: { items: [] }, tracks: { items: tracks.slice(0, 5) } })],
