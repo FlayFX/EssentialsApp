@@ -5,7 +5,7 @@ import { showMenu } from "../../shared/filegrid";
 import { save } from "../../core/storage";
 import {
   CAROUSEL_SOURCES, carouselGames, chooseCarouselGames, displayName, fillImage, generatedCover, getMeta, getPrefs, hueOf, knownArt,
-  lookupArt, onGamesChanged, outlineFor, playGame, refreshGames, searching, setPrefs, setupOf, type CarouselSource, type Game,
+  canReorder, lookupArt, onGamesChanged, setCarouselOrder, outlineFor, playGame, refreshGames, searching, setPrefs, setupOf, type CarouselSource, type Game,
 } from "../../shared/games";
 
 /**
@@ -44,17 +44,22 @@ function carousel(el: HTMLElement, ctx: ModuleContext, size: WidgetSize) {
   let startX = 0;
   let startScroll = 0;
   let sig = "";
+  /** Mode « Réorganiser » : glisser une jaquette pour la déplacer. */
+  let sorting = false;
 
   const draw = () => {
     const source = getPrefs().carousel;
     const games = carouselGames(source);
-    const newSig = `${searching()}|${source}|${games.map((g) => `${g.id}:${outlineFor(g) ?? ""}:${setupOf(g) ? 1 : 0}:${displayName(g)}`).join(",")}`;
+    const newSig = `${sorting}|${searching()}|${source}|${games.map((g) => `${g.id}:${outlineFor(g) ?? ""}:${setupOf(g) ? 1 : 0}:${displayName(g)}`).join(",")}`;
     if (newSig === sig) return;
     sig = newSig;
     const label = CAROUSEL_SOURCES.find(([v]) => v === source)?.[1] ?? "";
     const tools = `<div class="gc-tools">
       <button class="gc-src" data-src aria-haspopup="menu" title="Contenu du carrousel">${esc(label)} ${icon("chevr", 13)}</button>
-      ${source === "selection" ? `<button class="gc-tool" data-choose title="Choisir mes jeux" aria-label="Choisir mes jeux">${icon("plus", 15)}</button>` : ""}
+      ${source === "selection" && !sorting ? `<button class="gc-tool" data-choose title="Choisir mes jeux" aria-label="Choisir mes jeux">${icon("plus", 15)}</button>` : ""}
+      ${canReorder(source) && games.length > 1 ? (sorting
+        ? `<button class="gc-done" data-sort>Terminé</button><span class="gc-sort-hint sub">Glisse les jaquettes pour changer l'ordre</span>`
+        : `<button class="gc-tool" data-sort title="Changer l'ordre des jeux" aria-label="Changer l'ordre des jeux">${icon("grid", 14)}</button>`) : ""}
     </div>`;
     if (!games.length) {
       const [title, text] = searching() ? ["Recherche de tes jeux…", "Steam, Epic, Xbox, Riot, GOG, Ubisoft."] : EMPTY[source];
@@ -64,7 +69,7 @@ function carousel(el: HTMLElement, ctx: ModuleContext, size: WidgetSize) {
         <div class="row">${source === "selection" ? `<button class="btn small" data-choose>Choisir mes jeux</button>` : ""}<button class="btn secondary small" data-open>Ouvrir Jeux</button></div></div>
       </div></div>`;
     } else {
-      el.innerHTML = `<div class="gc gc-${size}">${tools}
+      el.innerHTML = `<div class="gc gc-${size}${sorting ? " sorting" : ""}">${tools}
         <button class="gc-arrow prev" aria-label="Jeux précédents">${icon("chevl", 20)}</button>
         <div class="gc-track" role="list">${games.map(card).join("")}</div>
         <button class="gc-arrow next" aria-label="Jeux suivants">${icon("chevr", 20)}</button>
@@ -86,6 +91,14 @@ function carousel(el: HTMLElement, ctx: ModuleContext, size: WidgetSize) {
       ]);
     };
     el.querySelectorAll<HTMLElement>("[data-choose]").forEach((b) => (b.onclick = chooseCarouselGames));
+    el.querySelector<HTMLElement>("[data-sort]")?.addEventListener("click", () => ((sorting = !sorting), (sig = ""), draw()));
+    const source = getPrefs().carousel;
+    const ids = () => [...el.querySelectorAll<HTMLElement>(".gc-track [data-id]")].map((x) => x.dataset.id!);
+    const moveTo = (id: string, to: number) => {
+      const list = games.map((g) => g.id).filter((x) => x !== id);
+      list.splice(Math.max(0, Math.min(list.length, to)), 0, id);
+      setCarouselOrder(source, list);
+    };
     el.querySelector<HTMLElement>("[data-open]")?.addEventListener("click", () => ctx.openModule("games"));
     const track = el.querySelector<HTMLElement>(".gc-track");
     if (!track) return;
@@ -97,16 +110,24 @@ function carousel(el: HTMLElement, ctx: ModuleContext, size: WidgetSize) {
       if (art.cover.length) fillImage(box, art.cover);
       else lookupArt(g).then((ok) => ok && box.isConnected && fillImage(box, knownArt(g).cover));
       b.onclick = () => {
-        if (!dragged) playGame(g);
+        if (!dragged && !sorting) playGame(g);
       };
+      const at = games.indexOf(g);
       b.oncontextmenu = (e) => {
         e.preventDefault();
+        const move: [string, () => void][] = canReorder(source) && games.length > 1 ? [
+          ...(at > 0 ? [["Déplacer en premier", () => moveTo(g.id, 0)], ["Déplacer à gauche", () => moveTo(g.id, at - 1)]] as [string, () => void][] : []),
+          ...(at < games.length - 1 ? [["Déplacer à droite", () => moveTo(g.id, at + 1)], ["Déplacer en dernier", () => moveTo(g.id, games.length)]] as [string, () => void][] : []),
+          ["Changer l'ordre…", () => ((sorting = true), (sig = ""), draw())],
+        ] : [];
         showMenu(e.clientX, e.clientY, [
           ["Jouer", () => playGame(g)],
+          ...(move.length ? ["-" as const, ...move, "-" as const] : []),
           ["Voir dans la bibliothèque", () => (save("module.games.selected", g.id), ctx.openModule("games"))],
         ]);
       };
     });
+    if (sorting) bindSort(track, ids, source);
     const prev = el.querySelector<HTMLElement>(".prev")!;
     const next = el.querySelector<HTMLElement>(".next")!;
     const page = (dir: number) => track.scrollBy({ left: dir * track.clientWidth * 0.8, behavior: "smooth" });
@@ -125,7 +146,7 @@ function carousel(el: HTMLElement, ctx: ModuleContext, size: WidgetSize) {
       }
     };
     track.onmousedown = (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || sorting) return;
       down = true;
       dragged = false;
       startX = e.clientX;
@@ -139,6 +160,70 @@ function carousel(el: HTMLElement, ctx: ModuleContext, size: WidgetSize) {
       }
       if (dragged) track.scrollLeft = startScroll - (e.clientX - startX);
     };
+  };
+
+  /** Glisser-déposer des jaquettes (souris, stylet, doigt) + flèches du clavier. */
+  const bindSort = (track: HTMLElement, ids: () => string[], source: CarouselSource) => {
+    let edge = 0;
+    track.querySelectorAll<HTMLElement>(".gc-item").forEach((card) => {
+      const btn = card.querySelector<HTMLElement>("[data-id]")!;
+      btn.setAttribute("aria-roledescription", "jeu déplaçable");
+      card.onkeydown = (e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        const sib = e.key === "ArrowLeft" ? card.previousElementSibling : card.nextElementSibling?.nextElementSibling ?? null;
+        if (e.key === "ArrowLeft" && !sib) return;
+        track.insertBefore(card, sib);
+        btn.focus();
+        setCarouselOrder(source, ids());
+      };
+      card.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        card.setPointerCapture(e.pointerId);
+        const start = ids().join();
+        const grabX = e.clientX - card.getBoundingClientRect().left;
+        card.classList.add("lifted");
+        track.classList.add("sorting-now");
+        let lastX = e.clientX;
+        const place = (x: number) => {
+          card.style.transform = "";
+          const others = [...track.querySelectorAll<HTMLElement>(".gc-item")].filter((c) => c !== card);
+          const center = x - grabX + card.offsetWidth / 2;
+          const before = others.find((c) => {
+            const r = c.getBoundingClientRect();
+            return center < r.left + r.width / 2;
+          }) ?? null;
+          if (card.nextElementSibling !== before) track.insertBefore(card, before);
+          card.style.transform = `translateX(${x - grabX - card.getBoundingClientRect().left}px)`;
+        };
+        const tick = () => {
+          // Défile tout seul près des bords du carrousel.
+          const r = track.getBoundingClientRect();
+          const speed = lastX < r.left + 60 ? -14 : lastX > r.right - 60 ? 14 : 0;
+          if (speed) ((track.scrollLeft += speed), place(lastX));
+          edge = requestAnimationFrame(tick);
+        };
+        edge = requestAnimationFrame(tick);
+        const move = (ev: PointerEvent) => {
+          lastX = ev.clientX;
+          place(ev.clientX);
+        };
+        const up = () => {
+          cancelAnimationFrame(edge);
+          card.removeEventListener("pointermove", move);
+          card.removeEventListener("pointerup", up);
+          card.removeEventListener("pointercancel", up);
+          card.style.transform = "";
+          card.classList.remove("lifted");
+          track.classList.remove("sorting-now");
+          if (ids().join() !== start) setCarouselOrder(source, ids());
+        };
+        card.addEventListener("pointermove", move);
+        card.addEventListener("pointerup", up);
+        card.addEventListener("pointercancel", up);
+      };
+    });
   };
 
   const up = () => {

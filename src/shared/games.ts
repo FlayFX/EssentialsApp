@@ -485,9 +485,9 @@ export function carouselGames(source = getPrefs().carousel): Game[] {
       return games.filter((g) => m(g).lastPlayed || g.last_used)
         .sort((a, b) => (m(b).lastPlayed ?? b.last_used * 1000) - (m(a).lastPlayed ?? a.last_used * 1000)).slice(0, 20);
     case "favorites":
-      return games.filter((g) => m(g).favorite).sort((a, b) => displayName(a, m(a)).localeCompare(displayName(b, m(b)), "fr"));
+      return byOrder("favorites", games.filter((g) => m(g).favorite).sort((a, b) => displayName(a, m(a)).localeCompare(displayName(b, m(b)), "fr")));
     case "setup":
-      return games.filter((g) => setupOf(g, m(g))).sort((a, b) => displayName(a, m(a)).localeCompare(displayName(b, m(b)), "fr"));
+      return byOrder("setup", games.filter((g) => setupOf(g, m(g))).sort((a, b) => displayName(a, m(a)).localeCompare(displayName(b, m(b)), "fr")));
     default:
       return games.filter((g) => m(g).inCarousel).sort((a, b) => (m(a).carouselOrder ?? 999) - (m(b).carouselOrder ?? 999));
   }
@@ -497,6 +497,25 @@ export function toggleCarousel(g: Game, on: boolean) {
   const all = allMeta();
   const max = Math.max(-1, ...Object.values(all).filter((x) => x.inCarousel).map((x) => x.carouselOrder ?? 0));
   setMeta(g.id, { inCarousel: on, carouselOrder: on ? max + 1 : undefined });
+}
+
+/** Ordre choisi à la main pour Favoris et Avec setup (les nouveaux jeux vont à la fin). */
+const orderKey = (source: CarouselSource) => `data.games.order.${source}`;
+function byOrder(source: CarouselSource, list: Game[]): Game[] {
+  const ids = load<string[]>(orderKey(source), []);
+  if (!ids.length) return list;
+  const pos = new Map(ids.map((id, i) => [id, i]));
+  return list
+    .map((g, i) => ({ g, k: pos.get(g.id) ?? ids.length + i }))
+    .sort((a, b) => a.k - b.k)
+    .map((x) => x.g);
+}
+/** Le carrousel peut-il être réorganisé (pas « Récemment joués », trié par date) ? */
+export const canReorder = (source: CarouselSource) => source !== "recent";
+export function setCarouselOrder(source: CarouselSource, ids: string[]) {
+  if (source === "selection") return reorderCarousel(ids);
+  save(orderKey(source), ids);
+  changed();
 }
 
 /** Nouvel ordre du carrousel (ids dans l'ordre voulu). */
