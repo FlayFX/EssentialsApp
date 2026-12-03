@@ -224,6 +224,17 @@ if (!load<boolean>("migrations.jeux", false)) {
   save("migrations.jeux", true);
 }
 
+/** Dessin : installé (visible dans Toutes les apps), sans prendre de place dans la barre. */
+if (!load<boolean>("migrations.dessin", false)) {
+  if (ALL_APPS.some((a) => a.id === "dessin") && !isAppInstalled("dessin")) {
+    installApp("dessin");
+    updateSettings((x) => {
+      if (!x.nav.hidden.includes("dessin")) x.nav.hidden = [...x.nav.hidden, "dessin"];
+    });
+  }
+  save("migrations.dessin", true);
+}
+
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
 function renderDesk(el: HTMLElement, deskId = lastDesk()): Cleanup {
   const desk = getDesks().find((d) => d.id === deskId) ?? getDesks()[0];

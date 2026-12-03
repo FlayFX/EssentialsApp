@@ -26,6 +26,7 @@ import { esc, fmtBytes, toast } from "../core/ui";
 import { getMoods, runMood } from "./moods";
 import { allMeta, cachedGames, displayName, playGame, setupOf, SOURCE_LABEL } from "./games";
 import { getTasks } from "./tasks";
+import { requestOpen } from "../modules/sketch/store";
 import { checkForUpdates } from "./updater";
 import { askShort, claudeError, claudeKey, formatAnswer } from "./claude-ai";
 import { askOnClaudeAi } from "../modules/claude-web";
@@ -67,6 +68,8 @@ function actions(navigate: (r: string) => void): Item[] {
     a("Ouvrir Ce PC", "explorateur disque c: ordinateur", "pc", () => invoke("open_this_pc").catch(fail)),
     a("Bibliothèque de jeux", "jeux games steam epic xbox riot gog ubisoft playnite", "jeux", () => openModule("games")),
     a("Nouveau setup libre", "mood scénario créer setup travail chill", "bolt", () => openModule("moods")),
+    a("Nouveau dessin", "dessin paint dessiner brouillon croquis schéma tableau stylet tablette", "dessin", () => (requestOpen("new"), openModule("sketch"))),
+    a("Mes dessins", "dessin paint dessins brouillons croquis tableau noir", "dessin", () => (requestOpen("home"), openModule("sketch"))),
     a("Récupérer les nouveautés (git pull)", "mise à jour update pull code nouveautés", "downloader", () => import("../pages/settings").then((m) => m.pullUpdates())),
     a("Vérifier les mises à jour", "update version nouvelle mise à jour", "downloader", () => checkForUpdates(true)),
     a("Réindexer les fichiers", "everything index recherche fichiers", "search", () => invoke("finder_reindex").then(() => toast("Indexation relancée")).catch(fail)),

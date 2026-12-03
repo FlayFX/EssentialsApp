@@ -154,6 +154,12 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   mood_run: "apps.run",
   process_running: "apps.run",
   game_art: "apps.run",
+  drawings_list: "drawings",
+  drawings_load: "drawings",
+  drawings_save: "drawings",
+  drawings_rename: "drawings",
+  drawings_duplicate: "drawings",
+  drawings_delete: "drawings",
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -181,4 +187,5 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   audio: "Lire et régler le volume général et celui de chaque app",
   processes: "Fermer les programmes que tu choisis (fin de tâche)",
   network: "Tester ta connexion internet et vérifier si les services en ligne répondent",
+  drawings: "Enregistrer tes dessins sur ce PC (dans le dossier de l'app)",
 };

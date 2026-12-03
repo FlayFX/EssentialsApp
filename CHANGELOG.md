@@ -2,6 +2,19 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## Non publié
+
+### Ajouté
+- Nouvelle app Dessin (dans Toutes les apps, hors de la barre par défaut) : un tableau infini pour tes brouillons, schémas et explications. Déplacement (Espace + glisser, molette, clic du milieu, deux doigts) et zoom de 25 à 400 % (Ctrl + molette, pince, « Ajuster »), net à tous les zooms.
+- Stylet : pression (avec courbe Douce, Normale ou Ferme), inclinaison pour le crayon, bout gomme et bouton latéral qui gomment, aperçu de la taille du pinceau au survol, mode « Stylet seulement » (la main et le doigt déplacent le tableau). Souris : pression simulée selon la vitesse (désactivable).
+- Outils : sélection et lasso (déplacer, redimensionner, dupliquer, recolorer, supprimer), stylo, crayon, surligneur (derrière l'encre), gomme entière ou précise, formes (rectangle, ellipse, ligne, flèche, triangle, « Formes parfaites », reconnaissance quand tu gardes le stylo immobile), texte, post-it, image à annoter, remplissage, pipette. Raccourcis clavier pour tout (V, P, B, M, E, R, O, L, A, Y, T, N, F, I, H, G).
+- Couleurs du Bento, couleurs récentes et couleur libre, 6 tailles et réglage précis, opacité, trait plein ou en tirets, remplissage.
+- Fonds : Blanc (uni en mode sombre), Quadrillage, Points, Lignes de cahier, Tableau noir à la craie, Tableau blanc.
+- « Mes dessins » : miniatures, tri, renommer, dupliquer, supprimer ; plusieurs pages par dessin ; enregistrement automatique sur ce PC ; annuler / rétablir (200 étapes par page).
+- Export PNG (page ou sélection, fond transparent possible), SVG, copie de l'image dans le presse-papiers ; coller une image avec Ctrl+V.
+- Accueil : widget « Brouillon » pour griffonner vite (stylo, gomme, effacer, ouvrir en grand) et petit widget avec le dernier dessin.
+- Recherche : « Nouveau dessin » et « Mes dessins ».
+
 ## [0.13.0] - 2026-12-02
 
 ### Ajouté

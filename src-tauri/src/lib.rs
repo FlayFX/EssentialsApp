@@ -4,6 +4,7 @@ mod clipboard;
 mod desktop_layer;
 mod devupdate;
 mod disk;
+mod drawings;
 mod drivers;
 mod exeicon;
 mod fileops;
@@ -234,6 +235,12 @@ pub fn run() {
             media::media_list,
             files::image_read,
             files::image_save,
+            drawings::drawings_list,
+            drawings::drawings_load,
+            drawings::drawings_save,
+            drawings::drawings_rename,
+            drawings::drawings_duplicate,
+            drawings::drawings_delete,
             optimize::drivers_list,
             optimize::drivers_backup,
             optimize::startup_list,
