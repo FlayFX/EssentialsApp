@@ -5,6 +5,7 @@
  */
 
 import { diskHandlers } from "./disk-mock";
+import { drawingsHandlers } from "./drawings-mock";
 import { demoDir, demoLibrary, demoMediaLibrary, demoMeta, demoSrc } from "./mock-files";
 import { visionnageMock } from "./visionnage-mock";
 
@@ -242,6 +243,7 @@ function demoGames() {
 
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   ...diskHandlers,
+  ...drawingsHandlers,
   app_memory: () => ({ bytes: Math.round((demoWebSleeping ? 268 : 412) * 1024 ** 2 + rand(-6, 6) * 1024 ** 2), processes: demoWebSleeping ? 7 : 11, web_views: demoWebSleeping ? 1 : 3, sleeping: demoWebSleeping }),
   web_sleep_config: () => null,
   web_sleep_now: () => {

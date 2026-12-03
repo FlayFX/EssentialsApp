@@ -13,7 +13,7 @@
   --r-sm: 18px;
   /* Une couleur par app et par widget. */
   --c-music: #E0234F; --c-mixer: #FF8A00; --c-clock: #2B2A6B; --c-output: #0B7A70; --c-notes: #FFD84D;
-  --c-files: #2557C7; --c-system: #34A853; --c-claude: #D97757; --c-setups: #5B5BF6; --c-games: #7B3FF2; --c-social: #E5397A;
+  --c-files: #2557C7; --c-system: #34A853; --c-claude: #D97757; --c-setups: #5B5BF6; --c-games: #7B3FF2; --c-draw: #F2542D; --c-social: #E5397A;
   --c-vision: #E53935; --c-agenda: #0EA5E9; --c-captures: #8B5CF6; --c-spotify: #1DB954; --c-misc: #64748B;
 }
 :root[data-mode="dark"] {
@@ -22,6 +22,7 @@
   --tile-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.4), 0 16px 36px rgba(0, 0, 0, 0.4);
   --c-clock: #3B3A8F;
   --c-games: #8A55FF;
+  --c-draw: #FF6B45;
 }
 
 body { font-family: var(--font); -webkit-font-smoothing: antialiased; letter-spacing: -0.005em; }
@@ -72,6 +73,7 @@ body.nav-float .brand-dot .brand-logo { width: 22px; height: 22px; }
 .sidebar [data-route="app:claude"] { --app-c: var(--c-claude); }
 .sidebar [data-route="app:systeme"] { --app-c: var(--c-system); }
 .sidebar [data-route="app:jeux"] { --app-c: var(--c-games); }
+.sidebar [data-route="app:dessin"] { --app-c: var(--c-draw); }
 .sidebar [data-route="app:social"] { --app-c: var(--c-social); }
 .sidebar [data-route="app:visionnage"] { --app-c: var(--c-vision); }
 .sidebar [data-route="app:fichiers"] { --app-c: var(--c-files); }
@@ -114,6 +116,7 @@ h2 { font-weight: 800; letter-spacing: -0.02em; }
 [data-module="system"], [data-module="taskmgr"], [data-module="speedtest"], [data-module="status"], [data-module="cleaner"], [data-module="startup-power"], [data-module="disk"], [data-module="drivers"] { --mod-c: var(--c-system); }
 [data-module="games"], [data-module="games-carousel"], [data-module="moods"] { --mod-c: var(--c-games); }
 [data-module="claude-web"], [data-module="claude-chat"] { --mod-c: var(--c-claude); }
+[data-module="sketch"] { --mod-c: var(--c-draw); }
 [data-module="social-hub"] { --mod-c: var(--c-social); }
 [data-module="visionnage"] { --mod-c: var(--c-vision); }
 [data-module="tasks"], [data-module="calendar"] { --mod-c: var(--c-agenda); }
@@ -205,7 +208,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px;
 .app-badge { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--app-c); color: #fff; flex: none; }
 .app-badge svg { width: 16px; height: 16px; }
 .app-badge .emoji { font-size: 15px; }
-:root { --c-app-claude: var(--c-claude); --c-app-systeme: var(--c-system); --c-app-jeux: var(--c-games); --c-app-social: var(--c-social);
+:root { --c-app-claude: var(--c-claude); --c-app-systeme: var(--c-system); --c-app-jeux: var(--c-games); --c-app-dessin: var(--c-draw); --c-app-social: var(--c-social);
   --c-app-visionnage: var(--c-vision); --c-app-fichiers: var(--c-files); --c-app-spotify: var(--c-spotify); --c-app-organisation: var(--c-agenda); --c-app-captures: var(--c-captures); }
 
 /* Personnaliser : galerie des thèmes. */

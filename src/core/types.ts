@@ -93,7 +93,8 @@ export type Permission =
   | "fs.manage"
   | "audio"
   | "processes"
-  | "network";
+  | "network"
+  | "drawings";
 
 export interface ModuleContext {
   moduleId: string;
