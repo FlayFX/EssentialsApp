@@ -2,7 +2,7 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
-## Non publié
+## [0.14.0] - 2026-12-03
 
 ### Ajouté
 - Nouvelle app Dessin (dans Toutes les apps, hors de la barre par défaut) : un tableau infini pour tes brouillons, schémas et explications. Déplacement (Espace + glisser, molette, clic du milieu, deux doigts) et zoom de 25 à 400 % (Ctrl + molette, pince, « Ajuster »), net à tous les zooms.
@@ -14,6 +14,8 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 - Export PNG (page ou sélection, fond transparent possible), SVG, copie de l'image dans le presse-papiers ; coller une image avec Ctrl+V.
 - Accueil : widget « Brouillon » pour griffonner vite (stylo, gomme, effacer, ouvrir en grand) et petit widget avec le dernier dessin.
 - Recherche : « Nouveau dessin » et « Mes dessins ».
+- Accueil : réglage du volume de Spotify dans le lecteur (curseur et bouton muet).
+- Fichiers › Musique : panneau « Nettoyer la liste » pour masquer les enregistrements datés (TRACKING, Take, Bounce…), ne garder que la dernière prise, masquer les sons de jeux, les sons de moins de 5 s (durée réglable), et tes propres dossiers ou mots (clic droit › « Masquer ce dossier »).
 
 ## [0.13.0] - 2026-12-02
 
