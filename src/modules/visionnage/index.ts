@@ -24,6 +24,13 @@ import {
 } from "./ui";
 import "./visionnage.css";
 
+/** Choix « où ouvrir YouTube » affiché dans le titre de la rangée YouTube. */
+const ytModeHtml = (browser: boolean) => `<span class="vn-ytmode" role="group" aria-label="Où ouvrir YouTube">
+    <span class="vn-ytmode-lbl">Ouvrir dans</span>
+    <button data-ytmode="app" class="${browser ? "" : "on"}" aria-pressed="${!browser}">L'app</button>
+    <button data-ytmode="browser" class="${browser ? "on" : ""}" aria-pressed="${browser}">Le navigateur</button>
+  </span>`;
+
 const YOUTUBE: Place = { id: "youtube", name: "YouTube", url: "https://www.youtube.com/", color: "#ff0033" };
 const JUSTWATCH: Place = { id: "justwatch", name: "JustWatch", url: "https://www.justwatch.com/fr" };
 
@@ -70,6 +77,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
         ${row({ key: "latest", title: "Dernières sorties", body: skeletonCards(9), explore: true })}
         ${row({
           key: "ytreco", title: "Recommandé pour toi sur YouTube", cls: "vn-row-yt", body: YT_SHORTCUTS.map(ytTile).join(""),
+          extra: ytModeHtml(ctx.storage.get<boolean>("ytBrowser", false)),
           sub: "YouTube ne partage tes recommandations qu'avec son propre site : ouvre-le ici une fois connecté, ta connexion est gardée.",
         })}
         <div class="vn-slot" data-slot="yttop"></div>
@@ -229,6 +237,11 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
   let savedScroll = 0;
   function openWeb(place: Place, url = place.url) {
+    // YouTube peut s'ouvrir dans ton navigateur (réglage dans la rangée YouTube).
+    if (place.id === "youtube" && ctx.storage.get<boolean>("ytBrowser", false)) {
+      ctx.invoke("open_url", { url }).catch((e) => ctx.toast(String(e), true));
+      return;
+    }
     modals.forEach((m) => m.close());
     modals.clear();
     stopHeroVideo();
@@ -762,7 +775,7 @@ function full(el: HTMLElement, ctx: ModuleContext) {
 
   root.addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
-    const b = target.closest<HTMLElement>("[data-t],[data-v],[data-place],[data-yt],[data-site],[data-edit],[data-add-site],[data-explore],[data-go],[data-a],[data-cta],[data-find]");
+    const b = target.closest<HTMLElement>("[data-t],[data-v],[data-place],[data-yt],[data-site],[data-edit],[data-add-site],[data-explore],[data-go],[data-a],[data-cta],[data-find],[data-ytmode]");
     if (!b || !catalog.contains(b)) return;
     const d = b.dataset;
     if (d.t) {
@@ -774,6 +787,14 @@ function full(el: HTMLElement, ctx: ModuleContext) {
     } else if (d.place) {
       const p = PLATFORMS.find((x) => x.id === d.place);
       if (p) openWeb(p);
+    } else if (d.ytmode) {
+      const browser = d.ytmode === "browser";
+      ctx.storage.set("ytBrowser", browser);
+      b.closest(".vn-ytmode")?.querySelectorAll<HTMLElement>("[data-ytmode]").forEach((x) => {
+        x.classList.toggle("on", x.dataset.ytmode === d.ytmode);
+        x.setAttribute("aria-pressed", String(x.dataset.ytmode === d.ytmode));
+      });
+      ctx.toast(browser ? "YouTube s'ouvrira dans ton navigateur" : "YouTube s'ouvrira dans l'app");
     } else if (d.yt) {
       const s = YT_SHORTCUTS.find((x) => x.id === d.yt);
       if (s) openWeb(YOUTUBE, s.url);

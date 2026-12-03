@@ -583,3 +583,12 @@ select.vn-input { appearance: auto; }
 .vn-w-rank { font-size: 11px; font-weight: 800; background: #e50914; padding: 2px 6px; border-radius: 2px; letter-spacing: 0.04em; }
 .vn-w-empty { margin: auto; text-align: center; display: grid; gap: 8px; justify-items: center; color: #b3b3b3; font-size: 13px; }
 .vn-w-empty p { margin: 0; }
+
+/* Où ouvrir YouTube : dans l'app ou dans le navigateur. */
+.vn-ytmode { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); align-self: center; }
+.vn-ytmode-lbl { padding: 0 8px 0 10px; font-size: 12px; font-weight: 600; color: #a3a3a3; }
+.vn-ytmode button { border: 0; background: none; color: #d6d6d6; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 999px; }
+.vn-ytmode button:hover { color: #fff; }
+.vn-ytmode button.on { background: #fff; color: #141414; }
+.vn-ytmode button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@container vn (max-width: 620px) { .vn-ytmode-lbl { display: none; } }
