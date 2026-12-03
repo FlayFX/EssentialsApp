@@ -243,3 +243,14 @@ body.game-mode *, body.game-mode *::before, body.game-mode *::after { animation-
 .board-corner { display: inline-flex; align-items: center; gap: 6px; }
 /* Boutons avec une icône (ligne) devant le texte. */
 .btn:has(> .ico) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+
+/* Lecteur de l'Accueil : volume propre à Spotify. */
+.sp-vol { display: flex; align-items: center; gap: 10px; margin-top: 6px; min-height: 36px; }
+.sp-vol.off { opacity: 0.75; }
+.sp-vol-ico { width: 34px; height: 34px; flex: none; border-radius: 17px; border: 0; display: grid; place-items: center; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; cursor: pointer; padding: 0; }
+.sp-vol.off .sp-vol-ico { cursor: default; }
+.sp-vol input[type="range"] { color: inherit; flex: 1; min-width: 60px; height: 22px; margin: 0; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
+.sp-vol input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: linear-gradient(to right, currentColor var(--p, 50%), color-mix(in srgb, currentColor 25%, transparent) var(--p, 50%)); }
+.sp-vol input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+.sp-vol input[type="range"]:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 999px; }
+.sp-vol-pct { font: 500 12px var(--mono); min-width: 40px; text-align: right; white-space: nowrap; }

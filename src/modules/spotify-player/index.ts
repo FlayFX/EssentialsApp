@@ -61,6 +61,66 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
   let now: Now | null = null;
   let busy = false;
   let at = 0;
+  /** Volume de Spotify dans le mixeur de Windows (null : Spotify ne fait pas encore de son). */
+  let vol: { key: string; volume: number; muted: boolean } | null = null;
+  let dragging = false;
+  let sendTimer = 0;
+
+  const volIcon = (v: number, muted: boolean) =>
+    icon(muted || v === 0 ? "volmute" : v < 0.5 ? "vollow" : "volhigh", 16, muted || v === 0 ? "🔇" : "🔊");
+
+  /** Curseur de volume propre à Spotify (n'agit que sur Spotify, pas sur le PC). */
+  const volRow = () => {
+    if (size === "small") return "";
+    if (!vol) return `<div class="sp-vol off" title="Le volume apparaît quand Spotify joue"><span class="sp-vol-ico" aria-hidden="true">${volIcon(0.6, false)}</span><span class="sub">Volume de Spotify : lance la musique</span></div>`;
+    const pct = Math.round(vol.volume * 100);
+    return `<div class="sp-vol">
+      <button class="sp-vol-ico" data-mute aria-label="${vol.muted ? "Remettre le son de Spotify" : "Couper le son de Spotify"}" title="${vol.muted ? "Remettre le son" : "Couper le son de Spotify"}">${volIcon(vol.volume, vol.muted)}</button>
+      <input type="range" min="0" max="100" step="1" value="${vol.muted ? 0 : pct}" aria-label="Volume de Spotify" data-vol style="--p:${vol.muted ? 0 : pct}%" />
+      <span class="sp-vol-pct" data-volpct>${vol.muted ? "muet" : `${pct} %`}</span>
+    </div>`;
+  };
+
+  const bindVol = (root: HTMLElement) => {
+    const range = root.querySelector<HTMLInputElement>("[data-vol]");
+    if (range && vol) {
+      const start = () => (dragging = true);
+      const stop = () => ((dragging = false), setTimeout(refreshVol, 400));
+      range.onpointerdown = start;
+      range.onpointerup = stop;
+      range.onblur = stop;
+      range.oninput = () => {
+        if (!vol) return;
+        const v = Number(range.value) / 100;
+        vol = { ...vol, volume: v, muted: false };
+        range.style.setProperty("--p", `${range.value}%`);
+        const out = root.querySelector<HTMLElement>("[data-volpct]");
+        if (out) out.textContent = `${range.value} %`;
+        const ico = root.querySelector<HTMLElement>("[data-mute]");
+        if (ico) ico.innerHTML = volIcon(v, false);
+        clearTimeout(sendTimer);
+        const key = vol.key;
+        sendTimer = window.setTimeout(() => ctx.invoke("audio_set", { key, volume: v, muted: false }).catch((e) => ctx.toast(String(e), true)), 60);
+      };
+    }
+    root.querySelector<HTMLElement>("[data-mute]")?.addEventListener("click", () => {
+      if (!vol) return;
+      vol = { ...vol, muted: !vol.muted };
+      ctx.invoke("audio_set", { key: vol.key, muted: vol.muted }).catch((e) => ctx.toast(String(e), true));
+      draw();
+    });
+  };
+
+  async function refreshVol() {
+    if (size === "small" || dragging) return;
+    const mix = await ctx.invoke<{ apps: { key: string; volume: number; muted: boolean }[] }>("audio_mixer").catch(() => null);
+    const sp = mix?.apps.find((a) => a.key.toLowerCase().includes("spotify")) ?? null;
+    const next = sp ? { key: sp.key, volume: sp.volume, muted: sp.muted } : null;
+    if (JSON.stringify(next) !== JSON.stringify(vol)) {
+      vol = next;
+      if (el.isConnected && !dragging) draw();
+    }
+  }
 
   async function act(c: string) {
     if (busy) return;
@@ -80,6 +140,7 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
   }
 
   function draw() {
+    if (dragging) return;
     const n = now;
     const root = el.querySelector<HTMLElement>(".sp-root");
     if (!root) return;
@@ -93,9 +154,10 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
         ? `<div class="sp-small">${coverHtml(n)}<div class="grow"><div class="sp-title ellipsis">${title}</div><div class="sub ellipsis">${artist}</div></div>${controls(n, busy)}</div>`
         : `<div class="sp sp-${size}">${n?.cover ? `<div class="sp-bg" style="background-image:url('${n.cover}')"></div>` : ""}
             <div class="sp-art">${coverHtml(n)}</div>
-            <div class="sp-info"><div class="sp-title ellipsis">${title}</div><div class="sub ellipsis">${artist}</div>${progress}${controls(n, busy)}</div></div>`;
+            <div class="sp-info"><div class="sp-title ellipsis">${title}</div><div class="sub ellipsis">${artist}</div>${progress}${controls(n, busy)}${volRow()}</div></div>`;
     root.querySelectorAll<HTMLElement>("[data-c]").forEach((b) => (b.onclick = () => act(b.dataset.c!)));
     root.querySelectorAll<HTMLElement>("[data-out]").forEach((b) => (b.onclick = () => outputMenu(ctx, b)));
+    bindVol(root);
   }
 
   async function refresh() {
@@ -113,7 +175,8 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
       : `<div class="sp-root"></div>`;
   draw();
   refresh();
-  const stopTimer = every(2000, refresh);
+  const stopTimer = every(2000, () => (refresh(), refreshVol()));
+  refreshVol();
   // La barre de progression avance entre deux relevés.
   const tick = window.setInterval(() => now?.playing && el.isConnected && draw(), 1000);
   return () => (stopTimer(), clearInterval(tick));
