@@ -41,6 +41,18 @@ const presetSvg = (rects: Rect[]) =>
     .map(([x, y, w, h]) => `<rect x="${1.5 + x * 29}" y="${1.5 + y * 17}" width="${Math.max(1, w * 29 - 1.5)}" height="${Math.max(1, h * 17 - 1.5)}" rx="1.5" fill="currentColor" opacity=".75"/>`)
     .join("")}</svg>`;
 
+/**
+ * Tailles minimales connues (pixels à 100 %), en attendant une mesure sur le
+ * PC. Discord : 940 × 500 (valeur par défaut de son code). Spotify : aucune
+ * valeur officielle, autour de 1000 × 750 selon les retours (varie avec la
+ * résolution) : on la mesure dès que possible.
+ */
+const KNOWN_MIN: Record<string, { w: number; h: number; estimated: boolean }> = {
+  "discord.exe": { w: 940, h: 500, estimated: false },
+  "spotify.exe": { w: 1000, h: 750, estimated: true },
+};
+interface Learned { width: number; height: number; scale: number }
+
 const COLORS = ["#5865f2", "#1db954", "#f59e0b", "#ec4899", "#06b6d4", "#8b5cf6", "#ef4444", "#10b981"];
 
 /** Ouvre l'éditeur ; `onApply` reçoit les étapes modifiées. */
@@ -54,6 +66,25 @@ export function layoutEditor(ctx: ModuleContext, steps: MoodStep[], monitors: Mo
   const color = (w: Win) => COLORS[wins.indexOf(w) % COLORS.length];
   let cur = wins.find((w) => w.rect)?.monitor ?? (mons.length > 1 ? mons.find((m) => !m.primary)!.index : primary);
   let sel: number | null = wins.find((w) => w.rect && w.monitor === cur)?.i ?? null;
+
+  const learned = () => ctx.storage.get<Record<string, Learned>>("minSizes", {});
+  /** Taille minimale d'une fenêtre sur un écran, en fraction de sa surface utile. */
+  const minOf = (w: Win, m: Monitor) => {
+    const proc = (steps[w.i].process ?? "").toLowerCase();
+    const W = m.work_width || m.width;
+    const H = m.work_height || m.height;
+    const sc = m.scale || 1;
+    const l = learned()[proc];
+    if (l) return { w: Math.min(1, (l.width / l.scale) * sc / W), h: Math.min(1, (l.height / l.scale) * sc / H), px: [Math.round(l.width / l.scale), Math.round(l.height / l.scale)], how: "mesurée" };
+    const k = KNOWN_MIN[proc];
+    if (k) return { w: Math.min(1, (k.w * sc) / W), h: Math.min(1, (k.h * sc) / H), px: [k.w, k.h], how: k.estimated ? "estimée" : "connue" };
+    return null;
+  };
+  const monOf = (w: Win) => mons.find((m) => m.index === w.monitor) ?? mons[0];
+  const tooSmall = (w: Win) => {
+    const mn = w.rect && minOf(w, monOf(w));
+    return !!mn && (w.rect![2] < mn.w - 0.005 || w.rect![3] < mn.h - 0.005);
+  };
 
   const { el: body, close } = modal("Disposer les fenêtres", `<div class="lay"></div>`);
   body.closest(".modal")?.classList.add("lay-modal");
@@ -70,6 +101,7 @@ export function layoutEditor(ctx: ModuleContext, steps: MoodStep[], monitors: Mo
       <div class="lay-top">
         <div class="lay-tabs" role="tablist" aria-label="Écrans">${mons.map((x) => `<button role="tab" aria-selected="${x.index === cur}" class="${x.index === cur ? "on" : ""}" data-mon="${x.index}">
           ${icon("pc", 14)} Écran ${x.index + 1}${x.primary ? " · principal" : ""} <span class="lay-count">${wins.filter((w) => w.rect && w.monitor === x.index).length}</span></button>`).join("")}</div>
+        <button class="chip" data-measure title="Rétrécit un instant chaque app ouverte du setup pour connaître sa vraie taille minimale">${icon("fit", 14)} Mesurer les tailles mini</button>
         <button class="chip" data-capture title="Range tes fenêtres comme tu veux sur ton PC, puis clique ici">${icon("refresh", 14)} Reprendre mes fenêtres actuelles</button>
       </div>
       <div class="lay-main">
@@ -78,10 +110,14 @@ export function layoutEditor(ctx: ModuleContext, steps: MoodStep[], monitors: Mo
             <div class="lay-grid" aria-hidden="true"></div>
             ${onScreen().map((w) => {
               const [x, y, ww, hh] = w.rect!;
-              return `<div class="lay-win ${sel === w.i ? "on" : ""}" data-w="${w.i}" tabindex="0" role="button" aria-label="${esc(name(w))}, ${pct(ww)} de large, ${pct(hh)} de haut. Flèches pour déplacer, Maj + flèches pour redimensionner."
+              const mn = minOf(w, m);
+              const small = tooSmall(w);
+              return `<div class="lay-win ${sel === w.i ? "on" : ""} ${small ? "too-small" : ""}" data-w="${w.i}" tabindex="0" role="button" aria-label="${esc(name(w))}, ${pct(ww)} de large, ${pct(hh)} de haut. Flèches pour déplacer, Maj + flèches pour redimensionner."
                 style="left:${x * 100}%;top:${y * 100}%;width:${ww * 100}%;height:${hh * 100}%;--c:${color(w)}">
                 <span class="lay-win-bar"><b class="ellipsis">${esc(name(w))}</b></span>
                 <span class="lay-win-size">${pct(ww)} × ${pct(hh)}</span>
+                ${small && mn ? `<span class="lay-warn">${esc(name(w))} ne descend pas sous ${pct(mn.w)} × ${pct(mn.h)} de cet écran : il prendra un peu plus de place (sur sa voisine), sans jamais déborder sur un autre écran.</span>` : ""}
+                ${mn && sel === w.i ? `<span class="lay-min" style="width:${Math.min(100, (mn.w / ww) * 100)}%;height:${Math.min(100, (mn.h / hh) * 100)}%" title="Taille minimale"></span>` : ""}
                 ${sel === w.i ? ["n", "s", "e", "w", "ne", "nw", "se", "sw"].map((h) => `<i class="lay-h lay-h-${h}" data-h="${h}"></i>`).join("") : ""}
               </div>`;
             }).join("")}
@@ -92,10 +128,17 @@ export function layoutEditor(ctx: ModuleContext, steps: MoodStep[], monitors: Mo
         <aside class="lay-side">
           <h3>Fenêtres du setup</h3>
           ${wins.length ? wins.map((w) => `<div class="lay-item ${sel === w.i ? "on" : ""}" style="--c:${color(w)}">
-              <button class="lay-item-main" data-pick="${w.i}"><i class="lay-dot"></i><span class="grow"><b class="ellipsis">${esc(name(w))}</b>
-                <span class="sub ellipsis">${w.rect ? `Écran ${w.monitor + 1} · ${pct(w.rect[2])} × ${pct(w.rect[3])}` : "Ne bouge pas"}</span></span></button>
+              <button class="lay-item-main" data-pick="${w.i}"><i class="lay-dot"></i><span class="grow"><b class="ellipsis">${esc(name(w))}${tooSmall(w) ? ` <span class="lay-bad">trop petit</span>` : ""}</b>
+                <span class="sub ellipsis">${w.rect ? `Écran ${w.monitor + 1} · ${pct(w.rect[2])} × ${pct(w.rect[3])}` : "Ne bouge pas"}</span>
+                ${(() => { const mn = minOf(w, monOf(w)); return mn ? `<span class="sub ellipsis">Mini ${mn.px[0]} × ${mn.px[1]} px (${mn.how})</span>` : ""; })()}</span></button>
               ${w.rect ? `<button class="icon-btn" data-free="${w.i}" title="Ne pas déplacer cette fenêtre" aria-label="Ne pas déplacer ${esc(name(w))}">${icon("close", 14)}</button>` : ""}
             </div>`).join("") : `<p class="sub">Ajoute d'abord des apps au setup (Discord, Spotify, navigateur…).</p>`}
+          ${(() => {
+            const here = onScreen();
+            const m2 = mon();
+            const sumW = here.filter((w) => w.rect![1] < 0.5 && w.rect![3] > 0.5).reduce((a, w) => a + (minOf(w, m2)?.w ?? 0), 0);
+            return sumW > 1.001 ? `<p class="lay-note">Côte à côte, ces apps ont besoin de ${pct(sumW)} de la largeur de cet écran : elles vont se chevaucher un peu. Pour un rendu parfait, mets-en une sur un autre écran, ou réduis l'échelle de l'app (Ctrl et − dans Discord ou Spotify).</p>` : "";
+          })()}
           <p class="sub lay-tip">Glisse une fenêtre pour la déplacer, tire ses bords pour la redimensionner. Elle s'aimante aux bords, au centre et aux autres fenêtres ; une bordure partagée déplace les deux fenêtres. Garde Alt enfoncé pour la placer librement.</p>
         </aside>
       </div>
@@ -153,10 +196,13 @@ export function layoutEditor(ctx: ModuleContext, steps: MoodStep[], monitors: Mo
       for (const w of wins) if (list.length < p.rects.length && !list.includes(w) && !w.rect) list.push(w);
       if (p.rects.length === 1 && sel != null) list = wins.filter((w) => w.i === sel);
       if (!list.length) return ctx.toast("Ajoute d'abord une fenêtre sur cet écran (liste à droite).", true);
-      list.slice(0, p.rects.length).forEach((w, k) => ((w.monitor = cur), (w.rect = [...p.rects[k]] as Rect)));
+      const used = list.slice(0, p.rects.length);
+      used.forEach((w, k) => ((w.monitor = cur), (w.rect = [...p.rects[k]] as Rect)));
+      adapt(used);
       draw();
     }));
     root.querySelector<HTMLElement>("[data-capture]")!.onclick = capture;
+    root.querySelector<HTMLElement>("[data-measure]")!.onclick = measure;
     root.querySelector<HTMLElement>("[data-cancel]")!.onclick = close;
     root.querySelector<HTMLElement>("[data-apply]")!.onclick = () => {
       write();
@@ -220,16 +266,22 @@ export function layoutEditor(ctx: ModuleContext, steps: MoodStep[], monitors: Mo
             let t = y;
             let r = x + ww;
             let b = y + hh;
-            if (handle.includes("w")) l = Math.min(Math.max(0, snap(l + dx, lines.xs, free)), r - MIN);
-            if (handle.includes("e")) r = Math.max(Math.min(1, snap(r + dx, lines.xs, free)), l + MIN);
-            if (handle.includes("n")) t = Math.min(Math.max(0, snap(t + dy, lines.ys, free)), b - MIN);
-            if (handle.includes("s")) b = Math.max(Math.min(1, snap(b + dy, lines.ys, free)), t + MIN);
+            const mn = minOf(w, monOf(w));
+            const minW = Math.max(MIN, mn?.w ?? 0);
+            const minH = Math.max(MIN, mn?.h ?? 0);
+            if (handle.includes("w")) l = Math.min(Math.max(0, snap(l + dx, lines.xs, free)), r - minW);
+            if (handle.includes("e")) r = Math.max(Math.min(1, snap(r + dx, lines.xs, free)), l + minW);
+            if (handle.includes("n")) t = Math.min(Math.max(0, snap(t + dy, lines.ys, free)), b - minH);
+            if (handle.includes("s")) b = Math.max(Math.min(1, snap(b + dy, lines.ys, free)), t + minH);
             // Les voisines collées ne peuvent pas devenir trop petites.
-            for (const { s: [nx, ny, nw, nh] } of linked) {
-              if (handle.includes("e") && Math.abs(nx - (ox + ow)) < E) r = Math.min(r, nx + nw - MIN);
-              if (handle.includes("w") && Math.abs(nx + nw - ox) < E) l = Math.max(l, nx + MIN);
-              if (handle.includes("s") && Math.abs(ny - (oy + oh)) < E) b = Math.min(b, ny + nh - MIN);
-              if (handle.includes("n") && Math.abs(ny + nh - oy) < E) t = Math.max(t, ny + MIN);
+            for (const { o, s: [nx, ny, nw, nh] } of linked) {
+              const om = minOf(o, monOf(o));
+              const oW = Math.max(MIN, om?.w ?? 0);
+              const oH = Math.max(MIN, om?.h ?? 0);
+              if (handle.includes("e") && Math.abs(nx - (ox + ow)) < E) r = Math.min(r, nx + nw - oW);
+              if (handle.includes("w") && Math.abs(nx + nw - ox) < E) l = Math.max(l, nx + oW);
+              if (handle.includes("s") && Math.abs(ny - (oy + oh)) < E) b = Math.min(b, ny + nh - oH);
+              if (handle.includes("n") && Math.abs(ny + nh - oy) < E) t = Math.max(t, ny + oH);
             }
             [x, y, ww, hh] = [l, t, r - l, b - t];
             for (const { o, s: [nx, ny, nw, nh] } of linked) {
@@ -291,6 +343,64 @@ export function layoutEditor(ctx: ModuleContext, steps: MoodStep[], monitors: Mo
       };
     });
   };
+
+  /**
+   * Adapte un modèle aux tailles minimales : dans une rangée de colonnes (ou
+   * une pile de lignes), la fenêtre trop étroite prend la place qu'il lui faut
+   * et les autres se partagent le reste (sans passer sous leur propre minimum).
+   */
+  function adapt(list: Win[]) {
+    const m = mon();
+    for (const axis of [0, 1] as const) {
+      const pos = axis; // 0 = x, 1 = y
+      const size = axis + 2; // 2 = largeur, 3 = hauteur
+      // Groupes de fenêtres alignées sur l'autre axe (même bande).
+      const groups = new Map<string, Win[]>();
+      for (const w of list) {
+        const k = `${w.rect![1 - pos].toFixed(3)}|${w.rect![5 - size].toFixed(3)}`;
+        groups.set(k, [...(groups.get(k) ?? []), w]);
+      }
+      for (const g of groups.values()) {
+        if (g.length < 2) continue;
+        g.sort((a, b) => a.rect![pos] - b.rect![pos]);
+        const start = g[0].rect![pos];
+        const total = g.reduce((s, w) => s + w.rect![size], 0);
+        const mins = g.map((w) => Math.max(MIN, (axis ? minOf(w, m)?.h : minOf(w, m)?.w) ?? 0));
+        const need = mins.reduce((a, b) => a + b, 0);
+        // Impossible de tout faire tenir (ex. Discord + Spotify sur un écran 1920) :
+        // chacune reçoit une part proportionnelle à son minimum, elles se chevauchent un peu.
+        const sizes = need > total + 0.001 ? mins.map((x) => (x / need) * total) : g.map((w, k) => Math.max(w.rect![size], mins[k]));
+        let extra = need > total + 0.001 ? 0 : sizes.reduce((a, b) => a + b, 0) - total;
+        for (let k = 0; k < g.length && extra > 0.0001; k++) {
+          const can = sizes[k] - mins[k];
+          const take = Math.min(can, extra);
+          if (g[k].rect![size] >= mins[k]) ((sizes[k] -= take), (extra -= take));
+        }
+        let at = start;
+        g.forEach((w, k) => {
+          const r = [...w.rect!] as Rect;
+          r[pos] = at;
+          r[size] = sizes[k];
+          w.rect = r;
+          at += sizes[k];
+        });
+      }
+    }
+  }
+
+  /** Mesure la vraie taille minimale des apps ouvertes du setup. */
+  async function measure() {
+    const procs = [...new Set(wins.map((w) => steps[w.i].process ?? "").filter(Boolean))];
+    if (!procs.length) return ctx.toast("Choisis d'abord le processus de chaque app dans ses étapes.", true);
+    const res = await ctx.invoke<{ process: string; width: number; height: number; scale: number }[]>("mood_min_sizes", { processes: procs }).catch(() => []);
+    if (!res.length) return ctx.toast("Ouvre d'abord les apps du setup (Spotify, Discord…), puis mesure.", true);
+    const all = learned();
+    for (const r of res) all[r.process.toLowerCase()] = { width: r.width, height: r.height, scale: r.scale };
+    ctx.storage.set("minSizes", all);
+    ctx.toast(res.map((r) => `${r.process.replace(/\.exe$/i, "")} : ${Math.round(r.width / r.scale)} × ${Math.round(r.height / r.scale)} mini`).join(" · "));
+    adapt(wins.filter((w) => w.rect && w.monitor === cur));
+    draw();
+  }
 
   /** Range comme sur le PC en ce moment (fenêtres des apps du setup). */
   async function capture() {

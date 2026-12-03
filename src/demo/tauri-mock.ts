@@ -384,9 +384,10 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   hotkey_get_all: () => ({ screenshot: "PrintScreen", clip: "Alt+F10", record: "Alt+F9" }),
   ytdlp_info: () => ({ title: "Vidéo d'exemple (démo)", uploader: "Chaîne démo", duration: 754, thumbnail: "", site: "Youtube", heights: [2160, 1080, 720, 480] }),
   mood_monitors: () => [
-    { index: 0, name: "Écran principal", x: 0, y: 0, width: 2560, height: 1440, primary: true },
-    { index: 1, name: "Écran 2", x: 2560, y: 180, width: 1920, height: 1080, primary: false },
+    { index: 0, name: "Écran principal", x: 0, y: 0, width: 2560, height: 1440, primary: true, scale: 1.25, work_width: 2560, work_height: 1392 },
+    { index: 1, name: "Écran 2", x: 2560, y: 180, width: 1920, height: 1080, primary: false, scale: 1, work_width: 1920, work_height: 1032 },
   ],
+  mood_min_sizes: (a) => ((a.processes as string[]) ?? []).filter((p) => /discord|spotify/i.test(p)).map((p) => (/discord/i.test(p) ? { process: "Discord.exe", width: 940, height: 500, scale: 1 } : { process: "Spotify.exe", width: 1000, height: 750, scale: 1 })),
   mood_window_rects: () => [{ process: "Discord.exe", title: "Discord", monitor: 1, x: 0, y: 0, w: 0.585, h: 1, maximized: false }, { process: "Spotify.exe", title: "Spotify Premium", monitor: 1, x: 0.585, y: 0, w: 0.415, h: 1, maximized: false }],
   mood_windows: () => [{ process: "Discord.exe", title: "Discord" }, { process: "Spotify.exe", title: "Spotify Premium" }, { process: "msedge.exe", title: "Tracker" }],
   power_plans: () => [{ guid: "381b4222-f694-41f0-9685-ff5bb260df2e", name: "Utilisation normale", active: true }, { guid: "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", name: "Performances élevées", active: false }, { guid: "a1841308-3541-4fab-bc81-f71556f20b4a", name: "Économie d'énergie", active: false }],

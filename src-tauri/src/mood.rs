@@ -22,6 +22,11 @@ pub struct MonitorInfo {
     width: u32,
     height: u32,
     primary: bool,
+    /// Mise à l'échelle de Windows (1 = 100 %, 1.25 = 125 %…).
+    scale: f64,
+    /// Surface utile (sans la barre des tâches), en pixels réels.
+    work_width: u32,
+    work_height: u32,
 }
 
 /// Écrans branchés, dans l'ordre du système (positions en pixels réels).
@@ -43,8 +48,71 @@ pub async fn mood_monitors(app: AppHandle) -> Vec<MonitorInfo> {
             width: m.size().width,
             height: m.size().height,
             primary: Some(*m.position()) == primary,
+            scale: m.scale_factor(),
+            work_width: m.work_area().size.width,
+            work_height: m.work_area().size.height,
         })
         .collect()
+}
+
+#[derive(Serialize)]
+pub struct MinSize {
+    process: String,
+    /// Taille minimale VISIBLE, en pixels réels, mesurée sur un écran à `scale`.
+    width: i32,
+    height: i32,
+    scale: f64,
+}
+
+/// Mesure la taille minimale réelle des apps ouvertes : chaque fenêtre est
+/// rétrécie un instant au plus petit possible (l'app impose sa limite), on
+/// note la taille obtenue, puis on la remet exactement comme avant.
+#[tauri::command]
+pub async fn mood_min_sizes(app: AppHandle, processes: Vec<String>) -> Vec<MinSize> {
+    #[cfg(windows)]
+    {
+        let mons: Vec<((i32, i32, i32, i32), f64)> = app
+            .available_monitors()
+            .unwrap_or_default()
+            .iter()
+            .map(|m| ((m.position().x, m.position().y, m.size().width as i32, m.size().height as i32), m.scale_factor()))
+            .collect();
+        tauri::async_runtime::spawn_blocking(move || {
+            let wanted: Vec<String> = processes.iter().map(|p| p.to_lowercase()).filter(|p| !p.is_empty()).collect();
+            let mut out = Vec::new();
+            let all = win::windows();
+            for p in wanted {
+                let Some(w) = all
+                    .iter()
+                    .filter(|w| w.process.to_lowercase() == p && !win::is_ours(w.hwnd) && !win::is_minimized(w.hwnd))
+                    .max_by_key(|w| {
+                        let r = win::rect(w.hwnd);
+                        ((r.right - r.left) as i64) * ((r.bottom - r.top) as i64)
+                    })
+                else {
+                    continue;
+                };
+                let vis = win::visible_rect(w.hwnd);
+                let (cx, cy) = ((vis.left + vis.right) / 2, (vis.top + vis.bottom) / 2);
+                let scale = mons
+                    .iter()
+                    .find(|((x, y, ww, hh), _)| cx >= *x && cx < x + ww && cy >= *y && cy < y + hh)
+                    .map(|(_, s)| *s)
+                    .unwrap_or(1.0);
+                if let Some((mw, mh)) = win::min_size(w.hwnd) {
+                    out.push(MinSize { process: w.process.clone(), width: mw, height: mh, scale });
+                }
+            }
+            out
+        })
+        .await
+        .unwrap_or_default()
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app, processes);
+        Vec::new()
+    }
 }
 
 #[derive(Deserialize, Clone)]
@@ -280,22 +348,107 @@ mod win {
             .collect()
     }
 
-    pub fn place(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, maximize: bool) {
+    /// Taille minimale visible imposée par l'app : on rétrécit la fenêtre au
+    /// minimum (sans la déplacer ni l'activer), on lit le résultat, et on la
+    /// remet comme elle était (agrandie comprise).
+    pub fn min_size(hwnd: HWND) -> Option<(i32, i32)> {
         unsafe {
-            ShowWindow(hwnd, SW_RESTORE);
+            let was_max = IsZoomed(hwnd) != 0;
+            let mut wp: WINDOWPLACEMENT = std::mem::zeroed();
+            wp.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+            if GetWindowPlacement(hwnd, &mut wp) == 0 {
+                return None;
+            }
+            if was_max {
+                ShowWindow(hwnd, SW_RESTORE);
+            }
+            let before = rect(hwnd);
+            let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE;
+            SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, 1, 1, flags);
+            let vis = visible_rect(hwnd);
+            let size = (vis.right - vis.left, vis.bottom - vis.top);
             SetWindowPos(
                 hwnd,
                 std::ptr::null_mut(),
-                x,
-                y,
-                w,
-                h,
-                SWP_NOZORDER | SWP_SHOWWINDOW,
+                before.left,
+                before.top,
+                before.right - before.left,
+                before.bottom - before.top,
+                SWP_NOZORDER | SWP_NOACTIVATE,
             );
+            SetWindowPlacement(hwnd, &wp);
+            (size.0 > 0 && size.1 > 0).then_some(size)
+        }
+    }
+
+    /// Rectangle VISIBLE de la fenêtre (sans les bordures invisibles de
+    /// redimensionnement de Windows 10/11, ~7 px à gauche, à droite et en bas).
+    pub fn visible_rect(hwnd: HWND) -> RECT {
+        let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        let ok = unsafe {
+            windows_sys::Win32::Graphics::Dwm::DwmGetWindowAttribute(
+                hwnd,
+                windows_sys::Win32::Graphics::Dwm::DWMWA_EXTENDED_FRAME_BOUNDS as u32,
+                &mut r as *mut RECT as *mut core::ffi::c_void,
+                std::mem::size_of::<RECT>() as u32,
+            )
+        };
+        if ok != 0 || r.right <= r.left {
+            return rect(hwnd);
+        }
+        r
+    }
+
+    /// Place la fenêtre pour que sa partie VISIBLE occupe exactement la zone
+    /// (x, y, w, h), sans déborder de `area` (surface utile de l'écran).
+    /// - Passer d'un écran à un autre avec une mise à l'échelle différente
+    ///   (100 % / 125 % / 150 %) fait redimensionner la fenêtre par l'app :
+    ///   on la pose d'abord sur le bon écran, puis on corrige la taille.
+    /// - Si l'app refuse d'être aussi petite (taille minimale, ex. Spotify),
+    ///   on la décale pour qu'elle reste entièrement sur son écran.
+    /// Renvoie le rectangle visible obtenu.
+    pub fn place(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, maximize: bool, area: (i32, i32, i32, i32)) -> RECT {
+        unsafe {
+            if IsZoomed(hwnd) != 0 || IsIconic(hwnd) != 0 {
+                ShowWindow(hwnd, SW_RESTORE);
+            }
+            let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+            // 1) Sur le bon écran (déclenche le changement de DPI s'il y en a un).
+            SetWindowPos(hwnd, std::ptr::null_mut(), x, y, w, h, flags);
+            // 2) Taille exacte en tenant compte des bordures invisibles (deux
+            //    passes : la première peut encore changer d'échelle).
+            for _ in 0..2 {
+                let outer = rect(hwnd);
+                let vis = visible_rect(hwnd);
+                let (ml, mt) = (vis.left - outer.left, vis.top - outer.top);
+                let (mr, mb) = (outer.right - vis.right, outer.bottom - vis.bottom);
+                SetWindowPos(hwnd, std::ptr::null_mut(), x - ml, y - mt, w + ml + mr, h + mt + mb, flags);
+            }
+            // 3) Taille minimale de l'app plus grande que la zone : on la garde sur l'écran.
+            let (ax, ay, aw, ah) = area;
+            let vis = visible_rect(hwnd);
+            let (mut dx, mut dy) = (0, 0);
+            if vis.right > ax + aw {
+                dx = ax + aw - vis.right;
+            }
+            if vis.left + dx < ax {
+                dx = ax - vis.left;
+            }
+            if vis.bottom > ay + ah {
+                dy = ay + ah - vis.bottom;
+            }
+            if vis.top + dy < ay {
+                dy = ay - vis.top;
+            }
+            if dx != 0 || dy != 0 {
+                let outer = rect(hwnd);
+                SetWindowPos(hwnd, std::ptr::null_mut(), outer.left + dx, outer.top + dy, 0, 0, flags | SWP_NOSIZE);
+            }
             if maximize {
                 ShowWindow(hwnd, SW_MAXIMIZE);
             }
             SetForegroundWindow(hwnd);
+            visible_rect(hwnd)
         }
     }
 
@@ -446,7 +599,7 @@ fn place_process(
                 // Laisse à l'app le temps de finir d'afficher sa fenêtre.
                 std::thread::sleep(Duration::from_millis(900));
                 let (hwnd, all) = best(&target).unwrap_or((hwnd, all));
-                win::place(hwnd as _, x, y, ww, hh, max);
+                let mut got = win::place(hwnd as _, x, y, ww, hh, max, area);
                 keep.extend(all);
                 // Certaines apps (Discord, navigateurs…) se ré-agrandissent ou
                 // ouvrent leur vraie fenêtre juste après : on surveille 15 s en
@@ -459,11 +612,12 @@ fn place_process(
                     while Instant::now() < until && stable < 6 {
                         std::thread::sleep(Duration::from_millis(600));
                         let Some((cur, _)) = best(&target2) else { continue };
-                        let r = win::rect(cur as _);
-                        let off = (r.left - x).abs() > 40 || (r.top - y).abs() > 40 || ((r.right - r.left) - ww).abs() > 60 || ((r.bottom - r.top) - hh).abs() > 60;
+                        // Comparé à ce qu'on a obtenu (l'app peut imposer une taille minimale).
+                        let r = win::visible_rect(cur as _);
+                        let off = (r.left - got.left).abs() > 24 || (r.top - got.top).abs() > 24 || (r.right - got.right).abs() > 24 || (r.bottom - got.bottom).abs() > 24;
                         let wrong = if max { !win::is_maximized(cur as _) } else { win::is_maximized(cur as _) || off };
                         if cur != last || wrong || !win::alive(last as _) {
-                            win::place(cur as _, x, y, ww, hh, max);
+                            got = win::place(cur as _, x, y, ww, hh, max, area);
                             last = cur;
                             stable = 0;
                         } else {
@@ -523,7 +677,7 @@ pub async fn mood_window_rects(app: AppHandle) -> Vec<WindowRect> {
                 .into_iter()
                 .filter(|w| !w.process.is_empty() && !win::is_ours(w.hwnd) && !win::is_minimized(w.hwnd))
                 .filter_map(|w| {
-                    let r = win::rect(w.hwnd);
+                    let r = win::visible_rect(w.hwnd);
                     let (cx, cy) = ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
                     let (i, a) = areas
                         .iter()

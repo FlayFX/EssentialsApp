@@ -217,6 +217,7 @@ pub fn run() {
             mood::mood_monitors,
             mood::mood_windows,
             mood::mood_window_rects,
+            mood::mood_min_sizes,
             mood::mood_run,
             media::tools_status,
             media::tool_install,

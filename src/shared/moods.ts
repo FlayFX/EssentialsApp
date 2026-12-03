@@ -44,7 +44,7 @@ export interface Mood {
   image?: string;
 }
 
-export interface Monitor { index: number; name: string; x: number; y: number; width: number; height: number; primary: boolean }
+export interface Monitor { index: number; name: string; x: number; y: number; width: number; height: number; primary: boolean; scale?: number; work_width?: number; work_height?: number }
 
 export const PLACEMENTS: [string, string][] = [
   ["maximize", "Plein écran (agrandie)"], ["left", "Moitié gauche"], ["right", "Moitié droite"],
