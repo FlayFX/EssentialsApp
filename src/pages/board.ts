@@ -17,7 +17,56 @@ import { load, save } from "../core/storage";
 import type { Cleanup, EssentialsModule, WidgetSize } from "../core/types";
 import { esc, modal, toast } from "../core/ui";
 
-export interface WidgetItem { id: string; module: string; x: number; y: number; w: number; h: number }
+export interface WidgetItem { id: string; module: string; x: number; y: number; w: number; h: number; /** Couleur choisie pour ce module (#rrggbb). */ color?: string }
+
+const WIDGET_SWATCHES: [string, string][] = [
+  ["#e11d48", "Framboise"], ["#f97316", "Orange"], ["#facc15", "Jaune pense-bête"], ["#22c55e", "Vert"], ["#1db954", "Vert Spotify"],
+  ["#06b6d4", "Lagon"], ["#3b82f6", "Bleu"], ["#7c3aed", "Violet"], ["#ec4899", "Rose"], ["#78716c", "Pierre"], ["#18181b", "Noir"], ["#fafaf9", "Blanc"],
+];
+const lumOf = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** Colore un module : fond, texte lisible, puces et lecteur suivent. */
+function tint(el: HTMLElement, hex: string | undefined) {
+  const props = ["--w-bg", "--w-text", "--w-muted", "--w-chip"];
+  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) {
+    props.forEach((p) => el.style.removeProperty(p));
+    el.classList.remove("w-tinted");
+    delete el.dataset.color;
+    return;
+  }
+  const light = lumOf(hex) > 0.45;
+  el.dataset.color = hex;
+  el.classList.add("w-tinted");
+  el.style.setProperty("--w-bg", hex);
+  el.style.setProperty("--w-text", light ? "#161616" : "#ffffff");
+  el.style.setProperty("--w-muted", light ? "rgba(22,22,22,.62)" : "rgba(255,255,255,.74)");
+  el.style.setProperty("--w-chip", light ? "rgba(0,0,0,.08)" : "rgba(255,255,255,.16)");
+}
+
+function colorPop(anchor: HTMLElement, current: string | undefined, pick: (c: string | undefined) => void) {
+  document.querySelector(".w-colors")?.remove();
+  const pop = document.createElement("div");
+  pop.className = "w-colors";
+  pop.setAttribute("role", "dialog");
+  pop.setAttribute("aria-label", "Couleur du module");
+  pop.innerHTML = `<b>Couleur du module</b>
+    <button class="w-colors-reset ${current ? "" : "on"}" data-c="">Couleur du thème</button>
+    <div class="w-colors-grid">${WIDGET_SWATCHES.map(([c, n]) => `<button data-c="${c}" class="${current === c ? "on" : ""}" style="--sw:${c}" title="${n}" aria-label="${n}"></button>`).join("")}
+      <label class="w-colors-custom" title="Couleur libre"><input type="color" value="${current ?? "#7c3aed"}" aria-label="Couleur libre" />+</label></div>`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = `${Math.max(8, Math.min(window.innerWidth - 248, r.right - 240))}px`;
+  pop.style.top = `${r.bottom + 8 + pop.offsetHeight > window.innerHeight ? Math.max(8, r.top - 8 - pop.offsetHeight) : r.bottom + 8}px`;
+  const close = () => (pop.remove(), document.removeEventListener("pointerdown", outside, true), document.removeEventListener("keydown", key));
+  const outside = (e: Event) => !pop.contains(e.target as Node) && !anchor.contains(e.target as Node) && close();
+  const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+  setTimeout(() => document.addEventListener("pointerdown", outside, true));
+  document.addEventListener("keydown", key);
+  pop.querySelectorAll<HTMLElement>("[data-c]").forEach((b) => (b.onclick = () => (pick(b.dataset.c || undefined), close())));
+  pop.querySelector<HTMLInputElement>("input")!.oninput = (e) => pick((e.target as HTMLInputElement).value);
+}
 interface LayoutSlot { name: string; savedAt: number; items: WidgetItem[] }
 
 export interface BoardOptions {
@@ -84,7 +133,10 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
         <button class="btn secondary" data-b="align" aria-haspopup="menu" title="Aligner les modules">⇔ Aligner ▾</button>
         <button class="btn secondary" data-b="slots">Dispositions</button>
         <button class="btn" data-b="edit">Personnaliser</button>
-        ${opts.minimal ? `<button class="board-corner" data-b="customize" title="Personnaliser la page d'accueil">${icon("settings", 13)}Personnaliser</button>` : ""}
+        ${opts.minimal ? `<div class="board-corners">
+          <button class="board-corner" data-b="slots-corner" title="Changer de disposition (enregistrées ou toutes prêtes)">${icon("grid", 13)}Dispositions</button>
+          <button class="board-corner" data-b="customize" title="Personnaliser la page d'accueil">${icon("settings", 13)}Personnaliser</button>
+        </div>` : ""}
       </div>
     </div>
     <div class="grid-stack"></div>
@@ -114,7 +166,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
   function persist() {
     const items: WidgetItem[] = grid.getGridItems().map((el) => {
       const n = el.gridstackNode!;
-      return { id: String(n.id), module: el.dataset.module!, x: n.x!, y: n.y!, w: n.w!, h: n.h! };
+      return { id: String(n.id), module: el.dataset.module!, x: n.x!, y: n.y!, w: n.w!, h: n.h!, ...(el.dataset.color ? { color: el.dataset.color } : {}) };
     });
     save(LAYOUT_KEY, items);
     updateEmpty();
@@ -136,6 +188,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
       <div class="widget widget-${variant}">
         <div class="widget-head">
           <span class="widget-title"><span class="widget-icon">${esc(m.icon)}</span>${esc(m.name)}</span>
+          ${m.id === "spotify-player" ? "" : `<button class="icon-btn widget-color" title="Couleur du module" aria-label="Changer la couleur de ce module"><span class="w-dot"></span></button>`}
           <button class="icon-btn widget-center" title="Centrer sur la largeur" aria-label="Centrer ce module">⇔</button>
           ${m.full ? `<button class="icon-btn widget-open" title="Ouvrir en grand">⤢</button>` : ""}
           <button class="icon-btn widget-remove" title="Retirer">×</button>
@@ -144,6 +197,8 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
       </div>`;
     const ctx = createContext(m, variant, opts.appId, id);
     content.querySelector<HTMLElement>(".widget-open")?.addEventListener("click", () => ctx.openModule(m.id));
+    content.querySelector<HTMLElement>(".widget-color")?.addEventListener("click", (e) =>
+      colorPop(e.currentTarget as HTMLElement, el.dataset.color, (c) => (tint(el, c), persist())));
     content.querySelector<HTMLElement>(".widget-center")!.onclick = () => {
       const node = el.gridstackNode!;
       grid.update(el, { x: Math.max(0, Math.round((grid.getColumn() - node.w!) / 2)) });
@@ -175,6 +230,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
     });
     if (!el) return;
     el.dataset.module = item.module;
+    tint(el, item.color);
     renderWidget(el, true);
   }
 
@@ -403,6 +459,7 @@ export function renderBoard(host: HTMLElement, opts: BoardOptions): Cleanup {
   };
 
   $("slots").onclick = () => openSlots();
+  host.querySelector<HTMLElement>('[data-b="slots-corner"]')?.addEventListener("click", () => openSlots());
 
   function openSlots() {
     const slots = load<(LayoutSlot | null)[]>(SLOTS_KEY, opts.id === "home" ? load("home.slots", []) : []);
