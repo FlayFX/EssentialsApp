@@ -1,6 +1,6 @@
 /**
- * Visionnage : plateformes de streaming, raccourcis YouTube et sites ajoutés
- * par l'utilisateur. Tout s'ouvre dans l'app (connexion gardée).
+ * Visionnage : plateformes de streaming et sites ajoutés par l'utilisateur.
+ * Tout s'ouvre dans l'app (connexion gardée). YouTube a sa propre app.
  */
 
 import { esc } from "../../core/ui";
@@ -56,19 +56,6 @@ export const PLATFORMS: Platform[] = [
   },
 ];
 
-export interface YtShortcut { id: string; title: string; sub: string; url: string; icon: string }
-
-const p = (d: string) => `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-
-export const YT_SHORTCUTS: YtShortcut[] = [
-  { id: "home", title: "Tes recommandations", sub: "L'accueil YouTube, rien que pour toi", url: "https://www.youtube.com/", icon: p("M3 11l9-8 9 8M5 10v10h14V10") },
-  { id: "history", title: "Reprendre", sub: "Ton historique de visionnage", url: "https://www.youtube.com/feed/history", icon: p("M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4") },
-  { id: "subs", title: "Abonnements", sub: "Les nouvelles vidéos de tes chaînes", url: "https://www.youtube.com/feed/subscriptions", icon: p("M4 5h16v11H4zM8 20h8M10 8.5l4.5 2.5-4.5 2.5z") },
-  { id: "later", title: "À regarder plus tard", sub: "Ta liste perso", url: "https://www.youtube.com/playlist?list=WL", icon: p("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5h4") },
-  { id: "shorts", title: "Shorts", sub: "Vidéos courtes", url: "https://www.youtube.com/shorts", icon: p("M14 3L7 8c-2 1.4-1.6 4.4.6 5.3L9 14l-1 1.5c-1.5 2.3 1 5 3.4 3.6L17 15c2-1.4 1.6-4.4-.6-5.3L15 9l1-1.5C17.5 5.2 15.5 2 14 3zM10.5 10v4.5L14 12.2z") },
-  { id: "music", title: "Musique", sub: "Clips et lives", url: "https://www.youtube.com/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ", icon: p("M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0") },
-];
-
 export interface Site { id: string; name: string; url: string }
 
 export const SITE_SUGGESTIONS: { name: string; url: string }[] = [
@@ -113,11 +100,13 @@ export function platformTile(pl: Platform): string {
   </button>`;
 }
 
-export function ytTile(s: YtShortcut): string {
-  return `<button class="vn-yt" data-yt="${s.id}" data-q="${esc(norm(`youtube ${s.title} ${s.sub}`))}">
-    <span class="vn-yt-logo">${I.youtube(22)}</span>
-    <span class="vn-yt-icon">${s.icon}</span>
-    <span class="vn-yt-text"><strong>${esc(s.title)}</strong><small>${esc(s.sub)}</small></span>
+/** Tuile « YouTube » parmi les plateformes : ouvre l'app YouTube. */
+export function youtubeTile(): string {
+  return `<button class="vn-brand br-youtube" data-ytapp data-q="${esc(norm("youtube videos chaines abonnements tendances"))}" aria-label="Ouvrir l'app YouTube">
+    <span class="vn-brand-glow"></span>
+    <span class="vn-brand-mark"><span class="mk-youtube">${I.youtube(34)}YouTube</span></span>
+    <span class="vn-brand-tag">Ouvrir l'app YouTube</span>
+    <span class="vn-brand-arrow" aria-hidden="true">${I.right(16)}</span>
   </button>`;
 }
 

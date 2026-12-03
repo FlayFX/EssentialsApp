@@ -34,6 +34,8 @@ const PATHS: Record<string, string> = {
   downloader: "M12 4v11M7 10l5 5 5-5M5 20h14",
   recorder: "M3 6h13v12H3zM16 10l5-3v10l-5-3",
   visionnage: "M3 5h18v12H3zM8 21h8M10 8.5l5 3-5 3z",
+  youtube: "M6.5 5h11A3.5 3.5 0 0 1 21 8.5v7a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 15.5v-7A3.5 3.5 0 0 1 6.5 5zM10 9l5 3-5 3z",
+  pip: "M3 5h18v14H3zM12 12h7v5h-7z",
   "mood-auto": "M13 2L4 14h7l-1 8 9-12h-7z",
   jeux: "M7 7h10a5 5 0 0 1 4.9 6l-.8 3.6a2.5 2.5 0 0 1-4.3 1.1L14.5 15h-5l-2.3 2.7a2.5 2.5 0 0 1-4.3-1.1L2.1 13A5 5 0 0 1 7 7zM8 10v4M6 12h4M15.5 11.5h.01M18 13.5h.01",
   bolt: "M13 2L4 14h7l-1 8 9-12h-7z",

@@ -14,7 +14,7 @@
   /* Une couleur par app et par widget. */
   --c-music: #E0234F; --c-mixer: #FF8A00; --c-clock: #2B2A6B; --c-output: #0B7A70; --c-notes: #FFD84D;
   --c-files: #2557C7; --c-system: #34A853; --c-claude: #D97757; --c-setups: #5B5BF6; --c-games: #7B3FF2; --c-draw: #F2542D; --c-social: #E5397A;
-  --c-vision: #E53935; --c-agenda: #0EA5E9; --c-captures: #8B5CF6; --c-spotify: #1DB954; --c-misc: #64748B;
+  --c-vision: #E53935; --c-youtube: #E0002B; --c-agenda: #0EA5E9; --c-captures: #8B5CF6; --c-spotify: #1DB954; --c-misc: #64748B;
 }
 :root[data-mode="dark"] {
   --brand-violet: #7C7CFF;
@@ -23,6 +23,7 @@
   --c-clock: #3B3A8F;
   --c-games: #8A55FF;
   --c-draw: #FF6B45;
+  --c-youtube: #E3122F;
 }
 
 body { font-family: var(--font); -webkit-font-smoothing: antialiased; letter-spacing: -0.005em; }
@@ -76,6 +77,7 @@ body.nav-float .brand-dot .brand-logo { width: 22px; height: 22px; }
 .sidebar [data-route="app:dessin"] { --app-c: var(--c-draw); }
 .sidebar [data-route="app:social"] { --app-c: var(--c-social); }
 .sidebar [data-route="app:visionnage"] { --app-c: var(--c-vision); }
+.sidebar [data-route="app:youtube"] { --app-c: var(--c-youtube); }
 .sidebar [data-route="app:fichiers"] { --app-c: var(--c-files); }
 .sidebar [data-route="app:spotify"] { --app-c: var(--c-spotify); }
 .sidebar [data-route="app:organisation"] { --app-c: var(--c-agenda); }
@@ -119,6 +121,7 @@ h2 { font-weight: 800; letter-spacing: -0.02em; }
 [data-module="sketch"] { --mod-c: var(--c-draw); }
 [data-module="social-hub"] { --mod-c: var(--c-social); }
 [data-module="visionnage"] { --mod-c: var(--c-vision); }
+[data-module="youtube"] { --mod-c: var(--c-youtube); }
 [data-module="tasks"], [data-module="calendar"] { --mod-c: var(--c-agenda); }
 
 /* Tuiles pleines de couleur : musique (rouge), heure (indigo), pense-bête (jaune). */
@@ -209,7 +212,8 @@ input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px;
 .app-badge svg { width: 16px; height: 16px; }
 .app-badge .emoji { font-size: 15px; }
 :root { --c-app-claude: var(--c-claude); --c-app-systeme: var(--c-system); --c-app-jeux: var(--c-games); --c-app-dessin: var(--c-draw); --c-app-social: var(--c-social);
-  --c-app-visionnage: var(--c-vision); --c-app-fichiers: var(--c-files); --c-app-spotify: var(--c-spotify); --c-app-organisation: var(--c-agenda); --c-app-captures: var(--c-captures); }
+  --c-app-visionnage: var(--c-vision); --c-app-fichiers: var(--c-files); --c-app-spotify: var(--c-spotify); --c-app-organisation: var(--c-agenda); --c-app-captures: var(--c-captures);
+  --c-app-youtube: var(--c-youtube); }
 
 /* Personnaliser : galerie des thèmes. */
 .th-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }

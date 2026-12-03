@@ -4,7 +4,7 @@
  */
 
 import { esc } from "../../core/ui";
-import { isNew, isUpcoming, norm, type Title, type Video, fmtViews, ago } from "./data";
+import { isNew, isUpcoming, norm, type Title } from "./data";
 
 // ---------- Icônes ----------
 
@@ -55,21 +55,6 @@ export function top10Card(t: Title, rank: number): string {
   return `<div class="vn-top" data-q="${q(t.title, t.genre, t.director)}">
     <span class="vn-num ${rank === 10 ? "ten" : ""}" aria-hidden="true">${rank}</span>
     ${titleCard(t)}
-  </div>`;
-}
-
-export function videoCard(v: Video): string {
-  return `<div class="vn-vid" data-q="${q(v.title, v.channel)}">
-    <button class="vn-card vn-land vn-video" data-v="${esc(v.id)}" aria-label="${esc(v.title)}">
-      ${img(v.thumb, v.title)}
-      <span class="vn-fallback"><span>${esc(v.title)}</span></span>
-      ${v.duration ? `<span class="vn-dur">${esc(v.duration)}</span>` : ""}
-      <span class="vn-vid-play">${I.play(22)}</span>
-    </button>
-    <div class="vn-vid-meta">
-      <div class="vn-vid-title" title="${esc(v.title)}">${esc(v.title)}</div>
-      <div class="vn-vid-sub">${esc(v.channel)}${v.views !== undefined ? ` · ${fmtViews(v.views)}` : ""}${v.published ? ` · ${ago(v.published)}` : ""}</div>
-    </div>
   </div>`;
 }
 
