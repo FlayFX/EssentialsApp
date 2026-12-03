@@ -51,6 +51,12 @@ export function demoLibrary(): DemoFile[] {
   // Musique (+ bruitages qui doivent être masqués).
   SONGS.forEach(([title, artist], i) => add(`${HOME}\\Music\\${artist}\\${String(i + 1).padStart(2, "0")} ${title}.mp3`, 4_200_000 + i * 310_000, t - i * 6 * DAY - 5000));
   add(`${HOME}\\Music\\sfx\\click.wav`, 24_000, t - 2 * DAY, true);
+  // Enregistrements datés (DAW), sons de jeux et bruitages courts : masqués par « Nettoyer la liste ».
+  ["21-45-46", "21-44-04", "21-31-10"].forEach((h, i) => add(`${HOME}\\Music\\Projets\\Paragraphe_map1_2026-07-20 ${h}_TRACKING.wav`, 9_800_000, t - 4 * DAY - i * 900));
+  add(`${HOME}\\Music\\Projets\\Untitled Bounce 3.wav`, 31_000_000, t - 9 * DAY);
+  add(`${HOME}\\Documents\\Enregistrements\\Nouvel enregistrement 12.m4a`, 1_400_000, t - DAY);
+  ["impact_metal_03.wav", "ui_hover.wav", "footstep_grass_02.wav"].forEach((n, i) => add(`D:\\Jeux\\Steam\\steamapps\\common\\Hades\\Content\\Audio\\${n}`, 900_000 + i * 50_000, t - 30 * DAY));
+  add(`${HOME}\\Music\\Samples\\kick 808.wav`, 260_000, t - 12 * DAY);
   add(`${HOME}\\Downloads\\notification.mp3`, 48_000, t - 3 * 3600, true);
   // Documents, archives et fichiers techniques.
   [["Documents\\Devis client.pdf", 0.4], ["Documents\\Budget 2026.xlsx", 2], ["Documents\\Notes réunion.docx", 26], ["Downloads\\facture_ecran.pdf", 50], ["Documents\\CV 2026.pdf", 75], ["Desktop\\Présentation projet.pptx", 4]].forEach(([p, h]) =>
@@ -76,7 +82,8 @@ export function demoMeta(a: Record<string, unknown>) {
   return (a.paths as string[]).map((p) => {
     const i = SONGS.findIndex(([title]) => p.includes(title));
     if (i >= 0) return { path: p, title: SONGS[i][0], artist: SONGS[i][1], album: SONGS[i][2], duration: SONGS[i][3] };
-    return { path: p, title: null, artist: null, album: null, duration: /\.(mp4|mov)$/i.test(p) ? 45 + (p.length * 37) % 900 : null };
+    const dur = /\.(mp4|mov)$/i.test(p) ? 45 + (p.length * 37) % 900 : /kick|ui_|footstep|impact/i.test(p) ? 1.4 : /\.(wav|m4a)$/i.test(p) ? 95 + (p.length * 13) % 200 : null;
+    return { path: p, title: null, artist: null, album: null, duration: dur };
   });
 }
 

@@ -19,3 +19,24 @@
   .mu-album, .mu-date, .mu-head span:nth-child(4), .mu-head span:nth-child(6) { display: none; }
 }
 .mu-playall { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Nettoyer la liste : enregistrements, prises, sons de jeux, durée mini. */
+.mu-clean { background: var(--surface); border-radius: 24px; padding: 12px 14px; margin-bottom: 12px; box-shadow: var(--tile-shadow, none); }
+.mu-clean-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mu-clean-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; margin-right: 4px; }
+.mu-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 10px; border-radius: 999px; border: 0; background: var(--chip); color: var(--text); font: 700 13px var(--font); cursor: pointer; }
+.mu-chip .mu-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text) 35%, transparent); flex: none; }
+.mu-chip.on { background: var(--text); color: var(--surface); }
+.mu-chip.on .mu-dot { border-color: var(--surface); background: radial-gradient(circle, var(--surface) 0 3px, transparent 4px); }
+.mu-chip.ghost { padding: 0 14px; }
+.mu-min { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+.mu-min select { padding: 6px 12px; }
+.mu-clean-more { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.mu-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.mu-tag { display: inline-flex; align-items: center; gap: 6px; max-width: 320px; height: 30px; padding: 0 4px 0 10px; border-radius: 999px; background: var(--chip); font-size: 13px; font-weight: 600; }
+.mu-tag button { width: 22px; height: 22px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; }
+.mu-tag button:hover { background: var(--surface); color: var(--text); }
+.mu-word { display: flex; gap: 8px; max-width: 560px; }
+.mu-word input { flex: 1; }
+.mu-hidden { margin: 8px 0 0; font-size: 13px; }
+.linklike { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }
