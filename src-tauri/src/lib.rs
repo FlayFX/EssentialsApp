@@ -216,6 +216,7 @@ pub fn run() {
             hotkeys::hotkey_clear,
             mood::mood_monitors,
             mood::mood_windows,
+            mood::mood_window_rects,
             mood::mood_run,
             media::tools_status,
             media::tool_install,

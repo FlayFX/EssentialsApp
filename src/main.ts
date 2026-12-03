@@ -235,6 +235,12 @@ if (!load<boolean>("migrations.dessin", false)) {
   save("migrations.dessin", true);
 }
 
+if (!load<boolean>("migrations.perf", false)) {
+  if (isAppInstalled("systeme")) addModuleToApp("systeme", "perf");
+  else if (!isModuleInstalled("perf")) installModule("perf");
+  save("migrations.perf", true);
+}
+
 /** Bureau : page libre, vide tant que l'utilisateur ne l'a pas remplie. Plusieurs Bureaux possibles. */
 function renderDesk(el: HTMLElement, deskId = lastDesk()): Cleanup {
   const desk = getDesks().find((d) => d.id === deskId) ?? getDesks()[0];

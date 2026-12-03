@@ -2,6 +2,18 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.14.2] - 2026-12-03
+
+### Ajouté
+- Setups : « Disposer les fenêtres visuellement ». Chaque écran est dessiné, chaque app est un rectangle à glisser et redimensionner (aimanté aux bords, au centre et aux autres fenêtres ; une bordure partagée déplace les deux fenêtres), avec des modèles (50/50, 60/40, 70/30, 3 colonnes, 1 grand + 2, 4 coins…), « Reprendre mes fenêtres actuelles » et « Essayer maintenant ».
+- Nouveau module Performances (Accueil et Maintenance PC) : état du PC (Fluide, Chargé, Saturé), processeur, mémoire, carte graphique et réseau en direct, et les programmes les plus gourmands.
+
+### Corrigé
+- Accueil : un module posé contre un autre s'y colle au lieu de le pousser vers le bas, et l'aimant du centre ne l'en éloigne plus.
+
+### Modifié
+- Module Playlists : plus de bouton « Ouvrir Spotify » ni de grande barre de recherche, juste tes playlists et une petite loupe.
+
 ## [0.14.1] - 2026-12-03
 
 ### Ajouté

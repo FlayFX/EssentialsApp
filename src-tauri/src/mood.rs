@@ -303,6 +303,10 @@ mod win {
         unsafe { IsZoomed(hwnd) != 0 }
     }
 
+    pub fn is_minimized(hwnd: HWND) -> bool {
+        unsafe { IsIconic(hwnd) != 0 }
+    }
+
     pub fn alive(hwnd: HWND) -> bool {
         unsafe { IsWindow(hwnd) != 0 && IsWindowVisible(hwnd) != 0 }
     }
@@ -345,6 +349,13 @@ mod win {
 /// Zone (x, y, largeur, hauteur) d'un placement dans la surface utile d'un écran.
 fn zone(area: (i32, i32, i32, i32), placement: &str) -> (i32, i32, i32, i32, bool) {
     let (x, y, w, h) = area;
+    // Disposition dessinée : « custom:x,y,l,h » en fractions de l'écran (0 à 1).
+    if let Some(r) = custom_rect(placement) {
+        let px = |f: f64, total: i32| (f * total as f64).round() as i32;
+        let (cx, cy) = (x + px(r.0, w), y + px(r.1, h));
+        let (cw, ch) = (px(r.2, w).max(120), px(r.3, h).max(80));
+        return (cx, cy, cw, ch, false);
+    }
     let (hw, hh) = (w / 2, h / 2);
     match placement {
         "left" => (x, y, hw, h, false),
@@ -358,6 +369,22 @@ fn zone(area: (i32, i32, i32, i32), placement: &str) -> (i32, i32, i32, i32, boo
         "center" => (x + w / 5, y + h / 7, w * 3 / 5, h * 5 / 7, false),
         _ => (x, y, w, h, true),
     }
+}
+
+/// Lit « custom:x,y,l,h » (fractions bornées entre 0 et 1).
+fn custom_rect(placement: &str) -> Option<(f64, f64, f64, f64)> {
+    let v: Vec<f64> = placement
+        .strip_prefix("custom:")?
+        .split(',')
+        .map(|p| p.trim().parse::<f64>().ok().filter(|f| f.is_finite()))
+        .collect::<Option<Vec<_>>>()?;
+    if v.len() != 4 {
+        return None;
+    }
+    let c = |f: f64| f.clamp(0.0, 1.0);
+    let (x, y) = (c(v[0]), c(v[1]));
+    let (w, h) = (c(v[2]).min(1.0 - x).max(0.02), c(v[3]).min(1.0 - y).max(0.02));
+    Some((x, y, w, h))
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -462,6 +489,76 @@ fn place_process(
 pub struct OpenWindow {
     process: String,
     title: String,
+}
+
+#[derive(Serialize)]
+pub struct WindowRect {
+    process: String,
+    title: String,
+    monitor: usize,
+    /// Position et taille en fractions de la surface utile de l'écran.
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    maximized: bool,
+}
+
+/// Où sont les fenêtres en ce moment (pour « Reprendre ma disposition actuelle »).
+#[tauri::command]
+pub async fn mood_window_rects(app: AppHandle) -> Vec<WindowRect> {
+    #[cfg(windows)]
+    {
+        let areas: Vec<(i32, i32, i32, i32)> = app
+            .available_monitors()
+            .unwrap_or_default()
+            .iter()
+            .map(|m| {
+                let a = m.work_area();
+                (a.position.x, a.position.y, a.size.width as i32, a.size.height as i32)
+            })
+            .collect();
+        tauri::async_runtime::spawn_blocking(move || {
+            win::windows()
+                .into_iter()
+                .filter(|w| !w.process.is_empty() && !win::is_ours(w.hwnd) && !win::is_minimized(w.hwnd))
+                .filter_map(|w| {
+                    let r = win::rect(w.hwnd);
+                    let (cx, cy) = ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+                    let (i, a) = areas
+                        .iter()
+                        .enumerate()
+                        .find(|(_, a)| cx >= a.0 && cx < a.0 + a.2 && cy >= a.1 && cy < a.1 + a.3)?;
+                    if a.2 <= 0 || a.3 <= 0 {
+                        return None;
+                    }
+                    let f = |v: i32, o: i32, t: i32| ((v - o) as f64 / t as f64).clamp(0.0, 1.0);
+                    let (x0, y0) = (f(r.left, a.0, a.2), f(r.top, a.1, a.3));
+                    let (x1, y1) = (f(r.right, a.0, a.2), f(r.bottom, a.1, a.3));
+                    if x1 - x0 < 0.03 || y1 - y0 < 0.03 {
+                        return None;
+                    }
+                    Some(WindowRect {
+                        process: w.process,
+                        title: w.title,
+                        monitor: i,
+                        x: x0,
+                        y: y0,
+                        w: x1 - x0,
+                        h: y1 - y0,
+                        maximized: win::is_maximized(w.hwnd),
+                    })
+                })
+                .collect()
+        })
+        .await
+        .unwrap_or_default()
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        Vec::new()
+    }
 }
 
 /// Fenêtres ouvertes : aide à trouver le nom de processus d'une app.
@@ -648,4 +745,20 @@ pub async fn mood_run(app: AppHandle, run: String, steps: Vec<Step>) -> Result<(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    #[test]
+    fn custom_zone() {
+        assert_eq!(custom_rect("custom:0,0,0.6,1"), Some((0.0, 0.0, 0.6, 1.0)));
+        assert_eq!(custom_rect("custom:a,0,1,1"), None);
+        assert_eq!(custom_rect("left"), None);
+        let (x, y, w, h, max) = zone((100, 0, 1000, 800), "custom:0.6,0,0.4,1");
+        assert_eq!((x, y, w, h, max), (700, 0, 400, 800, false));
+        // Débordement ramené dans l'écran.
+        assert_eq!(custom_rect("custom:0.8,0,0.5,1"), Some((0.8, 0.0, 0.19999999999999996, 1.0)));
+    }
 }

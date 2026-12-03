@@ -1001,11 +1001,16 @@ body.nav-float #page { flex: 1; min-height: 0; }
 
 /* Playlists Spotify (Accueil) */
 .spl { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
-.spl-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.spl-open { display: inline-flex; align-items: center; gap: 6px; }
-.spl-search { flex: 1 1 160px; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 12px; background: var(--chip); color: var(--muted); }
-.spl-search:focus-within { outline: 2px solid var(--accent); }
+.spl { position: relative; }
+/* Recherche discrète : une loupe en haut à droite, le champ s'ouvre au clic. */
+.spl-find { position: absolute; top: -2px; right: 0; z-index: 2; display: flex; align-items: center; height: 30px; border-radius: 999px; background: transparent; transition: background .2s; }
+.spl-find.open { background: var(--chip); }
+.spl-find-btn { width: 30px; height: 30px; border-radius: 50%; border: 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; opacity: .7; }
+.spl-find-btn:hover, .spl-find.open .spl-find-btn { opacity: 1; color: var(--text); }
+.spl-search { width: 0; overflow: hidden; transition: width .2s; display: flex; }
+.spl-find.open .spl-search { width: min(200px, 50vw); padding-left: 12px; }
 .spl-search input { all: unset; flex: 1; min-width: 0; color: var(--text); font: 500 13px var(--font); }
+.spl-body > .spl-title:first-child { margin-top: 6px; padding-right: 36px; }
 .spl-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .spl-title { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
 .spl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }

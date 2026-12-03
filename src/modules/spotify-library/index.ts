@@ -1,6 +1,6 @@
 import type { EssentialsModule, ModuleContext } from "../../core/types";
 import { esc, pageHeader } from "../../core/ui";
-import { api, isConnected, launchSpotify, onSpotifyChanged, playOn, renderConnect } from "../../shared/spotify";
+import { api, isConnected, onSpotifyChanged, playOn, renderConnect } from "../../shared/spotify";
 import { icon } from "../../core/icons";
 
 interface Image { url: string }
@@ -76,14 +76,22 @@ function homeWidget(el: HTMLElement, ctx: ModuleContext, big: boolean) {
   };
 
   el.innerHTML = `<div class="spl ${big ? "big" : ""}">
-    <div class="spl-bar">
-      <button class="btn small spl-open">${icon("spotify", 14)} Ouvrir Spotify</button>
-      <label class="spl-search"><span class="sr-only">Rechercher sur Spotify</span>${icon("search", 14)}<input type="search" placeholder="Rechercher une playlist, un titre…" /></label>
+    <div class="spl-find">
+      <label class="spl-search"><span class="sr-only">Rechercher sur Spotify</span><input type="search" placeholder="Playlist, titre…" tabindex="-1" /></label>
+      <button class="spl-find-btn" aria-label="Rechercher sur Spotify" title="Rechercher">${icon("search", 14)}</button>
     </div>
     <div class="spl-body"><p class="sub">Chargement…</p></div>
   </div>`;
-  el.querySelector<HTMLElement>(".spl-open")!.onclick = () => launchSpotify(ctx);
   const input = el.querySelector<HTMLInputElement>(".spl-search input")!;
+  const find = el.querySelector<HTMLElement>(".spl-find")!;
+  const openFind = (on: boolean) => {
+    find.classList.toggle("open", on);
+    input.tabIndex = on ? 0 : -1;
+    if (on) input.focus();
+  };
+  el.querySelector<HTMLElement>(".spl-find-btn")!.onclick = () => openFind(!find.classList.contains("open") || !!input.value);
+  input.onkeydown = (e) => e.key === "Escape" && ((input.value = ""), (results = null), (tracks = []), draw(), openFind(false));
+  input.onblur = () => !input.value && openFind(false);
   let timer = 0;
   input.oninput = () => {
     clearTimeout(timer);

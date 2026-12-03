@@ -9,7 +9,7 @@ const app: AppDefinition = {
   author: "EssentialsApp",
   category: "système",
   default: true,
-  modules: ["system", "taskmgr", "speedtest", "status", "cleaner", "drivers", "startup-power", "disk"],
+  modules: ["system", "perf", "taskmgr", "speedtest", "status", "cleaner", "drivers", "startup-power", "disk"],
   defaultTab: "system",
 };
 
