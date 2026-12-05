@@ -286,6 +286,8 @@ pub fn run() {
             tools::launch_path,
             tools::open_this_pc,
             tools::spotify_launch,
+            tools::spotify_players,
+            tools::spotify_player_set,
             fileops::dir_list,
             medialib::media_library,
             medialib::media_meta,

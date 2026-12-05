@@ -235,6 +235,9 @@ if (!load<boolean>("migrations.dessin", false)) {
   save("migrations.dessin", true);
 }
 
+// Lecteur Spotify choisi (Spotify ou Spotifast), transmis au cœur natif au démarrage.
+invoke("spotify_player_set", { player: load<string>("data.spotify.player", "auto") }).catch(() => {});
+
 if (!load<boolean>("migrations.perf", false)) {
   if (isAppInstalled("systeme")) addModuleToApp("systeme", "perf");
   else if (!isModuleInstalled("perf")) installModule("perf");

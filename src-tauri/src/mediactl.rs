@@ -54,7 +54,7 @@ mod imp {
             for i in 0..list.Size().unwrap_or(0) {
                 if let Ok(s) = list.GetAt(i) {
                     let id = s.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
-                    if id.to_lowercase().contains("spotify") {
+                    if crate::tools::is_spotify_app(&id) {
                         return Some(s);
                     }
                 }
@@ -69,7 +69,7 @@ mod imp {
 
     fn app_name(id: &str) -> String {
         let l = id.to_lowercase();
-        for (k, n) in [("spotify", "Spotify"), ("chrome", "Chrome"), ("msedge", "Edge"), ("firefox", "Firefox"), ("opera", "Opera"), ("brave", "Brave"), ("deezer", "Deezer"), ("vlc", "VLC"), ("zune", "Lecteur multimédia"), ("music", "Musique")] {
+        for (k, n) in [("spotifast", "Spotifast"), ("spotify", "Spotify"), ("chrome", "Chrome"), ("msedge", "Edge"), ("firefox", "Firefox"), ("opera", "Opera"), ("brave", "Brave"), ("deezer", "Deezer"), ("vlc", "VLC"), ("zune", "Lecteur multimédia"), ("music", "Musique")] {
             if l.contains(k) {
                 return n.into();
             }
@@ -118,7 +118,7 @@ mod imp {
             .map(|t| (t.Position().map(|d| d.Duration).unwrap_or(0), t.EndTime().map(|d| d.Duration).unwrap_or(0)))
             .unwrap_or((0, 0));
         Some(NowPlaying {
-            spotify: id.to_lowercase().contains("spotify"),
+            spotify: crate::tools::is_spotify_app(&id),
             app: app_name(&id),
             title,
             artist,

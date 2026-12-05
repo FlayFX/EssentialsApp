@@ -102,3 +102,10 @@
 .sp-tinted .sp-play { background: var(--player-text) !important; color: var(--player) !important; }
 .sp-tinted .sp-btn { border-color: color-mix(in srgb, var(--player-text) 30%, transparent) !important; color: var(--player-text) !important; }
 .sp-tinted .sp-full-panel .sp-bg, .sp-full-panel.sp-tinted .sp-bg { display: none; }
+
+/* Choix du lecteur : Spotify ou Spotifast. */
+.sp-players { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; padding: 10px 14px; border-radius: 20px; background: var(--surface); }
+.sp-players-lbl { font: 500 11px "DM Mono", monospace; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: 4px; }
+.sp-players button { height: 32px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--chip); color: var(--text); font: 700 12px var(--font, inherit); cursor: pointer; }
+.sp-players button.on { background: var(--text); color: var(--surface); }
+.sp-players .sub { flex: 1 1 260px; font-size: 12px; }

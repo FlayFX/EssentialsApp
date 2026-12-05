@@ -387,6 +387,8 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     { index: 0, name: "Écran principal", x: 0, y: 0, width: 2560, height: 1440, primary: true, scale: 1.25, work_width: 2560, work_height: 1392 },
     { index: 1, name: "Écran 2", x: 2560, y: 180, width: 1920, height: 1080, primary: false, scale: 1, work_width: 1920, work_height: 1032 },
   ],
+  spotify_players: () => ({ spotify: true, spotifast: true, chosen: "auto" }),
+  spotify_player_set: () => null,
   mood_min_sizes: (a) => ((a.processes as string[]) ?? []).filter((p) => /discord|spotify/i.test(p)).map((p) => (/discord/i.test(p) ? { process: "Discord.exe", width: 940, height: 500, scale: 1 } : { process: "Spotify.exe", width: 1000, height: 750, scale: 1 })),
   mood_window_rects: () => [{ process: "Discord.exe", title: "Discord", monitor: 1, x: 0, y: 0, w: 0.585, h: 1, maximized: false }, { process: "Spotify.exe", title: "Spotify Premium", monitor: 1, x: 0.585, y: 0, w: 0.415, h: 1, maximized: false }],
   mood_windows: () => [{ process: "Discord.exe", title: "Discord" }, { process: "Spotify.exe", title: "Spotify Premium" }, { process: "msedge.exe", title: "Tracker" }],

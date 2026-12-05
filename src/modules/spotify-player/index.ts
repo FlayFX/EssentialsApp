@@ -1,4 +1,5 @@
 import type { EssentialsModule, ModuleContext } from "../../core/types";
+import { load, save } from "../../core/storage";
 import { esc, every, pageHeader } from "../../core/ui";
 import { api, isConnected } from "../../shared/spotify";
 import { icon } from "../../core/icons";
@@ -137,6 +138,34 @@ function colorPopover(anchor: HTMLElement, current: PlayerColor, pick: (c: Playe
   pop.querySelector<HTMLInputElement>("input[type=color]")!.oninput = (e) => pick((e.target as HTMLInputElement).value);
 }
 
+/**
+ * Choix du lecteur : l'app Spotify officielle ou Spotifast (client natif
+ * léger, open source). Affiché seulement si Spotifast est installé.
+ */
+async function playerChoice(box: HTMLElement, ctx: ModuleContext) {
+  const p = await ctx.invoke<{ spotify: boolean; spotifast: boolean; chosen: string }>("spotify_players").catch(() => null);
+  if (!p?.spotifast || !box.isConnected) {
+    box.hidden = true;
+    return;
+  }
+  const draw = (chosen: string) => {
+    box.hidden = false;
+    box.innerHTML = `<span class="sp-players-lbl">Lecteur</span>
+      ${[["auto", "Automatique"], ["spotify", "Spotify"], ["spotifast", "Spotifast"]]
+        .filter(([v]) => v !== "spotify" || p.spotify)
+        .map(([v, l]) => `<button class="${chosen === v ? "on" : ""}" data-pl="${v}" aria-pressed="${chosen === v}">${l}</button>`).join("")}
+      <span class="sub">Spotifast : client Spotify natif et léger (compte Premium requis pour la lecture). Les contrôles, le volume et les setups marchent avec les deux.</span>`;
+    box.querySelectorAll<HTMLElement>("[data-pl]").forEach((b) => (b.onclick = async () => {
+      const v = b.dataset.pl!;
+      await ctx.invoke("spotify_player_set", { player: v }).catch(() => {});
+      save("data.spotify.player", v);
+      draw(v);
+      ctx.toast(v === "spotifast" ? "Lecture avec Spotifast" : v === "spotify" ? "Lecture avec Spotify" : "Lecteur choisi automatiquement");
+    }));
+  };
+  draw(load<string>("data.spotify.player", p.chosen));
+}
+
 /** Ce qui joue, lu dans les commandes média de Windows (aucun compte nécessaire). */
 interface Now { app: string; title: string; artist: string; album: string; playing: boolean; position_ms: number; duration_ms: number; cover: string; spotify: boolean }
 
@@ -214,7 +243,7 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
   async function refreshVol() {
     if (size === "small" || dragging) return;
     const mix = await ctx.invoke<{ apps: { key: string; volume: number; muted: boolean }[] }>("audio_mixer").catch(() => null);
-    const sp = mix?.apps.find((a) => a.key.toLowerCase().includes("spotify")) ?? null;
+    const sp = mix?.apps.find((a) => /spotify|spotifast/.test(a.key.toLowerCase())) ?? null;
     const next = sp ? { key: sp.key, volume: sp.volume, muted: sp.muted } : null;
     if (JSON.stringify(next) !== JSON.stringify(vol)) {
       vol = next;
@@ -295,11 +324,12 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
   el.innerHTML =
     size === "full"
       ? pageHeader("En écoute", "Ce qui joue sur ton PC, sans connexion : Spotify, YouTube, Deezer…") +
-        `<div class="sp-full-grid"><section class="panel sp-full-panel"><div class="sp-root"></div></section>
+        `<div class="sp-players" hidden></div><div class="sp-full-grid"><section class="panel sp-full-panel"><div class="sp-root"></div></section>
           <section class="panel nl" aria-label="Playlist en cours"></section></div>`
       : size === "large"
       ? `<div class="sp-lg"><div class="sp-root"></div><div class="nl nl-mini" aria-label="Playlist en cours"></div></div>`
       : `<div class="sp-root"></div>`;
+  if (size === "full") playerChoice(el.querySelector<HTMLElement>(".sp-players")!, ctx);
   const stopList = size === "full" || size === "large" ? nowList(el.querySelector<HTMLElement>(".nl")!, ctx, size === "large") : () => {};
   draw();
   refresh();

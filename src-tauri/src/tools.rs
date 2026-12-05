@@ -111,10 +111,90 @@ pub async fn spotify_launch() -> Result<(), String> {
     spotify_start()
 }
 
+// ---------- Lecteur Spotify : l'app officielle ou Spotifast ----------
+// Spotifast (github.com/crmne/spotifast, MIT) est un client Spotify natif
+// et léger. Il s'affiche dans les contrôles média de Windows et ouvre les
+// liens spotify: : on le pilote exactement comme l'app officielle.
+
+/// 0 = automatique (Spotify s'il est installé, sinon Spotifast), 1 = Spotify, 2 = Spotifast.
+static PLAYER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Cette session média (ou ce processus) est-elle un lecteur Spotify ?
+pub fn is_spotify_app(id: &str) -> bool {
+    let l = id.to_lowercase();
+    l.contains("spotify") || l.contains("spotifast")
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn spotify_exe() -> Option<std::path::PathBuf> {
+    let p = std::path::Path::new(&std::env::var_os("APPDATA")?).join("Spotify").join("Spotify.exe");
+    p.is_file().then_some(p)
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn spotifast_exe() -> Option<std::path::PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(l) = std::env::var_os("LOCALAPPDATA") {
+        dirs.push(std::path::Path::new(&l).join("Programs").join("Spotifast"));
+    }
+    for v in ["ProgramFiles", "ProgramW6432"] {
+        if let Some(p) = std::env::var_os(v) {
+            dirs.push(std::path::Path::new(&p).join("Spotifast"));
+        }
+    }
+    dirs.into_iter().map(|d| d.join("spotifast.exe")).find(|p| p.is_file())
+}
+
+#[derive(serde::Serialize)]
+pub struct SpotifyPlayers {
+    spotify: bool,
+    spotifast: bool,
+    /// « auto », « spotify » ou « spotifast ».
+    chosen: String,
+}
+
+/// Lecteurs installés et lecteur choisi.
+#[tauri::command]
+pub async fn spotify_players() -> SpotifyPlayers {
+    SpotifyPlayers {
+        spotify: cfg!(windows) && spotify_exe().is_some(),
+        spotifast: cfg!(windows) && spotifast_exe().is_some(),
+        chosen: match PLAYER.load(std::sync::atomic::Ordering::Relaxed) {
+            1 => "spotify",
+            2 => "spotifast",
+            _ => "auto",
+        }
+        .into(),
+    }
+}
+
+/// Choisit le lecteur que l'app lance (« auto », « spotify », « spotifast »).
+#[tauri::command]
+pub async fn spotify_player_set(player: String) -> Result<(), String> {
+    let v = match player.as_str() {
+        "auto" => 0,
+        "spotify" => 1,
+        "spotifast" => 2,
+        _ => return Err("Lecteur inconnu".into()),
+    };
+    PLAYER.store(v, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
 pub fn spotify_start() -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        let choice = PLAYER.load(std::sync::atomic::Ordering::Relaxed);
+        let fast = spotifast_exe();
+        if choice == 2 || (choice == 0 && spotify_exe().is_none()) {
+            if let Some(exe) = fast {
+                return std::process::Command::new(exe).spawn().map(|_| ()).map_err(|e| e.to_string());
+            }
+            if choice == 2 {
+                return Err("Spotifast n'est pas installé (spotifast.rocks/download).".into());
+            }
+        }
         if let Some(appdata) = std::env::var_os("APPDATA") {
             let exe = std::path::Path::new(&appdata).join("Spotify").join("Spotify.exe");
             if exe.is_file() {

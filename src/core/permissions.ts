@@ -65,6 +65,8 @@ export const COMMAND_PERMISSIONS: Record<string, Permission> = {
   launch_path: "apps.launch",
   open_this_pc: "apps.launch",
   spotify_launch: "apps.launch",
+  spotify_players: "apps.launch",
+  spotify_player_set: "apps.launch",
   open_url: "apps.launch",
   project_run: "apps.run",
   project_open_editor: "apps.run",
