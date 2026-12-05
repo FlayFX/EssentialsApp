@@ -1,6 +1,6 @@
 [package]
 name = "essentialsapp"
-version = "0.14.2"
+version = "0.14.3"
 description = "All-in-one modular desktop toolbox"
 license = "MIT"
 repository = "https://github.com/FlayFX/EssentialsApp"

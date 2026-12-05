@@ -2,7 +2,7 @@
 
 All notable changes to this project. Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
-## Non publié
+## [0.14.3] - 2026-12-05
 
 ### Ajouté
 - Spotify dans l'app, façon Spotifast : nouvel onglet principal de l'app Spotify avec ta bibliothèque (titres likés, playlists), l'accueil (récemment écouté, tes titres et artistes du moment), la recherche, les pages playlist / album / artiste, la file d'attente, les paroles synchronisées (LRCLIB) et une barre de lecture complète (aléatoire, répétition, position, volume, appareil).

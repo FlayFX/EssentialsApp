@@ -1,7 +1,7 @@
 {
   "name": "essentialsapp",
   "private": true,
-  "version": "0.14.2",
+  "version": "0.14.3",
   "description": "All-in-one modular desktop toolbox: apps, modules, themes, HUD desk.",
   "license": "MIT",
   "author": "FlayFX",
