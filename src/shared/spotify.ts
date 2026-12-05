@@ -14,6 +14,7 @@ export const REDIRECT_URI = `http://127.0.0.1:${PORT}/callback`;
 const SCOPES = [
   "user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing",
   "playlist-read-private", "playlist-read-collaborative", "user-library-read", "user-read-recently-played",
+  "user-library-modify", "user-top-read", "user-follow-read",
 ].join(" ");
 
 interface Tokens { access: string; refresh: string; expires: number }

@@ -5,6 +5,7 @@ import { api, isConnected } from "../../shared/spotify";
 import { icon } from "../../core/icons";
 import { type MenuEntry, showMenu } from "../../shared/filegrid";
 import { nowList } from "./nowlist";
+import { engineCmd, onEngine, type EngineState } from "../../shared/spotify-engine";
 import "./style.css";
 
 const OUT_ICON = `<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/></svg>`;
@@ -229,7 +230,7 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
         if (ico) ico.innerHTML = volIcon(v, false);
         clearTimeout(sendTimer);
         const key = vol.key;
-        sendTimer = window.setTimeout(() => ctx.invoke("audio_set", { key, volume: v, muted: false }).catch((e) => ctx.toast(String(e), true)), 60);
+        sendTimer = window.setTimeout(() => (key === "engine" ? engineCmd("volume", Math.round(v * 100)) : ctx.invoke("audio_set", { key, volume: v, muted: false })).catch((e) => ctx.toast(String(e), true)), 60);
       };
     }
     root.querySelector<HTMLElement>("[data-mute]")?.addEventListener("click", () => {
@@ -242,6 +243,11 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
 
   async function refreshVol() {
     if (size === "small" || dragging) return;
+    if (inApp()) {
+      const next = { key: "engine", volume: eng!.volume / 100, muted: false };
+      if (JSON.stringify(next) !== JSON.stringify(vol)) ((vol = next), el.isConnected && draw());
+      return;
+    }
     const mix = await ctx.invoke<{ apps: { key: string; volume: number; muted: boolean }[] }>("audio_mixer").catch(() => null);
     const sp = mix?.apps.find((a) => /spotify|spotifast/.test(a.key.toLowerCase())) ?? null;
     const next = sp ? { key: sp.key, volume: sp.volume, muted: sp.muted } : null;
@@ -251,8 +257,20 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
     }
   }
 
+  /** Musique jouée par le lecteur intégré de l'app (moteur Spotifast). */
+  let eng: EngineState | null = null;
+  const inApp = () => !!(eng?.active && eng.track);
+  const fromEngine = (s: EngineState): Now => ({
+    app: "EssentialsApp", title: s.track!.name, artist: s.track!.artists.join(", "), album: s.track!.album, playing: s.playing,
+    position_ms: s.position_ms + (s.playing && s.position_at ? Date.now() - s.position_at : 0), duration_ms: s.track!.duration_ms, cover: s.track!.cover, spotify: true,
+  });
+
   async function act(c: string) {
     if (busy) return;
+    if (inApp()) {
+      await engineCmd(c).catch((e) => ctx.toast(String(e), true));
+      return;
+    }
     if (c === "toggle" && !now) {
       busy = true;
       draw();
@@ -290,6 +308,12 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
             <div class="sp-info"><div class="sp-title ellipsis">${title}</div><div class="sub ellipsis">${artist}</div>${progress}${controls(n, busy)}${volRow()}</div></div>`;
     root.querySelectorAll<HTMLElement>("[data-c]").forEach((b) => (b.onclick = () => act(b.dataset.c!)));
     root.querySelectorAll<HTMLElement>("[data-out]").forEach((b) => (b.onclick = () => outputMenu(ctx, b)));
+    // Pochette ou titre : ouvre Spotify dans l'app.
+    root.querySelectorAll<HTMLElement>(".sp-cover, .sp-title").forEach((x) => {
+      x.style.cursor = "pointer";
+      x.title = "Ouvrir Spotify dans l'app";
+      x.onclick = () => ctx.openModule("spotify-app");
+    });
     root.querySelectorAll<HTMLElement>("[data-color]").forEach((b) => (b.onclick = () => colorPopover(b, ctx.storage.get<PlayerColor>("color", "theme"), (c) => (ctx.storage.set("color", c), window.dispatchEvent(new Event("sp-color")), applyColor()))));
     applyColor();
     bindVol(root);
@@ -312,7 +336,7 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
   window.addEventListener("sp-color", onColor);
 
   async function refresh() {
-    const n = await ctx.invoke<Now | null>("media_now").catch(() => null);
+    const n = inApp() ? fromEngine(eng!) : await ctx.invoke<Now | null>("media_now").catch(() => null);
     const changed = JSON.stringify(n) !== JSON.stringify(now);
     const newTrack = (n?.title ?? "") !== (now?.title ?? "") || (n?.artist ?? "") !== (now?.artist ?? "");
     now = n;
@@ -331,13 +355,18 @@ function player(el: HTMLElement, ctx: ModuleContext, size: "small" | "medium" | 
       : `<div class="sp-root"></div>`;
   if (size === "full") playerChoice(el.querySelector<HTMLElement>(".sp-players")!, ctx);
   const stopList = size === "full" || size === "large" ? nowList(el.querySelector<HTMLElement>(".nl")!, ctx, size === "large") : () => {};
+  const offEngine = onEngine((s) => {
+    const was = inApp();
+    eng = s;
+    if (was || inApp()) refresh(), refreshVol();
+  });
   draw();
   refresh();
   const stopTimer = every(2000, () => (refresh(), refreshVol()));
   refreshVol();
   // La barre de progression avance entre deux relevés.
   const tick = window.setInterval(() => now?.playing && el.isConnected && draw(), 1000);
-  return () => (stopTimer(), clearInterval(tick), stopList(), window.removeEventListener("sp-color", onColor));
+  return () => (stopTimer(), clearInterval(tick), stopList(), offEngine(), window.removeEventListener("sp-color", onColor));
 }
 
 const module: EssentialsModule = {

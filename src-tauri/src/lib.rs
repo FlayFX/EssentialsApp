@@ -31,6 +31,7 @@ mod status;
 mod startup;
 mod system;
 mod taskmgr;
+mod spotify_engine;
 mod tools;
 mod visionnage;
 mod web;
@@ -286,6 +287,10 @@ pub fn run() {
             tools::launch_path,
             tools::open_this_pc,
             tools::spotify_launch,
+            spotify_engine::spotify_engine_state,
+            spotify_engine::spotify_engine_connect,
+            spotify_engine::spotify_engine_cmd,
+            spotify_engine::spotify_engine_stop,
             tools::spotify_players,
             tools::spotify_player_set,
             fileops::dir_list,

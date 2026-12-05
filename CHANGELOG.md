@@ -5,6 +5,14 @@ All notable changes to this project. Format inspired by [Keep a Changelog](https
 ## Non publié
 
 ### Ajouté
+- Spotify dans l'app, façon Spotifast : nouvel onglet principal de l'app Spotify avec ta bibliothèque (titres likés, playlists), l'accueil (récemment écouté, tes titres et artistes du moment), la recherche, les pages playlist / album / artiste, la file d'attente, les paroles synchronisées (LRCLIB) et une barre de lecture complète (aléatoire, répétition, position, volume, appareil).
+- Lecture dans l'app (Windows, compte Premium) : la musique est jouée par EssentialsApp elle-même grâce à librespot, le moteur de Spotifast. Ce PC apparaît dans Spotify Connect (« EssentialsApp ») et se pilote aussi depuis le téléphone. Connexion une seule fois dans le navigateur.
+- Le lecteur « En écoute » de l'Accueil suit et pilote la musique jouée dans l'app ; un clic sur la pochette ouvre Spotify dans l'app.
+- Spotifast peut aussi être choisi comme lecteur externe.
+- Accueil : couleur au choix pour chaque module, bouton Dispositions de retour, Sortie audio avec liste et sorties épinglées.
+- Setups : tailles minimales des apps mesurées et respectées (plus de fenêtre qui déborde sur l'autre écran).
+
+### Ajouté
 - Nouvelle app YouTube, connectée à ton compte : grande recherche (avec tes recherches récentes), raccourcis vers tes recommandations, abonnements, historique, « À regarder plus tard », vidéos aimées, playlists, Shorts, directs et musique, rangée « Reprendre » avec les vidéos ouvertes dans l'app, et tendances de ton pays par catégorie (Musique, Jeux vidéo, Sport…) avec ta clé YouTube Data API.
 - YouTube : lecteur intégré avec retour, suivant, actualiser, barre d'adresse (une adresse ou une recherche), « Ouvrir dans le navigateur » et un mini lecteur qui garde la vidéo dans un coin pendant que tu parcours l'accueil. Les liens « nouvel onglet » vers YouTube restent dans l'app, les autres partent dans ton navigateur.
 - YouTube : modules pour l'Accueil en trois tailles (raccourcis, recherche, tendances ou vidéos à reprendre).

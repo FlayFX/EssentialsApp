@@ -43,7 +43,7 @@ rayon = "1"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+panic = "unwind"
 strip = true
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
@@ -68,6 +68,14 @@ webkit2gtk = "2.0"
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Storage_FileSystem", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Shell", "Win32_System_Registry", "Win32_System_Diagnostics_ToolHelp", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm"] }
 # Windows : mixeur audio (volume par app, niveau sonore en direct) et choix de la sortie son.
 windows-core = "0.62"
+# Windows : lecteur Spotify intégré (spotify_engine.rs), le moteur de Spotifast
+# (github.com/crmne/spotifast, MIT) : librespot joue la musique et fait de ce
+# PC un appareil Spotify Connect, sans l'app Spotify. Compte Premium requis.
+librespot-core = { version = "0.8", default-features = false, features = ["rustls-tls-native-roots"] }
+librespot-playback = { version = "0.8", default-features = false, features = ["rustls-tls-native-roots", "rodio-backend"] }
+librespot-connect = { version = "0.8", default-features = false }
+librespot-metadata = { version = "0.8", default-features = false }
+librespot-oauth = { version = "0.8", default-features = false, features = ["rustls-tls-native-roots"] }
 # Windows : icônes des programmes (exeicon.rs) encodées en PNG.
 png = "0.18"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_Shell_PropertiesSystem", "Win32_Devices_FunctionDiscovery", "Win32_System_WinRT", "Media_Control", "Foundation", "Storage_Streams", "Win32_UI_Input_KeyboardAndMouse"] }

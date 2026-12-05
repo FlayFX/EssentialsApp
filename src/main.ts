@@ -238,6 +238,16 @@ if (!load<boolean>("migrations.dessin", false)) {
 // Lecteur Spotify choisi (Spotify ou Spotifast), transmis au cœur natif au démarrage.
 invoke("spotify_player_set", { player: load<string>("data.spotify.player", "auto") }).catch(() => {});
 
+// Spotify intégré (façon Spotifast) : nouvel onglet principal de l'app Spotify.
+if (!load<boolean>("migrations.spotifyapp", false)) {
+  if (isAppInstalled("spotify")) {
+    addModuleToApp("spotify", "spotify-app");
+    const ids = appModuleIds("spotify").filter((m) => m !== "spotify-app");
+    save("app.spotify.modules", ["spotify-app", ...ids]);
+  }
+  save("migrations.spotifyapp", true);
+}
+
 if (!load<boolean>("migrations.perf", false)) {
   if (isAppInstalled("systeme")) addModuleToApp("systeme", "perf");
   else if (!isModuleInstalled("perf")) installModule("perf");

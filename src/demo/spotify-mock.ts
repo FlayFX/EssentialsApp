@@ -9,10 +9,17 @@ const SONGS: [string, string, number][] = [
   ["Pluie d'automne", "Mélo", 199], ["Rêverie", "Les Lumières", 305], ["Synthwave 84", "Neon Club", 251], ["Lettre à Paris", "Mélo", 222],
   ["Après minuit", "Nova", 196], ["Sunset Boulevard", "Blue Waves", 233],
 ];
+const artistId = (n: string) => n.toLowerCase().replace(/[^a-z]/g, "");
 const tracks = SONGS.map(([name, artist, s], i) => ({
-  uri: `spotify:track:demo${i}`, name, duration_ms: s * 1000, artists: [{ name: artist }],
-  album: { name: "Démo", images: [{ url: art((i * 47) % 360, "") }] },
+  id: `demo${i}`, uri: `spotify:track:demo${i}`, name, duration_ms: s * 1000, explicit: i % 7 === 3,
+  artists: [{ id: artistId(artist), name: artist, uri: `spotify:artist:${artistId(artist)}` }],
+  album: { id: `alb${i % 6}`, uri: `spotify:album:alb${i % 6}`, name: ["After Hours", "Horizons", "Synth City", "Coastline", "Été", "Night Shift"][i % 6], images: [{ url: art((i * 47) % 360, ""), width: 120 }], artists: [{ id: artistId(artist), name: artist }], release_date: "2024-05-10", album_type: "album" },
 }));
+const playlistsDemo = [
+  ["demo-nuit", "Nuit électrique", 265], ["chill", "Chill du dimanche", 160], ["sport", "Sport à fond", 10], ["focus", "Focus profond", 210],
+  ["rap", "Rap FR du moment", 330], ["roadtrip", "Road trip", 40], ["retro", "Années 80", 290], ["jazz", "Jazz du soir", 30],
+].map(([id, name, hue]) => ({ id, name, uri: `spotify:playlist:${id}`, images: [{ url: art(Number(hue), String(name).split(" ")[0]), width: 300 }], owner: { display_name: "Toi" }, tracks: { total: tracks.length } }));
+const artistsDemo = [...new Map(tracks.map((t) => [t.artists[0].id, t.artists[0]])).values()].map((a, i) => ({ ...a, images: [{ url: art((i * 61) % 360, a.name.split(" ")[0]), width: 300 }], followers: { total: 120000 + i * 53211 } }));
 const PL = "spotify:playlist:demo-nuit";
 let current = 0;
 
@@ -25,12 +32,20 @@ const routes: [RegExp, (m: RegExpMatchArray, body: any) => unknown][] = [
     if (i >= 0) current = i;
     return null;
   }],
-  [/^\/me\/player\/recently-played/, () => ({ items: [{ context: { type: "playlist", uri: PL } }] })],
-  [/^\/me\/player/, () => ({ is_playing: true, item: tracks[current], context: { type: "playlist", uri: PL } })],
-  [/^\/playlists\/demo-nuit\/(items|tracks)/, () => ({ items: tracks.map((t, i) => ({ item: t, added_at: new Date(Date.now() - ((i * 37) % 18) * 86400000 * (i % 3 ? 9 : 1)).toISOString() })), next: null })],
-  [/^\/playlists\/demo-nuit/, () => ({ id: "demo-nuit", name: "Nuit électrique", uri: PL, images: [{ url: art(265, "Nuit") }], owner: { display_name: "Toi" }, tracks: { total: tracks.length } })],
-  [/^\/me\/playlists/, () => ({ items: [{ id: "demo-nuit", name: "Nuit électrique", uri: PL, images: [{ url: art(265, "Nuit") }], owner: { display_name: "Toi" }, tracks: { total: tracks.length } }] })],
-  [/^\/search/, () => ({ playlists: { items: [] }, tracks: { items: tracks.slice(0, 5) } })],
+  [/^\/me\/player\/recently-played/, () => ({ items: [{ track: tracks[0], context: { type: "playlist", uri: PL } }, { track: tracks[1], context: { type: "playlist", uri: "spotify:playlist:chill" } }, { track: tracks[2], context: { type: "album", uri: "spotify:album:alb2" } }, { track: tracks[3], context: { type: "playlist", uri: "spotify:playlist:focus" } }] })],
+  [/^\/me\/player\/(pause|play|next|previous|seek|volume|shuffle|repeat)/, (m) => { if (m[1] === "next") current = (current + 1) % tracks.length; if (m[1] === "previous") current = Math.max(0, current - 1); return null; }],
+  [/^\/me\/player/, () => ({ is_playing: true, item: tracks[current], progress_ms: 74000, shuffle_state: false, repeat_state: "off", device: { name: "EssentialsApp (PC)", volume_percent: 62 }, context: { type: "playlist", uri: PL } })],
+  [/^\/playlists\/[a-z-]+\/(items|tracks)/, () => ({ items: tracks.map((t, i) => ({ item: t, added_at: new Date(Date.now() - ((i * 37) % 18) * 86400000 * (i % 3 ? 9 : 1)).toISOString() })), next: null })],
+  [/^\/playlists\/([a-z-]+)/, (m) => ({ ...(playlistsDemo.find((p) => p.id === m[1]) ?? playlistsDemo[0]), description: "Une playlist de démonstration." })],
+  [/^\/me\/playlists/, () => ({ items: playlistsDemo })],
+  [/^\/me\/tracks/, (_m, body) => (body ? null : { items: tracks.slice(0, 12).map((t, i) => ({ track: t, added_at: new Date(Date.now() - i * 86400000).toISOString() })), next: null })],
+  [/^\/me\/top\/artists/, () => ({ items: artistsDemo })],
+  [/^\/me\/top\/tracks/, () => ({ items: tracks.slice(0, 6) })],
+  [/^\/albums\/(\w+)/, (m) => { const t = tracks.find((x) => x.album.id === m[1]) ?? tracks[0]; return { ...t.album, total_tracks: 3, tracks: { items: tracks.filter((x) => x.album.id === t.album.id) } }; }],
+  [/^\/artists\/(\w+)\/top-tracks/, (m) => ({ tracks: tracks.filter((t) => t.artists[0].id === m[1]).concat(tracks.slice(0, 3)) })],
+  [/^\/artists\/(\w+)\/albums/, (m) => ({ items: [...new Map(tracks.filter((t) => t.artists[0].id === m[1]).map((t) => [t.album.id, t.album])).values()] })],
+  [/^\/artists\/(\w+)/, (m) => artistsDemo.find((a) => a.id === m[1]) ?? artistsDemo[0]],
+  [/^\/search/, () => ({ playlists: { items: playlistsDemo.slice(0, 4) }, tracks: { items: tracks.slice(0, 5) }, artists: { items: artistsDemo.slice(0, 5) }, albums: { items: [...new Map(tracks.map((t) => [t.album.id, t.album])).values()] } })],
 ];
 
 localStorage.setItem("essentials.data.spotify.clientId", JSON.stringify("demo"));
