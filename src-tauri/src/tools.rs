@@ -120,6 +120,7 @@ pub async fn spotify_launch() -> Result<(), String> {
 static PLAYER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 /// Cette session média (ou ce processus) est-elle un lecteur Spotify ?
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn is_spotify_app(id: &str) -> bool {
     let l = id.to_lowercase();
     l.contains("spotify") || l.contains("spotifast")

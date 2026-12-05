@@ -101,6 +101,7 @@ fn device_name() -> String {
     }
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 fn cache_dir() -> Option<std::path::PathBuf> {
     dirs::data_dir().map(|d| d.join("EssentialsApp").join("spotify"))
 }
